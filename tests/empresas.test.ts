@@ -119,6 +119,7 @@ test("identifica a página de empresa só no primeiro nível do caminho", () => 
   assert.equal(ehPaginaDeEmpresa("/vitorinoperfumes/"), true);
   assert.equal(ehPaginaDeEmpresa("/apareca?utm_source=teste"), true);
   assert.equal(ehPaginaDeEmpresa("/evadvocacia"), true);
+  assert.equal(ehPaginaDeEmpresa("/hotel"), false);
   assert.equal(ehPaginaDeEmpresa("/apareca/outra"), false);
   assert.equal(ehPaginaDeEmpresa("/"), false);
   assert.equal(ehPaginaDeEmpresa("/sobre"), false);
@@ -163,7 +164,7 @@ test("endereço digitado com maiúscula, acento ou hífen redireciona para a pá
   assert.equal(caminhoCanonicoEmpresa("/as-meninas-multimarcas"), null);
   assert.equal(caminhoCanonicoEmpresa("/SuperfrioArCondicionado"), "/superfrio-ar-condicionado");
   assert.equal(caminhoCanonicoEmpresa("/superfrio-ar-condicionado"), null);
-  assert.equal(caminhoCanonicoEmpresa("/Hotel"), "/hotel");
+  assert.equal(caminhoCanonicoEmpresa("/Hotel"), null);
   assert.equal(caminhoCanonicoEmpresa("/hotel"), null);
   assert.equal(caminhoCanonicoEmpresa("/ViaggiVistos"), "/viaggi-vistos");
   assert.equal(caminhoCanonicoEmpresa("/viaggi-vistos"), null);

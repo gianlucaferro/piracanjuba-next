@@ -215,11 +215,12 @@ test("empresa que recusou a landing volta à ficha neutra do guia, sem página n
   }
 });
 
-test("a página do Hotel Via Sul fica em /hotel, com os atalhos em 308", () => {
-  assert.ok(PAGINAS.has("/hotel"));
-  assert.ok(NO_SITEMAP.has("/hotel"));
-  assert.equal(REDIRECIONAMENTOS_PERMANENTES["/hotelviasul"], "/hotel");
-  assert.equal(REDIRECIONAMENTOS_PERMANENTES["/hotel-via-sul"], "/hotel");
+test("a página e os atalhos retirados do Hotel Via Sul ficam fora do portal", () => {
+  for (const rota of ["/hotel", "/hotelviasul", "/hotel-via-sul"]) {
+    assert.ok(!PAGINAS.has(rota), `${rota} ainda tem página própria`);
+    assert.ok(!NO_SITEMAP.has(rota), `${rota} ainda está no sitemap`);
+    assert.ok(!(rota in REDIRECIONAMENTOS_PERMANENTES), `${rota} ainda redireciona`);
+  }
 });
 
 test("nada redirecionado fica no sitemap nem nas exclusões", () => {
