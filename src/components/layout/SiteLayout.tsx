@@ -97,7 +97,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
                 </div>
               </nav>
             </SomenteNoPortal>
-            <div className="hidden md:flex items-center justify-between gap-4 text-sm text-muted-foreground">
+            <div className="hidden md:flex items-center justify-between gap-4 text-sm text-foreground/75">
               <div className="flex items-center gap-2">
                 <Image
                   src="/icon-192.png"
@@ -134,7 +134,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
               </div>
             </div>
             <div className="text-center md:mt-4 space-y-2">
-              <p className="hidden md:block text-xs text-muted-foreground">
+              <p className="hidden md:block text-xs text-foreground/75">
                 Informações públicas com fontes identificadas. Este app não tem vínculo com
                 nenhum órgão público.
               </p>
