@@ -2,7 +2,6 @@ import { ExternalLink, Mail } from "lucide-react";
 import { NOTAS_DE_FALECIMENTO } from "@/data/saudadesPba";
 import { CONTESTACAO_EMAIL } from "@/lib/contestacao";
 import { breadcrumbJsonLd, jsonLdScript, pageMetadata } from "@/lib/seo";
-import PublicacaoInstagram from "./PublicacaoInstagram";
 
 const caminho = "/saudades-pba";
 
@@ -44,7 +43,17 @@ export default function SaudadesPbaPage() {
                   <h2 className="font-serif text-2xl leading-tight">{nota.nome}</h2>
                   <p className="text-sm">Falecimento em <time dateTime={nota.falecimento}>{nota.falecimento}</time></p>
                 </header>
-                <PublicacaoInstagram url={origem} nome={nota.nome} />
+                {/* Reserva o espaço da arte e dos controles antes do carregamento para
+                    manter a nota compartilhada no lugar quando o link inclui sua âncora. */}
+                <div className="relative bg-white pb-[calc(135%+210px)]">
+                  <iframe
+                    title={`Nota original com a foto de ${nota.nome}`}
+                    src={`${origem}embed/`}
+                    loading="lazy"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    className="absolute inset-0 h-full w-full border-0"
+                  />
+                </div>
                 <div className="space-y-4 p-4 sm:p-5">
                   <dl className="space-y-3 text-sm leading-relaxed">
                     <div><dt className="font-semibold">Velório</dt><dd>{nota.velorio}</dd></div>
