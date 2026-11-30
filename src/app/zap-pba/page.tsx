@@ -2,7 +2,6 @@ import { pageMetadata } from "@/lib/seo";
 import { fetchZapEstabelecimentos } from "@/lib/data/listings";
 import { SLUGS_PAGINAS_EMPRESARIAIS } from "@/data/empresas-slugs";
 import { CLINICA_ESSENCIA } from "@/data/clinica-essencia";
-import { HOTEL_VIA_SUL } from "@/data/hotel-via-sul";
 import { LHS_ADVOCACIA } from "@/data/lhs-advocacia";
 import { NARAIENE_MARQUES } from "@/data/naraiene-marques";
 import { PACIFICO_SIQUEIRA } from "@/data/pacifico-siqueira";
@@ -29,7 +28,6 @@ const paginasAtivas = new Set([
 // Um negócio pode ter dois cadastros aprovados com nomes diferentes.
 const paginaPorCadastro = new Map(Object.entries(vinculos).filter(([, pagina]) => paginasAtivas.has(pagina)));
 const fichasEditoriais = [
-  { nome: HOTEL_VIA_SUL.nome, telefone: HOTEL_VIA_SUL.whatsapp, path: HOTEL_VIA_SUL.path, categoria: "Hospedagem e Turismo" },
   { nome: NARAIENE_MARQUES.nome, telefone: NARAIENE_MARQUES.telefone, path: NARAIENE_MARQUES.path, categoria: "Advogados" },
   { nome: LHS_ADVOCACIA.nome, telefone: LHS_ADVOCACIA.telefone, path: LHS_ADVOCACIA.path, categoria: "Advogados" },
   { nome: PAULO_DE_TARSO.nome, telefone: PAULO_DE_TARSO.telefone, path: PAULO_DE_TARSO.path, categoria: "Advogados" },

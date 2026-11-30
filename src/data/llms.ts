@@ -372,11 +372,6 @@ export const SECOES_LLMS: SecaoLlms[] = [
         descricao: "Tênis femininos, bolsas e carteiras na Rua Dr. Ruy Brasil Cavalcante, 135, Centro de Piracanjuba, GO. Consulte a numeração pelo WhatsApp (64) 99217-6440. A loja abre de segunda a sexta, das 9h às 18h, e aos sábados, das 9h às 13h. Fecha aos domingos.",
       },
       {
-        caminho: "/hotel",
-        titulo: "Hotel Via Sul, hotel em Piracanjuba no Centro",
-        descricao: "Hotel no Centro de Piracanjuba, na Rua Vereador Hugo Vargas Batista Machado, a cerca de 150 metros da Rodoviária, 250 metros da Prefeitura e 270 metros da Câmara. Check-in a partir das 14h, check-out até as 12h, recepção 24 horas, Wi-Fi e estacionamento gratuitos, café da manhã, fotos dos quartos e reserva pelo WhatsApp.",
-      },
-      {
         caminho: "/estacionamentoaeroporto",
         titulo: "DR Park, estacionamento no Aeroporto de Goiânia",
         descricao: "Estacionamento 24 horas com duas unidades na Alameda Aeroporto, em frente ao Aeroporto Internacional de Goiânia (Santa Genoveva, GYN). Traslado gratuito, vagas cobertas, seguro Porto Seguro, preços da diária e reserva por WhatsApp.",

@@ -32,8 +32,6 @@ const nextConfig: NextConfig = {
       { source: "/zap-pba/smart-especializada", destination: "/smart-especializada", permanent: true },
       { source: "/zap-pba/as-meninas-multimarcas", destination: "/as-meninas-multimarcas", permanent: true },
       { source: "/zap-pba/superfrio-ar-condicionado", destination: "/superfrio-ar-condicionado", permanent: true },
-      { source: "/hotelviasul", destination: "/hotel", permanent: true },
-      { source: "/hotel-via-sul", destination: "/hotel", permanent: true },
       { source: "/zap-pba/viaggi-vistos", destination: "/viaggi-vistos", permanent: true },
       { source: "/lhs", destination: "/advogado", permanent: true },
       { source: "/lhs-advocacia", destination: "/advogado", permanent: true },
