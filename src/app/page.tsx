@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowRight,
+  Flower2,
   Trash2,
   Pill,
   ShoppingBag,
@@ -196,7 +197,7 @@ export default async function HomePage() {
         {/* Atalhos */}
         <section
           aria-labelledby="heading-atalhos"
-          className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"
         >
           <h2 id="heading-atalhos" className="sr-only">Serviços rápidos</h2>
           <Link href="/zap-pba" className="stat-card card-hover flex items-center gap-3 group">
@@ -230,6 +231,16 @@ export default async function HomePage() {
               <p className="text-sm text-muted-foreground">Quem está aberto esta semana</p>
             </div>
             <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0 group-hover:text-orange-500 transition-colors" />
+          </Link>
+          <Link href="/saudades-pba" className="stat-card card-hover flex items-center gap-3 group">
+            <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center shrink-0">
+              <Flower2 className="w-5 h-5 text-muted-foreground" aria-hidden />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-foreground">Saudades PBA</p>
+              <p className="text-sm text-muted-foreground">Notas de falecimento</p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0 group-hover:text-primary transition-colors" aria-hidden />
           </Link>
         </section>
 

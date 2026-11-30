@@ -267,6 +267,11 @@ export const SECOES_LLMS: SecaoLlms[] = [
         descricao: "Escala de plantão das farmácias, com a farmácia aberta 24 horas na semana, telefones, WhatsApp e rota pelo Waze.",
       },
       {
+        caminho: "/saudades-pba",
+        titulo: "Saudades PBA",
+        descricao: "Notas de falecimento de Piracanjuba, com locais e horários de velórios e sepultamentos quando divulgados.",
+      },
+      {
         caminho: "/coleta-lixo",
         titulo: "Coleta de lixo",
         descricao: "Dias da coleta de lixo comum e da coleta seletiva em cada bairro (cronograma de 2025), cor do saco e horário para pôr o lixo na calçada.",

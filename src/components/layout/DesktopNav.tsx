@@ -7,6 +7,7 @@ import { useState, useRef, useEffect, useId } from "react";
 import {
   BarChart3,
   BookOpen,
+  Flower2,
   Building2,
   Car,
   HeartHandshake,
@@ -47,6 +48,7 @@ const moreNav: NavItem[] = [
   { to: "/coleta-lixo", label: "Coleta de Lixo", icon: Trash2 },
   { to: "/plantao-farmacias", label: "Plantão Farmácias", icon: Pill },
   { to: "/horarios-onibus", label: "Horários de Ônibus", icon: BusFront },
+  { to: "/saudades-pba", label: "Saudades PBA", icon: Flower2 },
   { to: "/compra-e-venda", label: "Compra e Venda PBA", icon: Package },
   { to: "/pba-fipe", label: "PBAFipe", icon: Car },
   { to: "/zap-pba", label: "Zap PBA", icon: MessageSquare },

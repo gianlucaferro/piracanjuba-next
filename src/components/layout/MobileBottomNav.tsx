@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   BarChart3,
   BookOpen,
+  Flower2,
   Home,
   Landmark,
   Building2,
@@ -39,6 +40,7 @@ const mobileMoreNav = [
   { to: "/coleta-lixo", label: "Coleta de Lixo", icon: Trash2 },
   { to: "/plantao-farmacias", label: "Plantão Farmácias", icon: Pill },
   { to: "/horarios-onibus", label: "Horários de Ônibus", icon: BusFront },
+  { to: "/saudades-pba", label: "Saudades PBA", icon: Flower2 },
   { to: "/contatos", label: "Contatos Úteis", icon: Phone },
   { to: "/compra-e-venda", label: "Compra e Venda PBA", icon: Package },
   { to: "/pba-fipe", label: "PBAFipe", icon: Car },
