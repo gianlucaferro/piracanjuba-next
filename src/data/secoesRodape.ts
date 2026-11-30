@@ -44,6 +44,7 @@ export const SECOES_RODAPE: GrupoSecoes[] = [
       { href: "/horarios-onibus", rotulo: "Horários de ônibus" },
       { href: "/clima", rotulo: "Clima em Piracanjuba" },
       { href: "/noticias", rotulo: "Notícias de Piracanjuba" },
+      { href: "/saudades-pba", rotulo: "Notas de falecimento de Piracanjuba" },
       { href: "/historia-pba", rotulo: "História de Piracanjuba" },
     ],
   },

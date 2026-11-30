@@ -37,6 +37,7 @@ export const DATA_FILE_ROUTES = Object.freeze({
   "src/data/horariosOnibus.ts": ["horarios-onibus"],
   "src/data/horariosOnibus-registros.json": ["horarios-onibus"],
   "src/data/plantaoFarmacias.ts": ["plantao-farmacias"],
+  "src/data/saudadesPba.ts": ["saudades-pba"],
   "src/data/naMidia.ts": ["na-midia"],
   "src/data/notaTransparencia.ts": ["nota-pba"],
   "src/data/paginaEmpresa.ts": ["anuncie"],
