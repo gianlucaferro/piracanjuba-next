@@ -20,7 +20,7 @@ Tarefas DataForSEO da busca geral e de marca: `11302329-1852-0139-0000-1f5622cff
 
 ## Imagens
 
-A arte entregue pelo operador foi preservada em `public/empresas/supermercado/floresta-original.jpg`. O WebP para a navegação contém um recorte da marca. A foto do cesto de hortaliças e o cartão social usam a fotografia de Mark Stebnicki, hospedada no projeto com recortes para computador e celular. [Foto original](https://www.pexels.com/photo/assorted-variety-of-vegetables-on-basket-2255924/) · [Licença Pexels](https://www.pexels.com/license/)
+A arte entregue pelo operador foi preservada em `public/empresas/supermercado/floresta-original.jpg`. Nessa arte, abaixo do nome, lê-se o slogan “Entrou Comprou e Economizou!”. O número impresso é 64 3652-1563. O WebP para a navegação contém um recorte da marca. A foto do cesto de hortaliças e o cartão social usam a fotografia de Mark Stebnicki, hospedada no projeto com recortes para computador e celular. [Foto original](https://www.pexels.com/photo/assorted-variety-of-vegetables-on-basket-2255924/) · [Licença Pexels](https://www.pexels.com/license/)
 
 ## Publicação e reversão
 

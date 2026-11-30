@@ -81,9 +81,9 @@ export default function SupermercadoFloresta() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(esquema).replace(/</g, "\\u003c") }} />
       <div className={s.cabecalho}>
         <div className={s.largura}>
-          <Image src={`${ativos}/floresta.webp`} alt={marca} width={1114} height={227} className={s.logo} unoptimized />
+          <Image src={`${ativos}/floresta.webp`} alt={marca} width={1114} height={227} className={s.logo} sizes="(max-width: 420px) 148px, 206px" loading="eager" />
           <nav aria-label="Navegação do Supermercado Floresta">
-            <a className={s.navLojas} href="#lojas">Nossas lojas</a>
+            <a className={s.navLojas} href="#lojas">Lojas</a>
             <a className={s.navContato} href="#contato">Contato</a>
             <a className={s.navInsta} href={instagram}><InstagramIcon /> <span>Instagram</span></a>
           </nav>
@@ -98,7 +98,7 @@ export default function SupermercadoFloresta() {
             <p className={s.intro}>No Supermercado Floresta, a compra do dia a dia tem dois endereços. Encontre sua loja no Setor Floresta ou no Centro.</p>
             <div className={s.acoes}>
               <a className={s.primario} href="#lojas"><MapPin aria-hidden="true" /> Ver as duas lojas</a>
-              <a className={s.secundario} href={whatsapp}>Falar no WhatsApp <ArrowUpRight aria-hidden="true" /></a>
+              <a className={s.secundario} href={whatsapp}>WhatsApp do Setor Floresta <ArrowUpRight aria-hidden="true" /></a>
             </div>
           </div>
           <div className={s.heroFoto}>
@@ -112,8 +112,8 @@ export default function SupermercadoFloresta() {
         </div>
       </header>
 
-      <div className={s.faixa} aria-label="Setores do supermercado">
-        <ul className={s.largura}>
+      <div className={s.faixa}>
+        <ul className={s.largura} aria-label="Setores do supermercado">
           <li><ShoppingBasket aria-hidden="true" /> Mercearia</li>
           <li><Carrot aria-hidden="true" /> Hortifrúti</li>
           <li><Beef aria-hidden="true" /> Açougue</li>
@@ -153,7 +153,7 @@ export default function SupermercadoFloresta() {
           <div className={s.contatoChamada}>
             <p className={s.sobretitulo}><span aria-hidden="true" /> Atendimento</p>
             <h2 id="titulo-contato">Antes de fazer<br /> <em>as compras</em></h2>
-            <p>O Floresta aceita Pix, dinheiro e cartões de crédito e débito. Para confirmar o horário, inclusive aos domingos e feriados, ligue para a sua unidade.</p>
+            <p>O Floresta aceita Pix, dinheiro e cartões de crédito e débito. Para confirmar o horário, inclusive aos domingos e feriados, consulte o <a className={s.linkTelefone} href="#lojas">telefone da sua unidade</a>.</p>
           </div>
           <div className={s.canais}>
             <a href={whatsapp}><WhatsAppIcon fill="currentColor" /><span><strong>WhatsApp do Setor Floresta</strong><small>(64) 3652-1563</small></span><ArrowUpRight aria-hidden="true" /></a>

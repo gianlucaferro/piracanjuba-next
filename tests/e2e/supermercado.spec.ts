@@ -8,7 +8,8 @@ test("mantém a cidade, as rotas e o telefone de cada supermercado no HTML inici
     await expect(pagina.getByRole("heading", { level: 1 })).toHaveText("Supermercado em Cristianópolis");
     await expect(pagina.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://piracanjuba.ai/supermercado");
     await expect(pagina.locator('meta[name="geo.placename"]')).toHaveAttribute("content", "Cristianópolis, Goiás");
-    await expect(pagina.locator('meta[name="geo.position"]')).toHaveCount(0);
+    await expect(pagina.locator('meta[name="geo.position"], meta[name="ICBM"]')).toHaveCount(0);
+    await expect(pagina.locator('meta[name="robots"]')).toHaveAttribute("content", /^index, follow/);
     const dados = await pagina.locator('article script[type="application/ld+json"]').textContent();
     const grafo = JSON.parse(dados!)["@graph"] as {
       "@type": string; telephone?: string; address?: { addressLocality: string };
@@ -25,7 +26,7 @@ test("mantém a cidade, as rotas e o telefone de cada supermercado no HTML inici
       expect(new URL(rota!).searchParams.get("destination_place_id")).toBe(placeId);
       expect(lojas[indice].telephone).toBe(telefone);
     }
-    await expect(pagina.getByRole("link", { name: "Falar no WhatsApp" })).toHaveAttribute("href", "https://wa.me/556436521563");
+    await expect(pagina.locator("article header").getByRole("link", { name: "WhatsApp do Setor Floresta" })).toHaveAttribute("href", "https://wa.me/556436521563");
     await expect(pagina.getByRole("link", { name: "Site desenvolvido por Ferro Labs Tecnologia LTDA" })).toHaveAttribute("href", "https://apareca.ai/");
   } finally {
     await pagina.close();

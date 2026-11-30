@@ -369,7 +369,7 @@ export const SECOES_LLMS: SecaoLlms[] = [
       {
         caminho: "/supermercado",
         titulo: "Supermercado Floresta em Cristianópolis",
-        descricao: "Supermercado com duas lojas em Cristianópolis, Goiás. A unidade do Setor Floresta fica na Rua Jacarandá e atende pelo (64) 3652-1563. A unidade do Centro fica na Rua Barão do Rio Branco. A página reúne os endereços, o encarte digital e o Instagram.",
+        descricao: "Supermercado com duas lojas em Cristianópolis, Goiás. A unidade do Setor Floresta fica na Rua Jacarandá e atende pelo (64) 3652-1563. A unidade do Centro fica na Rua Barão do Rio Branco e atende pelo (64) 3652-1158. A página reúne os endereços, o encarte digital e o Instagram.",
       },
       {
         caminho: "/superfrio-ar-condicionado",

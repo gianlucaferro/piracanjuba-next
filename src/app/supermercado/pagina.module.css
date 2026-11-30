@@ -21,7 +21,7 @@
 .navInsta { gap: 7px; }
 .navInsta svg { width: 17px; height: 17px; }
 .cabecalho nav a:hover, .contatosLoja a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.hero { color: var(--creme); background: var(--verde); overflow: hidden; }
+.hero { color: var(--creme); background: var(--verde); }
 .heroGrade { display: grid; grid-template-columns: 1.05fr 1fr; align-items: stretch; }
 .heroTexto { align-self: center; padding: clamp(52px, 6.5vw, 98px) clamp(22px, 3.8vw, 60px) clamp(52px, 6.5vw, 98px) 0; }
 .local, .sobretitulo, .topoLoja p {
@@ -30,7 +30,7 @@
 }
 .local { color: var(--lima); }
 .local svg { width: 16px; height: 16px; }
-.hero h1 { margin: 23px 0 22px; font-size: clamp(2.8rem, 5.05vw, 4.85rem); font-weight: 800; line-height: 1.03; letter-spacing: -.07em; }
+.hero h1 { margin: 23px 0 22px; font-size: clamp(2.8rem, 5.05vw, 4.85rem); font-weight: 800; line-height: 1.03; overflow-wrap: anywhere; letter-spacing: -.07em; }
 .hero h1 em, .contato h2 em { display: block; font-family: Georgia, "Times New Roman", serif; font-weight: 500; letter-spacing: -.055em; color: var(--lima); }
 .intro { max-width: 445px; color: #ebf0df; font-size: clamp(1rem, 1.3vw, 1.15rem); }
 .acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 23px; margin-top: 29px; }
@@ -52,7 +52,7 @@
 .faixa ul { display: grid; grid-template-columns: repeat(3, 1fr); padding-block: 16px; list-style: none; }
 .faixa li { display: flex; justify-content: center; align-items: center; gap: 11px; font-size: .94rem; font-weight: 700; }
 .faixa li + li { border-left: 1px solid #c4c9a4; }
-.faixa svg { width: 23px; height: 23px; stroke-width: 1.6; }
+.faixa svg { flex: none; width: 23px; height: 23px; stroke-width: 1.6; }
 .lojas { padding-block: clamp(46px, 6vw, 82px); }
 .sobretitulo { font-size: .67rem; color: var(--folha); }
 .sobretitulo span { width: 25px; height: 2px; background: currentColor; }
@@ -72,6 +72,7 @@
 .contato > div { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(25px, 7vw, 100px); padding-block: clamp(40px, 5vw, 75px); }
 .contato .sobretitulo { color: var(--lima); }
 .contato h2 { font-size: clamp(2.2rem, 3.9vw, 3.7rem); }
+.linkTelefone { text-decoration: underline; text-underline-offset: 3px; }
 .contatoChamada > p:last-child { max-width: 390px; margin-top: 15px; color: #e5eadd; }
 .canais { border-top: 1px solid #5c7564; }
 .canais a { display: grid; grid-template-columns: 25px minmax(0,1fr) 20px; align-items: center; gap: 14px; border-bottom: 1px solid #5c7564; padding: 15px 0; }
@@ -101,10 +102,10 @@
   .acoes { margin-top: 18px; }
   .heroFoto { height: clamp(174px, 42vw, 270px); margin-inline: -20px; }
   .heroFoto picture { inset: 0; }
-  .selo { right: 18px; bottom: 17px; padding: 8px 12px 10px; }
+  .selo { max-width: calc(100% - 46px); right: 18px; bottom: 17px; padding: 8px 12px 10px; }
   .faixa li { font-size: .81rem; gap: 6px; }
-  .faixa svg { width: 18px; height: 18px; }
-  .faixa ul { width: 100%; padding-block: 12px; }
+  .faixa svg { flex: none; width: 18px; height: 18px; }
+  .faixa ul { width: 100%; padding-block: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.6rem), 1fr)); row-gap: 8px; }
   .enderecos, .contato > div { grid-template-columns: 1fr; }
   .enderecos { gap: 13px; }
   .contato h2 br { display: none; }
@@ -112,7 +113,9 @@
   .lojas { padding-block: 40px; }
 }
 @media (max-width: 420px) {
-  .cabecalho nav .navLojas { display: none; }
+  .cabecalho nav { gap: 6px; }
+  .cabecalho nav a { justify-content: center; min-width: 44px; }
+  .navInsta span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cabecalho > div { min-height: 56px; }
   .logo { width: 148px; }
   .acoes { column-gap: 12px; }
