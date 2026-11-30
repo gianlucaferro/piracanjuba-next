@@ -38,26 +38,6 @@ const articleJsonLd = {
     "Origem tupi do nome de Piracanjuba, a Festa de Agosto, a Exposição Nacional de Orquídeas e o título de Capital Goiana das Orquídeas, a marca de leite que nasceu na cidade e a religiosidade popular.",
 };
 
-// A exposição de orquídeas como Event (bom para busca e descoberta).
-const eventoJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Event",
-  name: "43ª Exposição Nacional de Orquídeas de Piracanjuba",
-  startDate: "2026-05-22",
-  endDate: "2026-05-24",
-  eventStatus: "https://schema.org/EventScheduled",
-  eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-  isAccessibleForFree: true,
-  location: {
-    "@type": "Place",
-    name: "Palácio das Orquídeas",
-    address: { "@type": "PostalAddress", addressLocality: "Piracanjuba", addressRegion: "GO", addressCountry: "BR" },
-  },
-  organizer: { "@type": "Organization", name: "Associação Piracanjubense de Orquidófilos (APO)" },
-  description:
-    "Exposição anual de orquídeas em Piracanjuba, a Capital Goiana das Orquídeas, organizada pela Associação Piracanjubense de Orquidófilos.",
-};
-
 const fontes = [
   { label: "Prefeitura de Piracanjuba: História", url: "https://piracanjuba.go.gov.br/historia/" },
   { label: "IBGE Cidades: Piracanjuba (GO)", url: "https://cidades.ibge.gov.br/brasil/go/piracanjuba" },
@@ -170,7 +150,6 @@ export default function HistoriaPBAPage() {
   return (
     <div className="container py-8 max-w-3xl">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(eventoJsonLd) }} />
 
       <p className="text-sm font-semibold uppercase tracking-wide text-primary mb-2">História <span className="text-[#25D366]">PBA</span></p>
       <h1 className="text-3xl md:text-4xl font-extrabold text-foreground mb-3 leading-tight">
@@ -296,7 +275,7 @@ export default function HistoriaPBAPage() {
             <p className="text-base md:text-lg text-foreground/90 leading-relaxed mb-3">
               O ponto alto é a <strong>Exposição Nacional de Orquídeas de Piracanjuba</strong>, realizada todo mês de
               <strong> maio</strong>, ao longo de três dias, no <strong>Palácio das Orquídeas</strong>. A 43ª edição
-              acontece de <strong>22 a 24 de maio de 2026</strong>, com entrada gratuita, e reúne expositores e
+              aconteceu de <strong>22 a 24 de maio de 2026</strong>, com entrada gratuita, e reuniu expositores e
               visitantes de várias partes do país.
             </p>
             <p className="text-sm text-muted-foreground leading-relaxed border-t border-border pt-3">
