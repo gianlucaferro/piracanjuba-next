@@ -36,7 +36,7 @@ const lojas = [
 
 const base = pageMetadata({
   path: caminho, title: titulo, description: descricao,
-  image: `https://piracanjuba.ai${ativos}/compartilhar.jpg`,
+  image: `https://piracanjuba.ai${ativos}/compartilhar-hortifruti.jpg`,
   imageAlt: "Supermercado Floresta em Cristianópolis, Goiás",
 });
 export const metadata: Metadata = {
@@ -104,9 +104,9 @@ export default function SupermercadoFloresta() {
           </div>
           <div className={s.heroFoto}>
             <picture>
-              <source media="(max-width: 720px)" srcSet={`${ativos}/hortifruti-mobile.webp`} width={744} height={558} />
+              <source media="(max-width: 720px)" srcSet={`${ativos}/hortifruti-floresta-mobile.webp`} width={960} height={480} />
               {/* A composição móvel tem um recorte próprio. */}
-              <img src={`${ativos}/hortifruti.webp`} alt="Tomates, abobrinhas e repolho roxo em um cesto de madeira" width={1200} height={1200} fetchPriority="high" />
+              <img src={`${ativos}/hortifruti-floresta.webp`} alt="Fatias de melancia sobre melões amarelos, ao lado de maçãs na banca de hortifrúti" width={1342} height={1172} fetchPriority="high" />
             </picture>
             <p className={s.selo}>Entrou Comprou<br />e Economizou!</p>
           </div>
