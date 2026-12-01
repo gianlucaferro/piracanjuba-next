@@ -3,6 +3,10 @@ export function formatCurrency(value: number | null): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+export function formatRemuneracaoPublicada(valor: number | null): string {
+  return valor === null || !Number.isFinite(valor) ? "Não informado" : formatCurrency(valor);
+}
+
 export function formatCurrencyShort(v: number): string {
   if (v >= 1_000_000) return `R$ ${(v / 1_000_000).toFixed(1).replace(".", ",")} mi`;
   if (v >= 1_000) return `R$ ${(v / 1_000).toFixed(0)} mil`;

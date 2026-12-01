@@ -4,17 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Loader2, UserCheck } from "lucide-react";
 import { fetchServidorResumo, type GrupoFolhaIndividual } from "@/data/servidorResumoApi";
 import { FONTES_CAMARA, FONTES_PREFEITURA } from "@/lib/fontes-oficiais";
-import { formatCurrency } from "@/lib/formatters";
+import { formatRemuneracaoPublicada } from "@/lib/formatters";
+import ResumoIndividualPrefeitura from "@/components/prefeitura/ResumoIndividualPrefeitura";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type ServidorSelecionado = { id: string; nome: string; cargo: string | null };
 type OrgaoTipo = "prefeitura" | "camara";
-
-function valorPublicado(valor: number | null) {
-  return valor === null || !Number.isFinite(valor) ? "Não informado" : formatCurrency(valor);
-}
 
 function GrupoPagamento({ titulo, grupo }: { titulo: string; grupo: GrupoFolhaIndividual | null }) {
   return (
@@ -26,11 +23,11 @@ function GrupoPagamento({ titulo, grupo }: { titulo: string; grupo: GrupoFolhaIn
           <dl className="space-y-1">
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
               <dt className="text-muted-foreground">Bruto</dt>
-              <dd className="font-semibold text-foreground">{valorPublicado(grupo.bruto)}</dd>
+              <dd className="font-semibold text-foreground">{formatRemuneracaoPublicada(grupo.bruto)}</dd>
             </div>
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
               <dt className="text-muted-foreground">Líquido</dt>
-              <dd className="font-semibold text-foreground">{valorPublicado(grupo.liquido)}</dd>
+              <dd className="font-semibold text-foreground">{formatRemuneracaoPublicada(grupo.liquido)}</dd>
             </div>
           </dl>
           <p className="text-xs text-muted-foreground break-words">
@@ -43,8 +40,8 @@ function GrupoPagamento({ titulo, grupo }: { titulo: string; grupo: GrupoFolhaIn
                 {grupo.lancamentos.map((lancamento) => (
                   <li key={lancamento.id} className="rounded bg-muted/50 p-2 space-y-1">
                     <p className="break-words font-medium">{lancamento.tipo_folha || "Tipo não informado"}</p>
-                    <p>Bruto: {valorPublicado(lancamento.bruto)}</p>
-                    <p>Líquido: {valorPublicado(lancamento.liquido)}</p>
+                    <p>Bruto: {formatRemuneracaoPublicada(lancamento.bruto)}</p>
+                    <p>Líquido: {formatRemuneracaoPublicada(lancamento.liquido)}</p>
                   </li>
                 ))}
               </ul>
@@ -83,6 +80,8 @@ function ResumoServidor({ servidor, orgaoTipo }: { servidor: ServidorSelecionado
       </div>
     );
   }
+
+  if (orgaoTipo === "prefeitura") return <ResumoIndividualPrefeitura dados={data} />;
 
   const folha = data.resumo_folha;
   return (
@@ -129,11 +128,11 @@ export default function ServidorResumoDialog({
     <Dialog open={servidor !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-start gap-2 leading-snug">
-            <UserCheck className="h-4 w-4 shrink-0 mt-0.5 text-primary" aria-hidden="true" />
+          <DialogTitle className={orgaoTipo === "prefeitura" ? "min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]" : "flex items-start gap-2 leading-snug"}>
+            {orgaoTipo === "camara" && <UserCheck className="h-4 w-4 shrink-0 mt-0.5 text-primary" aria-hidden="true" />}
             {servidor?.nome}
           </DialogTitle>
-          <DialogDescription>Resumo do servidor</DialogDescription>
+          <DialogDescription>{orgaoTipo === "prefeitura" ? "Prefeitura de Piracanjuba · Resumo do servidor" : "Resumo do servidor"}</DialogDescription>
         </DialogHeader>
         {servidor && <ResumoServidor key={`${orgaoTipo}:${servidor.id}`} servidor={servidor} orgaoTipo={orgaoTipo} />}
         <a href={fonte} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
