@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ArrowUpRight, Banknote, ChevronDown, FilePenLine, Landmark, MapPin, Phone, Sprout, Trees, Users } from "lucide-react";
+import { ArrowUpRight, BriefcaseBusiness, ChevronDown, FilePenLine, MapPin, Phone, Sprout, Users } from "lucide-react";
 import Instagram from "@/components/icons/InstagramIcon";
 import { ANNY_NOVAES } from "@/data/anny-novaes";
 import { pageMetadata } from "@/lib/seo";
@@ -9,9 +9,9 @@ import "./fontes.css";
 import s from "./pagina.module.css";
 
 const titulo = "Anny Novaes | Advocacia Agrária em Piracanjuba, GO";
-const descricao = "Conheça a atuação de Anny Novaes em Direito Agrário em Piracanjuba, com foco em contratos do agronegócio, regularização de terras e sucessão familiar.";
+const descricao = "Advocacia em Direito Agrário em Piracanjuba com Anny Novaes. Imobiliário e agronegócio, família e sucessões, contratos e negócios e consultoria trabalhista empresarial.";
 const { telefone, path, nome } = ANNY_NOVAES;
-const whatsapp = linkWhatsapp(telefone, "Olá, Dra. Anny! Gostaria de conversar sobre uma questão de Direito Agrário.");
+const whatsapp = linkWhatsapp(telefone, "Olá, Dra. Anny! Gostaria de conversar sobre uma questão jurídica.");
 const instagram = "https://www.instagram.com/annynovaesadv/";
 const imagens = "/empresas/advagrario";
 
@@ -41,59 +41,85 @@ export const metadata = {
 
 const areas = [
   {
-    titulo: "Contratos agrários",
-    texto: "Arrendamento, parceria rural e compra e venda de imóveis. Análise das cláusulas sobre preço, prazo, uso da terra e responsabilidades de cada parte.",
-    Icone: FilePenLine,
-  },
-  {
-    titulo: "Regularização fundiária e CAR",
-    texto: "Orientação sobre matrícula, documentos do imóvel e Cadastro Ambiental Rural.",
-    Icone: Landmark,
-  },
-  {
-    titulo: "Usucapião rural",
-    texto: "Análise do histórico da posse e dos documentos que ajudam a demonstrar a ocupação e o uso da terra.",
+    titulo: "Imobiliário e Agronegócio",
+    texto: "Assessoria nas questões patrimoniais, imobiliárias e negociais de quem vive e trabalha no meio rural.",
     Icone: Sprout,
+    servicos: [
+      "Contratos de compra e venda de imóveis",
+      "Arrendamentos rurais",
+      "Parcerias agrícolas e pecuárias",
+      "Análise de contratos rurais",
+      "Negociações imobiliárias",
+      "Orientação jurídica para produtores rurais",
+      "Organização documental e segurança nas transações",
+    ],
   },
   {
-    titulo: "Inventário e sucessão familiar",
-    texto: "Planejamento da transmissão dos imóveis rurais e orientação à família na partilha da propriedade.",
+    titulo: "Família e Sucessões",
+    texto: "Orientação para organizar o patrimônio familiar, proteger direitos e resolver questões de família.",
     Icone: Users,
+    servicos: [
+      "Inventários judiciais e extrajudiciais",
+      "Planejamento sucessório",
+      "Partilha de bens",
+      "Organização e proteção patrimonial familiar",
+      "Orientação jurídica em questões familiares",
+      "Questões jurídicas que envolvem os filhos",
+      "Acordos e soluções extrajudiciais",
+    ],
   },
   {
-    titulo: "Crédito rural",
-    texto: "Análise de cédulas de crédito, garantias e condições para negociar dívidas da atividade rural.",
-    Icone: Banknote,
+    titulo: "Contratos e Negócios",
+    texto: "Assessoria jurídica para trazer segurança aos contratos, às negociações e às relações comerciais.",
+    Icone: FilePenLine,
+    servicos: [
+      "Elaboração e revisão de contratos",
+      "Análise de instrumentos contratuais",
+      "Negociação contratual",
+      "Estruturação e formalização de negócios",
+      "Prevenção de riscos jurídicos",
+      "Consultoria em relações comerciais",
+    ],
   },
   {
-    titulo: "Direito ambiental rural",
-    texto: "Orientação jurídica sobre licenciamento, autos de infração e obrigações ambientais do imóvel rural.",
-    Icone: Trees,
+    titulo: "Trabalhista Empresarial",
+    texto: "Consultoria preventiva para empresas, empresários e empregadores nas relações de trabalho.",
+    Icone: BriefcaseBusiness,
+    servicos: [
+      "Consultoria trabalhista empresarial",
+      "Orientação preventiva ao empregador",
+      "Elaboração e revisão de contratos de trabalho",
+      "Análise de riscos trabalhistas",
+      "Organização de rotinas e procedimentos internos",
+      "Adequação de práticas empresariais à legislação trabalhista",
+    ],
   },
 ];
 
-const etapas = [
-  { titulo: "Contato", texto: "Envie uma mensagem pelo WhatsApp e conte qual questão gostaria de tratar." },
-  { titulo: "Análise", texto: "Na conversa, você recebe orientação sobre os documentos necessários para avaliar o caso." },
-  { titulo: "Acompanhamento", texto: "Com os documentos em mãos, você e a advogada discutem as alternativas e os próximos passos." },
+const modalidades = [
+  { titulo: "Consultoria preventiva", texto: "Identificar riscos antes de assinar um contrato ou tomar uma decisão, para evitar problemas futuros." },
+  { titulo: "Assessoria jurídica", texto: "Acompanhar decisões e relações jurídicas da família, do produtor rural e da empresa." },
+  { titulo: "Negociação", texto: "Buscar soluções seguras e equilibradas para as partes envolvidas." },
+  { titulo: "Atuação extrajudicial", texto: "Resolver conflitos e formalizar acordos fora do Judiciário." },
+  { titulo: "Planejamento patrimonial e empresarial", texto: "Organizar e proteger o patrimônio da família e da empresa." },
 ];
 
 const perguntas = [
   {
-    pergunta: "Atende apenas em Piracanjuba?",
-    resposta: "Se o imóvel ou uma das partes está em outra cidade, informe a localização no primeiro contato para consultar a disponibilidade de atendimento.",
+    pergunta: "Posso consultar a advogada antes de fechar um negócio rural?",
+    resposta: "Sim. Você pode apresentar a minuta de compra e venda, de arrendamento ou de parceria. Na consulta, é possível discutir os termos já negociados e as cláusulas que ainda precisam de definição.",
   },
   {
-    pergunta: "Meu imóvel rural não tem escritura. Por onde começar?",
-    resposta: "Reúna os documentos que tiver, como contratos, recibos e registros da posse. Eles ajudam a advogada a entender o histórico do imóvel e avaliar caminhos de regularização.",
+    pergunta: "Quando procurar orientação sobre o patrimônio da família?",
+    resposta: "A orientação pode começar durante o planejamento da sucessão. Também há atendimento para a família que precisa organizar a partilha de bens ou conduzir um inventário.",
   },
   {
-    pergunta: "Como funciona a análise de uma dívida rural?",
-    resposta: "O primeiro passo é examinar o contrato, os vencimentos, as garantias e os encargos. A partir desses dados, é possível avaliar as alternativas de negociação para o caso.",
+    pergunta: "Minha empresa vai contratar. Que questões posso levar à consulta?",
+    resposta: "Você pode levar o contrato de trabalho para revisão e descrever como funcionam as rotinas da empresa. A consultoria ajuda a identificar riscos e a adequar os procedimentos à legislação trabalhista.",
   },
   {
-    pergunta: "O que vale definir por escrito em um arrendamento?",
-    resposta: "Identifique as partes e a área arrendada. Registre também o prazo, a forma de pagamento e o que ficou combinado sobre uso da terra, benfeitorias e devolução do imóvel.",
+    pergunta: "Como faço o primeiro contato?",
+    resposta: "Envie uma mensagem pelo WhatsApp com seu nome e um breve resumo do assunto. Se usar o formulário desta página, poderá conferir o texto no WhatsApp antes de enviá-lo.",
   },
 ];
 
@@ -119,7 +145,7 @@ export default function AnnyNovaes() {
         <div className={`${s.largura} ${s.abertura}`}>
           <span className={s.etiqueta}>Piracanjuba · Goiás</span>
           <h1 id="anny-titulo">Advocacia em <em>Direito Agrário</em></h1>
-          <p>Orientação jurídica com Anny Novaes para quem vive do campo. Do contrato de arrendamento aos planos para a próxima geração.</p>
+          <p>Anny Novaes orienta produtores rurais na compra e venda de imóveis, no arrendamento de terras e nas parcerias agrícolas e pecuárias.</p>
           <a className={`${s.botao} ${s.botaoClaro}`} href={whatsapp} target="_blank" rel="noopener noreferrer">
             Fale pelo WhatsApp <span aria-hidden="true"><ArrowUpRight size={18} /></span>
           </a>
@@ -128,14 +154,25 @@ export default function AnnyNovaes() {
 
       <section id="atuacao" className={`${s.largura} ${s.secao}`} aria-labelledby="anny-atuacao">
         <span className={s.etiqueta}>Áreas de atuação</span>
-        <h2 id="anny-atuacao">Do registro da terra à próxima geração.</h2>
+        <h2 id="anny-atuacao">Direito para o campo, a família e a empresa.</h2>
         <div className={s.areas}>
-          {areas.map(({ titulo, texto, Icone }) => (
+          {areas.map(({ titulo, texto, Icone, servicos }, indice) => (
             <div className={s.moldura} key={titulo}>
               <div className={s.cartao}>
-                <Icone strokeWidth={1.35} size={30} aria-hidden="true" />
-                <h3>{titulo}</h3>
-                <p>{texto}</p>
+                <div>
+                  <Icone strokeWidth={1.35} size={30} aria-hidden="true" />
+                  <h3>{titulo}</h3>
+                  <p>{texto}</p>
+                </div>
+                <details className={s.servicos} open={indice === 0}>
+                  <summary>
+                    <span>Serviços<span className="sr-only"> de {titulo}</span></span>
+                    <ChevronDown size={17} aria-hidden="true" />
+                  </summary>
+                  <ul>
+                    {servicos.map((servico) => <li key={servico}>{servico}</li>)}
+                  </ul>
+                </details>
               </div>
             </div>
           ))}
@@ -145,35 +182,33 @@ export default function AnnyNovaes() {
       <section id="sobre" className={s.sobre} aria-labelledby="anny-sobre">
         <div className={`${s.largura} ${s.secao} ${s.duasColunas}`}>
           <div className={s.quadro}>
-            <Image src={`${imagens}/assinatura.webp`} alt="Marca de Anny Novaes Advocacia" width={800} height={800} sizes="(max-width: 760px) 85vw, 420px" />
+            <Image src={`${imagens}/anny-novaes.webp`} alt="Anny Novaes" width={1440} height={1800} sizes="(max-width: 760px) min(29rem, 100vw), (max-width: 1152px) 45vw, 500px" />
           </div>
           <div>
             <span className={s.etiqueta}>Sobre a advogada</span>
             <h2 id="anny-sobre">Anny Novaes</h2>
             <p className={s.registro}>Anny Rafaella Novaes · OAB/GO 48.106</p>
-            <p>Advogada de Piracanjuba, Anny atua em Direito Agrário, com foco nos contratos do agronegócio.</p>
-            <p>Quem cede ou recebe uma área para produzir precisa definir como serão o uso da terra, a divisão da produção e a devolução do imóvel. A orientação jurídica ajuda a colocar esses acordos no papel.</p>
+            <p>Advogada de Piracanjuba, Anny atua nos contratos e nas negociações imobiliárias do agronegócio. Seu trabalho também abrange o patrimônio das famílias e as relações comerciais e trabalhistas das empresas.</p>
+            <p>Na consultoria preventiva, a conversa pode começar antes de uma decisão, como comprar uma propriedade ou transmitir bens aos filhos. Quando já existe uma questão a resolver, Anny assessora a negociação e a formalização de acordos.</p>
           </div>
         </div>
       </section>
 
-      <section className={`${s.largura} ${s.secao}`} aria-labelledby="anny-etapas">
-        <span className={s.etiqueta}>Como funciona</span>
-        <h2 id="anny-etapas">Do primeiro contato ao acompanhamento.</h2>
-        <ol className={s.etapas}>
-          {etapas.map(({ titulo, texto }, indice) => (
+      <section className={`${s.largura} ${s.secao}`} aria-labelledby="anny-modalidades">
+        <h2 id="anny-modalidades">Formas de atendimento</h2>
+        <ul className={s.modalidades}>
+          {modalidades.map(({ titulo, texto }) => (
             <li key={titulo}>
-              <span className={s.numero} aria-hidden="true">0{indice + 1}</span>
               <h3>{titulo}</h3>
               <p>{texto}</p>
             </li>
           ))}
-        </ol>
+        </ul>
       </section>
 
       <section className={s.faq} aria-labelledby="anny-faq">
         <span className={s.etiqueta}>Perguntas frequentes</span>
-        <h2 id="anny-faq">Dúvidas comuns do campo</h2>
+        <h2 id="anny-faq">Dúvidas sobre o atendimento</h2>
         <div className={s.perguntas}>
           {perguntas.map(({ pergunta, resposta }) => (
             <details key={pergunta} name="perguntas-anny">
@@ -188,7 +223,7 @@ export default function AnnyNovaes() {
         <div className={`${s.largura} ${s.secao} ${s.duasColunas}`}>
           <div>
             <span className={s.etiqueta}>Contato</span>
-            <h2 id="anny-contato">Vamos conversar sobre a sua terra?</h2>
+            <h2 id="anny-contato">Fale com Anny Novaes</h2>
             <ul className={s.canais}>
               <li><Phone aria-hidden="true" /><a href={whatsapp} target="_blank" rel="noopener noreferrer">{formatarTelefoneBr(telefone)}</a></li>
               <li><MapPin aria-hidden="true" />Piracanjuba, Goiás</li>

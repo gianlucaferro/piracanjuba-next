@@ -344,7 +344,7 @@ export const SECOES_LLMS: SecaoLlms[] = [
       {
         caminho: "/advagrario",
         titulo: "Anny Novaes Advocacia Agrária em Piracanjuba",
-        descricao: "Anny Rafaella Novaes (OAB/GO 48.106) atua em Direito Agrário, com foco em contratos do agronegócio. A página reúne áreas de atuação e contato pelo WhatsApp.",
+        descricao: "Anny Rafaella Novaes (OAB/GO 48.106) atua em Direito Agrário, com foco em imóveis e contratos do agronegócio. Também atende em Família e Sucessões, Contratos e Negócios e Trabalhista Empresarial. Contato pelo WhatsApp.",
       },
       {
         caminho: "/advogadoagrario",
