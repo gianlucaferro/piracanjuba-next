@@ -44,6 +44,7 @@ export const DATA_FILE_ROUTES = Object.freeze({
   "src/data/empresas.ts": ["[empresa]"],
   "src/data/empresas-slugs.ts": ["[empresa]"],
   "src/data/zap-pba-paginas.json": ["zap-pba"],
+  "src/data/anny-novaes.ts": ["advagrario", "zap-pba"],
   "src/data/lhs-advocacia.ts": ["advogado", "zap-pba"],
   "src/data/paulo-de-tarso.ts": ["advogadoagrario", "zap-pba"],
   "src/data/telefones.ts": ["contatos", "seguranca", "beneficios-sociais"],
