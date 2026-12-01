@@ -17,18 +17,18 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
     <QueryProvider>
       <div className="min-h-screen min-h-[100dvh] flex flex-col bg-background overflow-x-hidden w-full max-w-[100vw]">
         <header className="sticky top-0 z-50 border-b bg-card">
-          <div className="container flex items-center justify-between h-14">
-            <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Início do Piracanjuba.ai">
+          <div className="container flex min-h-14 flex-wrap items-center justify-between max-[480px]:px-[3vw]!">
+            <Link href="/" className="flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-2" aria-label="Início do Piracanjuba.ai">
               <Image
                 src="/icon-192.png"
-                alt="Piracanjuba.ai"
+                alt=""
                 width={36}
                 height={36}
                 className="rounded-lg object-contain"
                 priority
               />
               <span className="font-bold text-lg text-foreground max-[420px]:sr-only">
-                Piracanjuba<span className="text-[#25D366]">.ai</span>
+                Piracanjuba<span className="text-green-800 dark:text-[#25D366]">.ai</span>
               </span>
             </Link>
             <DesktopNav />
@@ -97,7 +97,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
                 </div>
               </nav>
             </SomenteNoPortal>
-            <div className="hidden md:flex items-center justify-between gap-4 text-sm text-muted-foreground">
+            <div className="hidden md:flex items-center justify-between gap-4 text-sm text-foreground/75">
               <div className="flex items-center gap-2">
                 <Image
                   src="/icon-192.png"
@@ -134,7 +134,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
               </div>
             </div>
             <div className="text-center md:mt-4 space-y-2">
-              <p className="hidden md:block text-xs text-muted-foreground">
+              <p className="hidden md:block text-xs text-foreground/75">
                 Informações públicas com fontes identificadas. Este app não tem vínculo com
                 nenhum órgão público.
               </p>

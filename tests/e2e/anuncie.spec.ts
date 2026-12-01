@@ -34,6 +34,7 @@ test("anuncie vende a página de empresa com preço, exemplos e WhatsApp", async
   const exemplos = page.getByRole("region", { name: "Veja como fica" });
   await expect(exemplos.getByRole("link", { name: /Vitorino Perfumes/ })).toHaveAttribute("href", "/vitorinoperfumes");
   await expect(exemplos.getByRole("link", { name: /Apareça Ai/ })).toHaveAttribute("href", "/apareca");
+  await expect(exemplos.getByRole("link", { name: /Supermercado Floresta.*Cristianópolis/ })).toHaveAttribute("href", "/supermercado");
 
   for (const href of await contato.evaluateAll((links) => links.map((link) => link.getAttribute("href")))) {
     expect(href).toContain("https://wa.me/5564992375458?text=");

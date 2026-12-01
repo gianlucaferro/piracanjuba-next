@@ -97,17 +97,17 @@ export default function DesktopNav() {
         pathname.startsWith("/atuacao-parlamentar")));
 
   return (
-    <nav className="hidden md:flex items-center gap-1" aria-label="Navegação principal">
+    <nav className="hidden md:ml-auto md:flex items-center lg:gap-1" aria-label="Navegação principal">
       {mainNav.map((item) => {
         const active = isActive(item.to);
         return (
           <Link
             key={item.to}
             href={item.to}
-            className={`px-3 py-2 rounded-md text-sm font-medium transition-colors min-h-[44px] flex items-center ${
+            className={`min-w-[44px] justify-center px-1 lg:px-3 py-2 rounded-md text-sm font-medium transition-colors min-h-[44px] flex items-center ${
               active
                 ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                : "text-foreground/75 hover:text-foreground hover:bg-secondary"
             }`}
           >
             {item.label}
@@ -117,7 +117,7 @@ export default function DesktopNav() {
 
       <Link
         href="/anuncie"
-        className="px-3 py-2 rounded-md text-sm font-bold min-h-[44px] flex items-center gap-1.5 text-[#25D366] hover:text-[#1da851] transition-colors"
+        className="min-w-[44px] justify-center px-1 lg:px-3 py-2 rounded-md text-sm font-bold min-h-[44px] flex items-center gap-1.5 text-green-800 dark:text-[#25D366] hover:underline transition-colors"
       >
         Anuncie
       </Link>
@@ -127,10 +127,10 @@ export default function DesktopNav() {
           ref={botaoRef}
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className={`px-3 py-2 rounded-md text-sm font-medium transition-colors min-h-[44px] flex items-center gap-2 ${
+          className={`min-w-[44px] justify-center px-1 lg:px-3 py-2 rounded-md text-sm font-medium transition-colors min-h-[44px] flex items-center gap-2 ${
             moreNav.some((i) => i.to !== "/vereadores" && isActive(i.to)) || open
               ? "bg-secondary text-foreground"
-              : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+              : "text-foreground/75 hover:text-foreground hover:bg-secondary"
           }`}
           aria-label="Mais seções"
           aria-expanded={open}
@@ -170,29 +170,29 @@ export default function DesktopNav() {
               >
                 {Icon && (
                   <Icon
-                    className={`h-4 w-4 ${isZapPba ? "text-[#25D366]" : ""}`}
+                    className={`h-4 w-4 ${isZapPba ? "text-green-800 dark:text-[#25D366]" : ""}`}
                   />
                 )}
                 {isCompraVenda ? (
                   <span>
                     Compra e Venda{" "}
-                    <span className="text-[#25D366] font-semibold">PBA</span>
+                    <span className="text-green-800 dark:text-[#25D366] font-semibold">PBA</span>
                   </span>
                 ) : isZapPba ? (
                   <span>
-                    Zap <span className="text-[#25D366] font-semibold">PBA</span>
+                    Zap <span className="text-green-800 dark:text-[#25D366] font-semibold">PBA</span>
                   </span>
                 ) : isDadosPba ? (
                   <span>
-                    Dados <span className="text-[#25D366] font-semibold">PBA</span>
+                    Dados <span className="text-green-800 dark:text-[#25D366] font-semibold">PBA</span>
                   </span>
                 ) : isHistoriaPba ? (
                   <span>
-                    História <span className="text-[#25D366] font-semibold">PBA</span>
+                    História <span className="text-green-800 dark:text-[#25D366] font-semibold">PBA</span>
                   </span>
                 ) : isNotaPba ? (
                   <span>
-                    Nota <span className="text-[#25D366] font-semibold">PBA</span>
+                    Nota <span className="text-green-800 dark:text-[#25D366] font-semibold">PBA</span>
                   </span>
                 ) : (
                   <span>{item.label}</span>
@@ -206,8 +206,8 @@ export default function DesktopNav() {
               onClick={() => setOpen(false)}
               className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-secondary"
             >
-              <HeartHandshake className="h-4 w-4 text-[#25D366]" />
-              <span className="font-semibold text-[#25D366]">
+              <HeartHandshake className="h-4 w-4 text-green-800 dark:text-[#25D366]" />
+              <span className="font-semibold text-green-800 dark:text-[#25D366]">
                 Anuncie no <span className="font-bold">PBA.ai</span>
               </span>
             </Link>

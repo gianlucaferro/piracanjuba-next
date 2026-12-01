@@ -246,7 +246,15 @@ function QuadroPreco({ id }: { id: string }) {
 }
 
 export default function AnunciePage() {
-  const exemplos = SLUGS_EMPRESAS.map((slug) => EMPRESAS[slug]);
+  const exemplos = [
+    ...SLUGS_EMPRESAS.map((slug) => EMPRESAS[slug]),
+    {
+      slug: "supermercado",
+      nome: "Supermercado Floresta",
+      categoria: "Supermercado em Cristianópolis, GO",
+      logo: { src: "/empresas/supermercado/floresta.webp", largura: 1114, altura: 227 },
+    },
+  ];
   const veiculos = MATERIAS_NA_MIDIA.map((materia) => materia.veiculo);
 
   return (

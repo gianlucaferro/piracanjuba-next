@@ -26,17 +26,17 @@ function FontSizeControl() {
     >
       <button
         onClick={() => change(-1)}
-        className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:bg-secondary text-muted-foreground"
+        className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:bg-secondary"
         aria-label="Diminuir fonte"
       >
         <Minus className="w-3.5 h-3.5" />
       </button>
-      <span className="text-xs font-medium text-muted-foreground w-6 text-center">
+      <span className="text-xs font-medium w-6 text-center">
         {labels[current]}
       </span>
       <button
         onClick={() => change(1)}
-        className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:bg-secondary text-muted-foreground"
+        className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:bg-secondary"
         aria-label="Aumentar fonte"
       >
         <Plus className="w-3.5 h-3.5" />
@@ -69,7 +69,7 @@ function DarkModeToggle() {
   return (
     <button
       onClick={toggle}
-      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md hover:bg-secondary transition-colors text-muted-foreground"
+      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md hover:bg-secondary transition-colors"
       aria-label={dark ? "Ativar modo claro" : "Ativar modo escuro"}
     >
       {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -79,7 +79,7 @@ function DarkModeToggle() {
 
 export default function HeaderControls() {
   return (
-    <div className="flex items-center gap-1 md:gap-2">
+    <div className="ml-auto flex items-center gap-1 text-foreground/75 md:gap-2">
       <FontSizeControl />
       <DarkModeToggle />
       <a

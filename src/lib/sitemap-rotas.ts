@@ -52,6 +52,7 @@ export const ROTAS_ESTATICAS: readonly RotaSitemap[] = [
   { path: "/smart-especializada", changeFrequency: "monthly", priority: 0.5 },
   { path: "/as-meninas-multimarcas", changeFrequency: "monthly", priority: 0.5 },
   { path: "/superfrio-ar-condicionado", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/supermercado", changeFrequency: "monthly", priority: 0.5 },
   { path: "/zap-pba", changeFrequency: "weekly", priority: 0.7 },
   { path: "/zap-pba/wennder-trindade-advogado", changeFrequency: "monthly", priority: 0.5 },
   { path: "/compra-e-venda", changeFrequency: "daily", priority: 0.9 },

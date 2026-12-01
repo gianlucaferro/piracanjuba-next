@@ -367,6 +367,11 @@ export const SECOES_LLMS: SecaoLlms[] = [
         descricao: "Loja de celulares e assistência técnica em Piracanjuba. Smartphones novos e seminovos, acessórios e conserto de celular no Setor Central. Consulte modelos, disponibilidade e orçamento pelo WhatsApp.",
       },
       {
+        caminho: "/supermercado",
+        titulo: "Supermercado Floresta em Cristianópolis",
+        descricao: "Supermercado com duas lojas em Cristianópolis, Goiás. A unidade do Setor Floresta fica na Rua Jacarandá e atende pelo (64) 3652-1563. A unidade do Centro fica na Rua Barão do Rio Branco e atende pelo (64) 3652-1158. A página reúne os endereços, o encarte digital e o Instagram.",
+      },
+      {
         caminho: "/superfrio-ar-condicionado",
         titulo: "Superfrio, instalação e manutenção de ar-condicionado em Piracanjuba",
         descricao: "Instalação, limpeza, manutenção preventiva e reparos de ar-condicionado em Piracanjuba. Fale com a Superfrio pelo WhatsApp para consultar o atendimento e pedir orçamento.",
