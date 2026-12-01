@@ -4,13 +4,21 @@ test.use({ javaScriptEnabled: false });
 
 const url = "https://piracanjuba.ai/supermercado";
 const unidades = [
-  { id: "setor-floresta", fixo: "+556436521563", whatsapp: "+556436521563", placeId: "ChIJramJQCizWJMR1bNpkfdz3IM" },
-  { id: "centro", fixo: "+556436521158", whatsapp: "+5564992248479", placeId: "ChIJ1-9PuNuyWJMRxD4N4tEP4v4" },
+  {
+    id: "setor-floresta", bairro: "Setor Floresta", fixo: "+556436521563",
+    whatsapp: "+556436521563", whatsappExibido: "(64) 3652-1563", placeId: "ChIJramJQCizWJMR1bNpkfdz3IM",
+  },
+  {
+    id: "centro", bairro: "Centro", fixo: "+556436521158",
+    whatsapp: "+5564992248479", whatsappExibido: "(64) 99224-8479", placeId: "ChIJ1-9PuNuyWJMRxD4N4tEP4v4",
+  },
 ];
 
 test("mantém a cidade, as rotas, o telefone e o WhatsApp de cada unidade no HTML inicial", async ({ page: pagina }) => {
   const resposta = await pagina.goto("/supermercado");
   expect(resposta?.status()).toBe(200);
+  const cache = await resposta!.headerValue("Cache-Control");
+  expect(cache?.toLowerCase().split(",").map((diretiva) => diretiva.trim())).toContain("no-store");
   await expect(pagina.getByRole("heading", { level: 1 })).toHaveText("Supermercado em Cristianópolis");
   await expect(pagina.locator('link[rel="canonical"]')).toHaveAttribute("href", url);
   await expect(pagina.locator('meta[name="geo.placename"]')).toHaveAttribute("content", "Cristianópolis, Goiás");
@@ -24,14 +32,18 @@ test("mantém a cidade, as rotas, o telefone e o WhatsApp de cada unidade no HTM
   const grafo = JSON.parse(dados!)["@graph"] as { "@type": string; "@id": string }[];
   const lojas = grafo.filter((item) => item["@type"] === "GroceryStore");
   expect(lojas).toHaveLength(unidades.length);
-  for (const { id, fixo, whatsapp, placeId } of unidades) {
+  const contato = pagina.locator("#contato");
+  for (const { id, bairro, fixo, whatsapp, whatsappExibido, placeId } of unidades) {
     const cartao = pagina.locator(`#${id}`);
     await expect(cartao.locator('a[href^="tel:"]')).toHaveAttribute("href", `tel:${fixo}`);
-    const linkWhatsApp = cartao.locator('a[href^="https://wa.me/"]');
+    const linkWhatsApp = cartao.getByRole("link", { name: `WhatsApp ${whatsappExibido}, loja ${bairro}`, exact: true });
     const destinoWhatsApp = `https://wa.me/${whatsapp.slice(1)}`;
     await expect(linkWhatsApp).toBeVisible();
     await expect(linkWhatsApp).toHaveAttribute("href", destinoWhatsApp);
-    expect((await linkWhatsApp.innerText()).replace(/\D/g, "")).toContain(whatsapp.slice(3));
+    await expect(linkWhatsApp).toContainText(whatsappExibido);
+    const canal = contato.getByRole("link", { name: `WhatsApp do ${bairro} ${whatsappExibido}`, exact: true });
+    await expect(canal).toBeVisible();
+    await expect(canal).toHaveAttribute("href", destinoWhatsApp);
     const rota = await cartao.getByRole("link", { name: /Traçar rota/ }).getAttribute("href");
     expect(new URL(rota!).searchParams.get("destination_place_id")).toBe(placeId);
     expect(lojas.find((loja) => loja["@id"] === `${url}#${id}`)).toMatchObject({
@@ -39,6 +51,15 @@ test("mantém a cidade, as rotas, o telefone e o WhatsApp de cada unidade no HTM
       address: { addressLocality: "Cristianópolis" },
       contactPoint: { "@type": "ContactPoint", telephone: whatsapp, url: destinoWhatsApp },
     });
+  }
+  for (const [nome, destino] of [
+    [/fale com a sua unidade/i, "#lojas"],
+    [/Consultar o encarte/i, "https://portal.qrofertas.com/supermercadofloresta/"],
+    [/Seguir no Instagram/i, "https://www.instagram.com/supermercadoflorestaoficial/"],
+  ] as const) {
+    const link = contato.getByRole("link", { name: nome });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", destino);
   }
   await expect(pagina.getByRole("link", { name: "Site desenvolvido por Ferro Labs Tecnologia LTDA" })).toHaveAttribute("href", "https://apareca.ai/");
 });

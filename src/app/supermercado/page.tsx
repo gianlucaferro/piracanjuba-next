@@ -147,7 +147,7 @@ export default async function SupermercadoFloresta() {
                   <div className={s.contatosLoja}>
                     <a href={rota.href} aria-label={`Traçar rota para a loja ${loja.bairro}`}><Navigation aria-hidden="true" /> Traçar rota</a>
                     <a href={`tel:${loja.tel}`} aria-label={`Ligar para a loja ${loja.bairro}: ${loja.telefone}`}><Phone aria-hidden="true" /> {loja.telefone}</a>
-                    <a className={s.whatsLoja} href={linkWhatsapp(loja.whatsapp)}><WhatsAppIcon fill="currentColor" /> WhatsApp {formatarTelefoneBr(loja.whatsapp)}</a>
+                    <a className={s.whatsLoja} href={linkWhatsapp(loja.whatsapp)} aria-label={`WhatsApp ${formatarTelefoneBr(loja.whatsapp)}, loja ${loja.bairro}`}><WhatsAppIcon fill="currentColor" /> WhatsApp {formatarTelefoneBr(loja.whatsapp)}</a>
                   </div>
                 </section>
               );
@@ -175,9 +175,10 @@ export default async function SupermercadoFloresta() {
           <div className={s.contatoChamada}>
             <p className={s.sobretitulo}><span aria-hidden="true" /> Atendimento</p>
             <h2 id="titulo-contato">Antes de fazer<br /> <em>as compras</em></h2>
+            <h3>Qual é o horário da minha loja?</h3>
+            <p>Para confirmar o horário de funcionamento, inclusive aos domingos e feriados, <a className={s.linkTelefone} href="#lojas">fale com a sua unidade</a>.</p>
             <h3>Quais vales-alimentação o Floresta aceita?</h3>
             <p>O encarte da loja informa que o Floresta aceita Alelo Alimentação, Ticket Alimentação e VR Vale-Alimentação. Também é possível pagar com Pix, dinheiro e cartões de crédito ou débito.</p>
-            <p>Para confirmar o horário de funcionamento, inclusive aos domingos e feriados, <a className={s.linkTelefone} href="#lojas">fale com a sua unidade</a>.</p>
           </div>
           <div className={s.canais}>
             {lojas.map((loja) => (
