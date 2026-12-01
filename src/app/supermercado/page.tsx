@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { connection } from "next/server";
 import {
   ArrowDown, ArrowUpRight, Beef, BookOpen, Carrot, Croissant, CupSoda,
   MapPin, Navigation, Phone, ShoppingBasket, Store,
@@ -10,7 +9,6 @@ import InstagramIcon from "@/components/icons/InstagramIcon";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { formatarTelefoneBr, linkWhatsapp } from "@/lib/whatsapp";
-import OfertasDoEncarte from "./OfertasDoEncarte";
 import s from "./pagina.module.css";
 
 const marca = "Supermercado Floresta";
@@ -78,9 +76,7 @@ const esquema = {
   ],
 };
 
-export default async function SupermercadoFloresta() {
-  // A seleção do encarte vence à meia-noite de Brasília, inclusive entre deploys.
-  await connection();
+export default function SupermercadoFloresta() {
   return (
     <article className={s.pagina}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(esquema).replace(/</g, "\\u003c") }} />
@@ -108,9 +104,9 @@ export default async function SupermercadoFloresta() {
           </div>
           <div className={s.heroFoto}>
             <picture>
-              <source media="(max-width: 720px)" srcSet={`${ativos}/hortifruti-loja-mobile.webp`} width={960} height={480} />
+              <source media="(max-width: 720px)" srcSet={`${ativos}/banca-mobile.webp`} width={520} height={260} />
               {/* A composição móvel tem um recorte próprio. */}
-              <img src={`${ativos}/hortifruti-loja.webp`} alt="Melancias cortadas, melões amarelos e maçãs na banca de hortifrúti do Supermercado Floresta" width={960} height={840} fetchPriority="high" />
+              <img src={`${ativos}/banca.webp`} alt="Banca de hortifrúti do Supermercado Floresta em Cristianópolis" width={528} height={462} fetchPriority="high" />
             </picture>
             <p className={s.selo}>Entrou Comprou<br />e Economizou!</p>
           </div>
@@ -165,7 +161,11 @@ export default async function SupermercadoFloresta() {
               <div><h3>Festival de Cervejas</h3><p>Para saber quais cervejas entram no festival e em que datas, fale com a sua unidade.</p></div>
               <div><h3>Fim de Semana da Economia</h3><p>Confira no encarte os produtos, os preços e a validade de cada edição.</p></div>
             </div>
-            <OfertasDoEncarte encarte={encarte} />
+            <section className={s.encarte} aria-labelledby="titulo-encarte">
+              <h3 id="titulo-encarte">Encarte das duas lojas</h3>
+              <p>Veja as ofertas do Setor Floresta e do Centro no encarte do supermercado.</p>
+              <a href={encarte} className={s.linkEncarte}>Consultar o encarte oficial <ArrowUpRight aria-hidden="true" /></a>
+            </section>
           </div>
         </div>
       </section>
