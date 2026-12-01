@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const whatsapp = "https://wa.me/5562999770036";
+const whatsapp = "https://wa.me/5564974000945";
 
 test("a página identifica Anny Novaes e direciona o contato à advogada", async ({ page }) => {
   const resposta = await page.goto("/advagrario");
@@ -36,6 +36,9 @@ test("a página identifica Anny Novaes e direciona o contato à advogada", async
     const destino = new URL(href);
     expect(destino.origin + destino.pathname).toBe(whatsapp);
   }
+
+  const instagram = page.getByRole("link", { name: "@anconsultoriajuridica", exact: true });
+  await expect(instagram).toHaveAttribute("href", "https://www.instagram.com/anconsultoriajuridica?evlk=MW5nbGR5a2l1MWI3aQ==");
 
   const credito = page.getByRole("link", { name: "Site desenvolvido por Ferro Labs Tecnologia LTDA" });
   await expect(credito).toHaveAttribute("href", "https://apareca.ai/");
