@@ -30,7 +30,13 @@ A landing mantém um cartão permanente para o encarte oficial das duas unidades
 
 A arte entregue pelo operador foi preservada em `public/empresas/supermercado/floresta-original.jpg`. Nessa arte, abaixo do nome, lê-se o slogan “Entrou Comprou e Economizou!”. O número impresso é 64 3652-1563. O WebP para a navegação contém um recorte da marca.
 
-Em 2026-11-30, o operador forneceu a imagem da banca com melancias, melões e maçãs e solicitou uma edição profissional. A abertura usa a versão retocada com IA, com luz e cores ajustadas e etiquetas de preços removidas. A matriz editada está em `public/empresas/supermercado/hortifruti-floresta.webp` (1342 × 1172 pixels). No celular, o enquadramento horizontal tem 960 × 480 pixels. O cartão de compartilhamento usa a mesma foto e a marca da loja. A [fotografia da banca antes da edição](ativos/supermercado/hortifruti-original.jpg) está preservada no acervo.
+A fotografia original da banca de melancias, melões e maçãs foi fornecida pelo operador. O [arquivo original de 960 × 1280 pixels](ativos/supermercado/hortifruti-original.jpg) corresponde a `WhatsApp Image 2026-11-30 at 21.24.30.jpeg`. Em 2026-11-30, o operador selecionou um recorte dessa cena para edição profissional. A edição com IA ajustou luz e cores e retirou etiquetas. Uma segunda edição estendeu as laterais para a composição horizontal 3:2 exibida inteira no desktop. As áreas adicionadas são uma interpretação visual da banca.
+
+Os arquivos publicados estão em `public/empresas/supermercado/`. No desktop, `hortifruti-amplo.webp` (1536 × 1024) e `hortifruti-amplo-960.webp` (960 × 640) mostram a mesma composição. `hortifruti-floresta-mobile.webp` (960 × 480) usa um recorte da primeira edição. O cartão `compartilhar-hortifruti.jpg` (1200 × 630) combina essa edição com a marca e o telefone da loja. As matrizes de edição são arquivos PNG.
+
+O cartão legado `compartilhar.jpg` continua disponível para prévias de links compartilhados anteriormente. Ele utiliza uma foto de hortaliças de Mark Stebnicki. [Foto original](https://www.pexels.com/photo/assorted-variety-of-vegetables-on-basket-2255924/) · [Licença Pexels](https://www.pexels.com/license/)
+
+O texto de “Quem somos” e a identificação dos anos das fotografias históricas são do operador. Os registros históricos associam cada fachada ao seu período. Os números pintados nas fachadas antigas não são a fonte do cadastro atual das lojas.
 
 ## Publicação e reversão
 

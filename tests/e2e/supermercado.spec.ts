@@ -14,6 +14,37 @@ const unidades = [
   },
 ];
 
+for (const largura of [1236, 1920]) {
+  test(`exibe a foto inteira do hortifrúti acima do selo em ${largura}px`, async ({ page: pagina }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "A foto do celular tem um recorte próprio.");
+    await pagina.setViewportSize({ width: largura, height: 900 });
+    await pagina.goto("/supermercado");
+    const hero = pagina.locator("article header");
+    const selo = hero.getByText(/Entrou Comprou/);
+    await expect(selo).toBeVisible();
+    const foto = await hero.locator("picture img").evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      await document.fonts.ready;
+      const moldura = img.closest("picture")!;
+      return {
+        proporcao: img.naturalWidth / img.naturalHeight,
+        imagem: img.getBoundingClientRect().toJSON(),
+        moldura: moldura.getBoundingClientRect().toJSON(),
+        coluna: moldura.parentElement!.getBoundingClientRect().toJSON(),
+      };
+    });
+    expect(foto.proporcao).toBeCloseTo(3 / 2, 2);
+    expect(foto.imagem.height).toBeCloseTo(foto.imagem.width / foto.proporcao, 0);
+    expect(foto.imagem.left).toBeGreaterThanOrEqual(0);
+    expect(foto.imagem.right).toBeLessThanOrEqual(largura);
+    for (const limite of [foto.moldura, foto.coluna]) {
+      expect(foto.imagem.top).toBeGreaterThanOrEqual(limite.top - 1);
+      expect(foto.imagem.bottom).toBeLessThanOrEqual(limite.bottom + 1);
+    }
+    expect((await selo.boundingBox())!.y).toBeGreaterThanOrEqual(foto.imagem.bottom);
+  });
+}
+
 test("mantém a cidade, as rotas, o telefone e o WhatsApp de cada unidade no HTML inicial", async ({ page: pagina }) => {
   const resposta = await pagina.goto("/supermercado");
   expect(resposta?.status()).toBe(200);
@@ -78,6 +109,33 @@ test("apresenta os setores, as promoções e os vales sem JavaScript", async ({ 
   }
   for (const vale of ["Alelo Alimentação", "Ticket Alimentação", "VR Vale-Alimentação"]) {
     await expect(pagina.locator("article")).toContainText(vale);
+  }
+});
+
+test("o link Quem somos leva à história da loja, com os marcos e suas fotos em ordem", async ({ page: pagina }) => {
+  await pagina.goto("/supermercado");
+  const atalho = pagina.getByRole("navigation", { name: "Navegação do Supermercado Floresta" })
+    .getByRole("link", { name: "Quem somos", exact: true });
+  await expect(atalho).toHaveAttribute("href", "#quem-somos");
+  await atalho.click();
+  await expect(pagina).toHaveURL(/\/supermercado#quem-somos$/);
+
+  const historia = pagina.getByRole("region", { name: "Quem somos", exact: true });
+  await expect(historia.getByRole("heading", { name: "Quem somos", level: 2 })).toBeVisible();
+  await expect(historia.getByText(/aproximadamente 40 colaboradores/)).toBeVisible();
+  const marcos = historia.getByRole("listitem");
+  await expect(marcos).toHaveText([/\b2013\b/, /\b2015\b/, /\b2021\b/, /\b2025\b/, /\b2026\b/]);
+  await expect(historia.getByRole("img")).toHaveCount(3);
+  for (const ano of [2013, 2015, 2021]) {
+    const marco = marcos.filter({ hasText: String(ano) });
+    const foto = marco.getByRole("img", { name: new RegExp(`fachada.*${ano}`, "i") });
+    await foto.scrollIntoViewIfNeeded();
+    const src = await foto.evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      return img.currentSrc;
+    });
+    const arquivo = new URL(src);
+    expect(arquivo.searchParams.get("url") ?? arquivo.pathname).toBe(`/empresas/supermercado/historia/fachada-${ano}.webp`);
   }
 });
 
