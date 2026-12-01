@@ -133,16 +133,33 @@ for (const orgao of ["prefeitura", "camara"] as const) {
     const mensal = dialog.getByRole("group", { name: "Salário mensal", exact: true });
     const rescisoes = dialog.getByRole("group", { name: "Rescisões", exact: true });
     const decimo = dialog.getByRole("group", { name: "13º salário", exact: true });
-    await expect(mensal).toContainText("Competência 2026-10");
+    const competencia = orgao === "prefeitura" ? "Última competência com registro" : "Competência";
+    await expect(mensal).toContainText(`${competencia} 2026-10`);
     await expect(mensal).toContainText(/R\$\s*5\.200,00/);
     await expect(mensal).toContainText(/R\$\s*4\.680,00/);
     await expect(mensal).not.toContainText(/R\$\s*2\.407,68|2026-11/);
-    await expect(rescisoes).toContainText("Competência 2026-11");
+    await expect(rescisoes).toContainText(`${competencia} 2026-11`);
     await expect(rescisoes).toContainText(/R\$\s*2\.407,68/);
     await expect(rescisoes).toContainText("RESCISÃO");
-    await expect(decimo).toContainText("Competência 2026-10");
+    await expect(decimo).toContainText(`${competencia} 2026-10`);
     await expect(decimo).toContainText(/R\$\s*1\.500,00/);
     await expect(decimo).toContainText(/R\$\s*1\.200,00/);
+    if (orgao === "prefeitura") {
+      const texto = dialog.getByText("Registros oficiais separados por tipo de folha e competência.", { exact: true });
+      await expect(texto).toBeHidden();
+      await dialog.getByText("Resumo em texto", { exact: true }).click();
+      await expect(texto).toBeVisible();
+      await expect(mensal.locator("dt")).toHaveText(["Líquido", "Bruto"]);
+      const tamanhos = await mensal.locator("dd").evaluateAll((valores) => valores.map((valor) => getComputedStyle(valor).fontSize));
+      expect(tamanhos[0]).toBe(tamanhos[1]);
+      await decimo.getByText("Ver 2 lançamentos", { exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(decimo.getByText("13º SALÁRIO ADIANTAMENTO- RPPS", { exact: true })).toBeVisible();
+    } else {
+      await expect(dialog.getByText("Resumo em texto", { exact: true })).toHaveCount(0);
+      await expect(dialog.getByText("Registros oficiais separados por tipo de folha e competência.", { exact: true })).toBeVisible();
+      await expect(mensal.locator("dt")).toHaveText(["Bruto", "Líquido"]);
+    }
     await expect(decimo).toContainText("13º SALÁRIO ADIANTAMENTO- RPPS");
     await expect(dialog.getByRole("group", { name: "Outros pagamentos", exact: true })).toContainText("COMPLEMENTAR");
     await expect(dialog).toContainText("Não há registro mensal para este vínculo em 2026-11.");
@@ -173,22 +190,46 @@ test("mensal ausente não é substituída pela rescisão individual", async ({ p
   await expect(dialog.getByRole("group", { name: "13º salário", exact: true })).not.toContainText(/R\$/);
 });
 
-test("valor individual não informado permanece diferente de zero publicado", async ({ page }) => {
-  const response = resumo("camara");
-  response.resumo_folha.mensal = grupo("2026-10", [{ tipo: "MENSAL", bruto: null, liquido: 0 }], "camara");
-  response.resumo_folha.rescisoes = null;
-  response.resumo_folha.decimoTerceiro = null;
-  response.resumo_folha.outros = null;
-  response.resumo_folha.ultimaCompetencia = "2026-10";
-  response.resumo_folha.semRegistroAtual = true;
-  response.resumo_folha.semMensalNaUltimaCompetencia = false;
-  response.remuneracoes = response.resumo_folha.mensal.lancamentos;
-  await mockServidores(page, "camara", () => ({ body: response }));
-  const dialog = await openServidor(page, "camara");
+for (const orgao of ["prefeitura", "camara"] as const) {
+  test(`${orgao}: valor individual não informado permanece diferente de zero publicado`, async ({ page }) => {
+    const response = resumo(orgao);
+    response.resumo_folha.mensal = grupo("2026-10", [{ tipo: "MENSAL", bruto: null, liquido: 0 }], orgao);
+    response.resumo_folha.rescisoes = null;
+    response.resumo_folha.decimoTerceiro = null;
+    response.resumo_folha.outros = null;
+    response.resumo_folha.ultimaCompetencia = "2026-10";
+    response.resumo_folha.semRegistroAtual = true;
+    response.resumo_folha.semMensalNaUltimaCompetencia = false;
+    response.remuneracoes = response.resumo_folha.mensal.lancamentos;
+    await mockServidores(page, orgao, () => ({ body: response }));
+    const dialog = await openServidor(page, orgao);
+    const mensal = dialog.getByRole("group", { name: "Salário mensal", exact: true });
+    await expect(mensal).toContainText(/Bruto.*Não informado/);
+    await expect(mensal).toContainText(/Líquido.*R\$\s*0,00/);
+    await expect(dialog).toContainText("Não há registros disponíveis para este vínculo em 2026-11.");
+  });
+}
+
+test("Prefeitura informa o estado de cada competência antes dos valores e preserva o tipo do adiantamento", async ({ page }) => {
+  const response = resumo("prefeitura");
+  const folha = response.resumo_folha;
+  folha.competenciaAtual = "2026-12";
+  folha.semRegistroAtual = true;
+  folha.decimoTerceiro = grupo("2026-07", [{ tipo: "13º SALÁRIO ADIANTAMENTO- RPPS", bruto: 3183.18, liquido: 3183.18 }], "prefeitura");
+  await mockServidores(page, "prefeitura", () => ({ body: response }));
+  const dialog = await openServidor(page, "prefeitura");
+  const novembro = dialog.getByText(/Não há registro mensal para este vínculo em 2026-11/);
+  const dezembro = dialog.getByText(/Não há registros disponíveis para este vínculo em 2026-12/);
   const mensal = dialog.getByRole("group", { name: "Salário mensal", exact: true });
-  await expect(mensal).toContainText(/Bruto.*Não informado/);
-  await expect(mensal).toContainText(/Líquido.*R\$\s*0,00/);
-  await expect(dialog).toContainText("Não há registros disponíveis para este vínculo em 2026-11.");
+  await expect(dezembro).toBeVisible();
+  await expect(novembro).toBeVisible();
+  const aviso = await novembro.boundingBox();
+  const bloco = await mensal.boundingBox();
+  expect(aviso!.y + aviso!.height).toBeLessThanOrEqual(bloco!.y);
+  const decimo = dialog.getByRole("group", { name: "13º salário", exact: true });
+  await expect(decimo.getByText("Adiantamento do 13º (RPPS)", { exact: true })).toBeVisible();
+  await decimo.getByText("Detalhes do 13º salário", { exact: true }).click();
+  await expect(decimo.getByText("13º SALÁRIO ADIANTAMENTO- RPPS", { exact: true })).toBeVisible();
 });
 
 test("erro individual permite tentar novamente sem exibir remuneração zerada", async ({ page }) => {
