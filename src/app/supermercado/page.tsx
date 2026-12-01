@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import {
-  ArrowUpRight, Beef, BookOpen, Carrot,
+  ArrowDown, ArrowUpRight, Beef, BookOpen, Carrot, Croissant, CupSoda,
   MapPin, Navigation, Phone, ShoppingBasket, Store,
 } from "lucide-react";
 import InstagramIcon from "@/components/icons/InstagramIcon";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+import { formatarTelefoneBr, linkWhatsapp } from "@/lib/whatsapp";
+import OfertasDoEncarte from "./OfertasDoEncarte";
 import s from "./pagina.module.css";
 
 const marca = "Supermercado Floresta";
@@ -15,21 +18,20 @@ const caminho = "/supermercado";
 const url = `https://piracanjuba.ai${caminho}`;
 const ativos = "/empresas/supermercado";
 const instagram = "https://www.instagram.com/supermercadoflorestaoficial/";
-const whatsapp = "https://wa.me/556436521563";
 const encarte = "https://portal.qrofertas.com/supermercadofloresta/";
 const titulo = "Supermercado em Cristianópolis | Supermercado Floresta";
-const descricao = "Encontre o Supermercado Floresta em Cristianópolis, GO. Veja endereço, telefone e rota das lojas do Setor Floresta e do Centro e consulte o encarte.";
+const descricao = "Supermercado Floresta em Cristianópolis, GO. Consulte o endereço e o WhatsApp de cada loja, o encarte e a promoção de hortifrúti às terças e sextas.";
 const lojas = [
   {
     id: "setor-floresta", numero: 1, bairro: "Setor Floresta",
     endereco: "Rua Jacarandá, quadra 7, lote 6",
-    telefone: "(64) 3652-1563", tel: "+556436521563",
+    telefone: "(64) 3652-1563", tel: "+556436521563", whatsapp: "556436521563",
     mapaId: "ChIJramJQCizWJMR1bNpkfdz3IM", cid: "9501596820978643925",
   },
   {
     id: "centro", numero: 2, bairro: "Centro",
     endereco: "Rua Barão do Rio Branco, quadra 15, lote 4",
-    telefone: "(64) 3652-1158", tel: "+556436521158",
+    telefone: "(64) 3652-1158", tel: "+556436521158", whatsapp: "5564992248479",
     mapaId: "ChIJ1-9PuNuyWJMRxD4N4tEP4v4", cid: "18366259624485404356",
   },
 ];
@@ -66,6 +68,7 @@ const esquema = {
       "@type": "GroceryStore", "@id": `${url}#${loja.id}`, url: `${url}#${loja.id}`,
       name: `${marca} - ${loja.bairro}`, parentOrganization: { "@id": `${url}#marca` },
       telephone: loja.tel, hasMap: `https://www.google.com/maps?cid=${loja.cid}`,
+      contactPoint: { "@type": "ContactPoint", contactType: "Atendimento por WhatsApp", telephone: `+${loja.whatsapp}`, url: linkWhatsapp(loja.whatsapp) },
       address: {
         "@type": "PostalAddress", streetAddress: `${loja.endereco}, ${loja.bairro}`,
         addressLocality: "Cristianópolis", addressRegion: "GO", postalCode: "75230-000", addressCountry: "BR",
@@ -75,7 +78,9 @@ const esquema = {
   ],
 };
 
-export default function SupermercadoFloresta() {
+export default async function SupermercadoFloresta() {
+  // A seleção do encarte vence à meia-noite de Brasília, inclusive entre deploys.
+  await connection();
   return (
     <article className={s.pagina}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(esquema).replace(/</g, "\\u003c") }} />
@@ -83,7 +88,7 @@ export default function SupermercadoFloresta() {
         <div className={s.largura}>
           <Image src={`${ativos}/floresta.webp`} alt={marca} width={1114} height={227} className={s.logo} sizes="(max-width: 420px) 148px, 206px" loading="eager" />
           <nav aria-label="Navegação do Supermercado Floresta">
-            <a className={s.navLojas} href="#lojas">Lojas</a>
+            <a href="#lojas">Lojas</a>
             <a className={s.navContato} href="#contato">Contato</a>
             <a className={s.navInsta} href={instagram}><InstagramIcon /> <span>Instagram</span></a>
           </nav>
@@ -95,10 +100,10 @@ export default function SupermercadoFloresta() {
           <div className={s.heroTexto}>
             <p className={s.local}><MapPin aria-hidden="true" /> Cristianópolis, Goiás</p>
             <h1>Supermercado <em>em Cristianópolis</em></h1>
-            <p className={s.intro}>No Supermercado Floresta, a compra do dia a dia tem dois endereços. Encontre sua loja no Setor Floresta ou no Centro.</p>
+            <p className={s.intro}>O Supermercado Floresta tem duas lojas em Cristianópolis, GO. Uma fica na Rua Jacarandá, no Setor Floresta, e a outra na Rua Barão do Rio Branco, no Centro. Você encontra açougue, padaria, hortifrúti, bebidas e mercearia.</p>
             <div className={s.acoes}>
               <a className={s.primario} href="#lojas"><MapPin aria-hidden="true" /> Ver as duas lojas</a>
-              <a className={s.secundario} href={whatsapp}>WhatsApp do Setor Floresta <ArrowUpRight aria-hidden="true" /></a>
+              <a className={s.secundario} href="#promocoes">Ver promoções <ArrowDown aria-hidden="true" /></a>
             </div>
           </div>
           <div className={s.heroFoto}>
@@ -117,14 +122,16 @@ export default function SupermercadoFloresta() {
           <li><ShoppingBasket aria-hidden="true" /> Mercearia</li>
           <li><Carrot aria-hidden="true" /> Hortifrúti</li>
           <li><Beef aria-hidden="true" /> Açougue</li>
+          <li><Croissant aria-hidden="true" /> Padaria</li>
+          <li><CupSoda aria-hidden="true" /> Bebidas</li>
         </ul>
       </div>
 
       <section id="lojas" className={s.lojas} aria-labelledby="titulo-lojas">
         <div className={s.largura}>
           <p className={s.sobretitulo}><span aria-hidden="true" /> Nossas lojas</p>
-          <h2 id="titulo-lojas">Onde encontrar o Floresta</h2>
-          <p className={s.abertura}>Escolha a unidade em Cristianópolis para traçar a rota ou ligar direto para a loja.</p>
+          <h2 id="titulo-lojas">Endereços e telefones do Supermercado Floresta em Cristianópolis</h2>
+          <p className={s.abertura}>Escolha a sua unidade para traçar a rota, ligar ou falar pelo WhatsApp.</p>
           <div className={s.enderecos}>
             {lojas.map((loja) => {
               const rota = new URL("https://www.google.com/maps/dir/");
@@ -139,11 +146,26 @@ export default function SupermercadoFloresta() {
                   <address>{loja.endereco}<br />{loja.bairro}, Cristianópolis, GO · CEP 75230-000</address>
                   <div className={s.contatosLoja}>
                     <a href={rota.href} aria-label={`Traçar rota para a loja ${loja.bairro}`}><Navigation aria-hidden="true" /> Traçar rota</a>
-                    <a href={`tel:${loja.tel}`}><Phone aria-hidden="true" /> {loja.telefone}</a>
+                    <a href={`tel:${loja.tel}`} aria-label={`Ligar para a loja ${loja.bairro}: ${loja.telefone}`}><Phone aria-hidden="true" /> {loja.telefone}</a>
+                    <a className={s.whatsLoja} href={linkWhatsapp(loja.whatsapp)} aria-label={`WhatsApp ${formatarTelefoneBr(loja.whatsapp)}, loja ${loja.bairro}`}><WhatsAppIcon fill="currentColor" /> WhatsApp {formatarTelefoneBr(loja.whatsapp)}</a>
                   </div>
                 </section>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      <section id="promocoes" className={s.promocoes} aria-labelledby="titulo-promocoes">
+        <div className={s.largura}>
+          <h2 id="titulo-promocoes">Promoções do Floresta</h2>
+          <div className={s.gradePromocoes}>
+            <div className={s.campanhas}>
+              <div><h3>Hortifrúti às terças e sextas</h3><p>Consulte a sua unidade para saber quais frutas, verduras e legumes entram na promoção do dia.</p></div>
+              <div><h3>Festival de Cervejas</h3><p>Para saber quais cervejas entram no festival e em que datas, fale com a sua unidade.</p></div>
+              <div><h3>Fim de Semana da Economia</h3><p>Confira no encarte os produtos, os preços e a validade de cada edição.</p></div>
+            </div>
+            <OfertasDoEncarte encarte={encarte} />
           </div>
         </div>
       </section>
@@ -153,10 +175,15 @@ export default function SupermercadoFloresta() {
           <div className={s.contatoChamada}>
             <p className={s.sobretitulo}><span aria-hidden="true" /> Atendimento</p>
             <h2 id="titulo-contato">Antes de fazer<br /> <em>as compras</em></h2>
-            <p>O Floresta aceita Pix, dinheiro e cartões de crédito e débito. Para confirmar o horário, inclusive aos domingos e feriados, consulte o <a className={s.linkTelefone} href="#lojas">telefone da sua unidade</a>.</p>
+            <h3>Qual é o horário da minha loja?</h3>
+            <p>Para confirmar o horário de funcionamento, inclusive aos domingos e feriados, <a className={s.linkTelefone} href="#lojas">fale com a sua unidade</a>.</p>
+            <h3>Quais vales-alimentação o Floresta aceita?</h3>
+            <p>O encarte da loja informa que o Floresta aceita Alelo Alimentação, Ticket Alimentação e VR Vale-Alimentação. Também é possível pagar com Pix, dinheiro e cartões de crédito ou débito.</p>
           </div>
           <div className={s.canais}>
-            <a href={whatsapp}><WhatsAppIcon fill="currentColor" /><span><strong>WhatsApp do Setor Floresta</strong><small>(64) 3652-1563</small></span><ArrowUpRight aria-hidden="true" /></a>
+            {lojas.map((loja) => (
+              <a key={loja.id} href={linkWhatsapp(loja.whatsapp)}><WhatsAppIcon fill="currentColor" /><span><strong>WhatsApp do {loja.bairro}</strong><small>{formatarTelefoneBr(loja.whatsapp)}</small></span><ArrowUpRight aria-hidden="true" /></a>
+            ))}
             <a href={encarte}><BookOpen aria-hidden="true" /><span><strong>Consultar o encarte</strong><small>Ofertas das duas lojas, quando disponíveis</small></span><ArrowUpRight aria-hidden="true" /></a>
             <a href={instagram}><InstagramIcon /><span><strong>Seguir no Instagram</strong><small>@supermercadoflorestaoficial</small></span><ArrowUpRight aria-hidden="true" /></a>
           </div>
