@@ -85,6 +85,12 @@ test("o índice renderizado no servidor liga o cadastro da Ellen à página pró
   assert.ok(!guia.includes("/zap-pba/ellen-vieira-advocacia"));
 });
 
+test("o guia distingue as páginas agrárias da Anny Novaes e do Paulo de Tarso", async () => {
+  const guia = renderToString(await ZapPbaPage());
+  assert.match(guia, /<li[^>]*><a[^>]*href="\/advagrario"[^>]*>Anny Novaes[^<]*<\/a><\/li>/);
+  assert.match(guia, /<li[^>]*><a[^>]*href="\/advogadoagrario"[^>]*>Paulo de Tarso[^<]*<\/a><\/li>/);
+});
+
 // Partes fixas da página fora do ZapPbaClient (head, cabeçalho, rodapé, scripts do
 // Next e o restante do payload RSC). Medido em https://piracanjuba.ai/zap-pba em
 // 2026-11-19: 2.468.730 bytes no total, menos 2.280.136 do <main> e 110.512 das

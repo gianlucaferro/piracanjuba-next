@@ -342,6 +342,11 @@ export const SECOES_LLMS: SecaoLlms[] = [
         descricao: "Luiz Henrique de Souza (OAB/GO 77.247), advogado tributarista com base em Goiânia. Atende Piracanjuba, Professor Jamil, Morrinhos, Caldas Novas, Goiânia e Anápolis em planejamento tributário, execução fiscal, Simples Nacional, recuperação de tributos, ICMS, IPVA, ITCD e Reforma Tributária, com contato por WhatsApp.",
       },
       {
+        caminho: "/advagrario",
+        titulo: "Anny Novaes Advocacia Agrária em Piracanjuba",
+        descricao: "Anny Rafaella Novaes (OAB/GO 48.106) atua em Direito Agrário, com foco em contratos do agronegócio. A página reúne áreas de atuação e contato pelo WhatsApp.",
+      },
+      {
         caminho: "/advogadoagrario",
         titulo: "Advogado agrário em Piracanjuba e região | Paulo de Tarso Advocacia",
         descricao: "Paulo de Tarso Giolo Filho (OAB/GO 44.630), advogado com escritório em Piracanjuba, atende demandas de Direito Agrário em Piracanjuba, Professor Jamil, Goiânia, Morrinhos, Caldas Novas e região.",
