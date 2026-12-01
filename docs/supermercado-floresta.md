@@ -6,7 +6,7 @@ A página `/supermercado` reúne duas lojas da mesma marca. A rota retornava HTT
 
 Para “Supermercado em Cristianópolis”, o DataForSEO consultou o Google em português, em dispositivo móvel, com localização Goiás (20092) e profundidade 10. No bloco local vieram Floresta (Setor Floresta), Aliança e Floresta (Centro), nessa ordem. Os primeiros resultados orgânicos eram diretórios com estabelecimentos de outras cidades. Para a consulta de marca, a loja do Setor Floresta também liderou o bloco local. O Google Ads não retornou estimativa para as quatro variantes consultadas no Brasil. A coleta antecede a publicação desta página.
 
-Esses resultados orientaram a escolha de endereço, rota e telefone como ações principais. O título e o H1 usam o termo de busca. Cada unidade tem seu próprio elemento GroceryStore, Place ID, endereço e telefone. O encarte pode ficar sem campanhas, por isso a página não fixa preços ou datas de ofertas. Os horários do catálogo e das fichas não coincidiram. A orientação é ligar para a unidade.
+Esses resultados orientaram a escolha de endereço, rota e telefone como ações principais. O título e o H1 usam o termo de busca. Cada unidade tem seu próprio elemento GroceryStore, Place ID, endereço e telefone. O encarte pode ficar sem campanhas, por isso a primeira versão da página remetia ao catálogo para consultar preços e datas. Os horários do catálogo e das fichas não coincidiram. A orientação é ligar para a unidade.
 
 | Fonte | O que confirma |
 | --- | --- |
@@ -17,6 +17,16 @@ Esses resultados orientaram a escolha de endereço, rota e telefone como ações
 | [Google Maps da loja 1](https://www.google.com/maps?cid=9501596820978643925) e [Google Maps da loja 2](https://www.google.com/maps?cid=18366259624485404356) | Destinos e telefones específicos, conferidos no DataForSEO Business Listings |
 
 Tarefas DataForSEO da busca geral e de marca: `11302329-1852-0139-0000-1f5622cffa40` e `11302329-1852-0139-0000-bf853415b716`. Tarefa Business Listings: `11302331-1852-0544-0000-a92b149aad82`.
+
+## Contatos e promoções em 2026-11-30
+
+Após a primeira publicação, o operador informou o WhatsApp do Centro e detalhou os setores e as campanhas da marca. O Setor Floresta recebe ligações e mensagens de WhatsApp no (64) 3652-1563. No Centro, o telefone para ligações é (64) 3652-1158 e o WhatsApp é (64) 99224-8479.
+
+A loja tem mercearia, bebidas, açougue, padaria e hortifrúti. A promoção de hortifrúti ocorre às terças e sextas. Para o Festival de Cervejas e o Fim de Semana da Economia, o cliente consulta as datas de cada edição e os preços no encarte. O encarte lista Alelo Alimentação, Ticket Alimentação e VR Vale-Alimentação entre as formas de pagamento. [Encarte do Supermercado Floresta](https://portal.qrofertas.com/supermercadofloresta/)
+
+Em 2026-11-30, a versão consultada pelo buscador exibia a mensagem de ausência de ofertas. A consulta direta ao HTML do portal QR Ofertas confirmou o encarte “Super Ofertas”, com 25 itens nas duas unidades, de 2026-11-30 a 2026-12-03, inclusive, enquanto durarem os estoques. A landing apresenta três destaques dessa edição até o fim de 2026-12-03 no horário de Brasília. Os preços e a vigência ficam fora do `llms.txt` e do `llms-full.txt`. [Encarte da campanha](https://portal.qrofertas.com/supermercadofloresta/)
+
+Para destacar uma nova edição, conferir os produtos, a embalagem ou unidade de venda, o preço, as lojas participantes e as datas no encarte oficial. A seleção em `src/app/supermercado/encarte.ts` é editorial. Fora da vigência, a seção mantém o link para o encarte da loja.
 
 ## Imagens
 
