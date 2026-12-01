@@ -36,7 +36,7 @@ Os arquivos publicados estão em `public/empresas/supermercado/`. No desktop, `h
 
 O cartão legado `compartilhar.jpg` continua disponível para prévias de links compartilhados anteriormente. Ele utiliza uma foto de hortaliças de Mark Stebnicki. [Foto original](https://www.pexels.com/photo/assorted-variety-of-vegetables-on-basket-2255924/) · [Licença Pexels](https://www.pexels.com/license/)
 
-O texto de “Quem somos” e a identificação dos anos das fotografias históricas são do operador. Os registros históricos associam cada fachada ao seu período. Os números pintados nas fachadas antigas não são a fonte do cadastro atual das lojas.
+O texto de “Quem somos” e a identificação dos anos das fotografias históricas são do operador. Os quatro registros históricos de 2013, 2015, 2021 e 2026 foram entregues pelo operador. Os originais estão em `docs/ativos/supermercado/historia/`. Os arquivos públicos em `public/empresas/supermercado/historia/16x9/` têm formato WebP e 960 × 540 pixels (16:9), com enquadramento individual da fachada e sem alteração generativa. O marco de 2025 integra a narrativa sobre a segunda loja. Os números pintados nas fachadas antigas não são a fonte do cadastro atual das lojas.
 
 ## Publicação e reversão
 

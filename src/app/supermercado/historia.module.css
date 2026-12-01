@@ -22,23 +22,38 @@
 }
 
 .marcos {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: clamp(22px, 2.8vw, 36px) clamp(16px, 1.8vw, 24px);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.comFoto { grid-column: span 2; }
-.foto { display: block; width: 100%; height: auto; border-radius: 4px; }
-.comFoto p { margin-top: 15px; }
-
-.semFoto { grid-column: span 3; }
-.marcos p {
-  border-left: 2px solid #a9bca3;
-  padding-left: 14px;
+.marcos li {
+  padding-block: clamp(18px, 2vw, 28px);
+  border-top: 1px solid #cdd5c3;
 }
+
+.comFoto {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: clamp(24px, 4vw, 60px);
+  align-items: center;
+}
+
+.foto {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.marcos p {
+  max-width: 60ch;
+  border-left: 2px solid #a9bca3;
+  padding-left: 16px;
+}
+.semFoto p { max-width: 80ch; }
 .marcos strong { color: var(--verde); font-weight: 800; }
 
 .fecho {
@@ -52,16 +67,12 @@
 .fecho p + p { margin-top: .8rem; }
 .fecho strong { color: var(--verde); }
 
-@media (max-width: 1023px) {
+@media (max-width: 900px) {
   .conteudo { width: calc(100% - 48px); }
-  .comFoto { grid-column: 1 / -1; display: grid; grid-template-columns: .9fr 1.1fr; align-items: center; gap: 24px; }
-  .comFoto p { margin-top: 0; }
 }
 
 @media (max-width: 680px) {
   .conteudo { width: calc(100% - 40px); }
-  .marcos { grid-template-columns: minmax(0, 1fr); }
-  .comFoto, .semFoto { grid-column: 1; display: block; }
-  .comFoto p { margin-top: 12px; }
+  .comFoto { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .fecho { columns: auto; }
 }

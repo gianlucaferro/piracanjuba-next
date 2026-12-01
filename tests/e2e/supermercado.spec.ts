@@ -125,17 +125,30 @@ test("o link Quem somos leva à história da loja, com os marcos e suas fotos em
   await expect(historia.getByText(/aproximadamente 40 colaboradores/)).toBeVisible();
   const marcos = historia.getByRole("listitem");
   await expect(marcos).toHaveText([/\b2013\b/, /\b2015\b/, /\b2021\b/, /\b2025\b/, /\b2026\b/]);
-  await expect(historia.getByRole("img")).toHaveCount(3);
-  for (const ano of [2013, 2015, 2021]) {
+  await expect(historia.getByRole("img")).toHaveCount(4);
+  await expect(marcos.filter({ hasText: "2025" }).locator("img")).toHaveCount(0);
+  for (const ano of [2013, 2015, 2021, 2026]) {
     const marco = marcos.filter({ hasText: String(ano) });
     const foto = marco.getByRole("img", { name: new RegExp(`fachada.*${ano}`, "i") });
     await foto.scrollIntoViewIfNeeded();
-    const src = await foto.evaluate(async (img: HTMLImageElement) => {
+    await expect(foto).toBeVisible();
+    const medidas = await foto.evaluate(async (img: HTMLImageElement) => {
       await img.decode();
-      return img.currentSrc;
+      const caixa = img.getBoundingClientRect();
+      return {
+        src: img.currentSrc,
+        natural: { largura: img.naturalWidth, altura: img.naturalHeight },
+        visual: { largura: caixa.width, altura: caixa.height },
+      };
     });
-    const arquivo = new URL(src);
-    expect(arquivo.searchParams.get("url") ?? arquivo.pathname).toBe(`/empresas/supermercado/historia/fachada-${ano}.webp`);
+    const arquivo = new URL(medidas.src);
+    const caminho = arquivo.searchParams.get("url") ?? arquivo.pathname;
+    expect(caminho).toMatch(/^\/empresas\/supermercado\/historia\//);
+    expect(caminho.split("/").pop()).toBe(`fachada-${ano}.webp`);
+    for (const tipo of ["natural", "visual"] as const) {
+      const { largura, altura } = medidas[tipo];
+      expect(Math.abs(altura - largura * 9 / 16), `Foto de ${ano}, proporção ${tipo} em ${largura} × ${altura}`).toBeLessThanOrEqual(1);
+    }
   }
 });
 
