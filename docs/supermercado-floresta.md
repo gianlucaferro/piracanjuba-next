@@ -30,9 +30,9 @@ A landing mantém um cartão permanente para o encarte oficial das duas unidades
 
 A arte entregue pelo operador foi preservada em `public/empresas/supermercado/floresta-original.jpg`. Nessa arte, abaixo do nome, lê-se o slogan “Entrou Comprou e Economizou!”. O número impresso é 64 3652-1563. O WebP para a navegação contém um recorte da marca.
 
-Em 2026-11-30, o operador forneceu e confirmou a foto do hortifrúti do Supermercado Floresta em Cristianópolis. O [JPEG original de 960 × 1280 pixels](ativos/supermercado/hortifruti-original.jpg) é a quarta foto do envio, `WhatsApp Image 2026-11-30 at 21.24.30.jpeg`. A abertura da página usa dois recortes da mesma foto da banca, enquadrados para excluir as etiquetas de preço. O WebP de computador tem 528 × 462 pixels e o de celular, 520 × 260.
+Por escolha do operador em 2026-11-30, a abertura da página usa a primeira foto publicada, com tomates, abobrinhas e repolho roxo em um cesto de madeira. O WebP de computador tem 1200 × 1200 pixels e o de celular, 744 × 558. O cartão de compartilhamento também usa essa fotografia de Mark Stebnicki. [Foto original](https://www.pexels.com/photo/assorted-variety-of-vegetables-on-basket-2255924/) · [Licença Pexels](https://www.pexels.com/license/)
 
-O cartão de compartilhamento `public/empresas/supermercado/compartilhar.jpg` usa a marca da loja e a fotografia de um cesto de hortaliças de Mark Stebnicki. [Foto do cartão](https://www.pexels.com/photo/assorted-variety-of-vegetables-on-basket-2255924/) · [Licença Pexels](https://www.pexels.com/license/)
+A [foto original da banca da loja](ativos/supermercado/hortifruti-original.jpg) fica preservada no acervo do projeto.
 
 ## Publicação e reversão
 

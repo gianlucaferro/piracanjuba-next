@@ -104,9 +104,9 @@ export default function SupermercadoFloresta() {
           </div>
           <div className={s.heroFoto}>
             <picture>
-              <source media="(max-width: 720px)" srcSet={`${ativos}/banca-mobile.webp`} width={520} height={260} />
+              <source media="(max-width: 720px)" srcSet={`${ativos}/hortifruti-mobile.webp`} width={744} height={558} />
               {/* A composição móvel tem um recorte próprio. */}
-              <img src={`${ativos}/banca.webp`} alt="Banca de hortifrúti do Supermercado Floresta em Cristianópolis" width={528} height={462} fetchPriority="high" />
+              <img src={`${ativos}/hortifruti.webp`} alt="Tomates, abobrinhas e repolho roxo em um cesto de madeira" width={1200} height={1200} fetchPriority="high" />
             </picture>
             <p className={s.selo}>Entrou Comprou<br />e Economizou!</p>
           </div>
