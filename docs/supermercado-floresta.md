@@ -24,15 +24,13 @@ Após a primeira publicação, o operador informou o WhatsApp do Centro e detalh
 
 A loja tem mercearia, bebidas, açougue, padaria e hortifrúti. A promoção de hortifrúti ocorre às terças e sextas. Para confirmar as datas e as cervejas do Festival de Cervejas, o cliente fala com a unidade. Para o Fim de Semana da Economia, a orientação é conferir os produtos, os preços e a validade de cada edição no encarte. O encarte lista Alelo Alimentação, Ticket Alimentação e VR Vale-Alimentação entre as formas de pagamento. [Encarte do Supermercado Floresta](https://portal.qrofertas.com/supermercadofloresta/)
 
-Em 2026-11-30, a versão consultada pelo buscador exibia a mensagem de ausência de ofertas. A consulta direta ao HTML do portal QR Ofertas confirmou o encarte “Super Ofertas”, com 25 itens nas duas unidades, de 2026-11-30 a 2026-12-03, inclusive, enquanto durarem os estoques. A landing apresenta três destaques dessa edição até o fim de 2026-12-03 no horário de Brasília. Os preços e a vigência ficam fora do `llms.txt` e do `llms-full.txt`. [Encarte da campanha](https://portal.qrofertas.com/supermercadofloresta/)
-
-Para destacar uma nova edição, conferir os produtos, a embalagem ou unidade de venda, o preço, as lojas participantes e as datas no encarte oficial. A seleção em `src/app/supermercado/encarte.ts` é editorial. Fora da vigência, a seção mantém o link para o encarte da loja.
+A landing mantém um cartão permanente para o encarte oficial das duas unidades. Produtos em oferta, preços e datas de cada edição são consultados diretamente no encarte da loja.
 
 ## Imagens
 
 A arte entregue pelo operador foi preservada em `public/empresas/supermercado/floresta-original.jpg`. Nessa arte, abaixo do nome, lê-se o slogan “Entrou Comprou e Economizou!”. O número impresso é 64 3652-1563. O WebP para a navegação contém um recorte da marca.
 
-Em 2026-11-30, o operador forneceu e confirmou a foto do hortifrúti do Supermercado Floresta em Cristianópolis. O [JPEG original de 960 × 1280 pixels](ativos/supermercado/hortifruti-original.jpg) é a quarta foto do envio, `WhatsApp Image 2026-11-30 at 21.24.30.jpeg`. A abertura da página usa dois recortes em WebP da banca com melancias, melões e maçãs. O de computador tem 960 × 840 pixels e o de celular, 960 × 480.
+Em 2026-11-30, o operador forneceu e confirmou a foto do hortifrúti do Supermercado Floresta em Cristianópolis. O [JPEG original de 960 × 1280 pixels](ativos/supermercado/hortifruti-original.jpg) é a quarta foto do envio, `WhatsApp Image 2026-11-30 at 21.24.30.jpeg`. A abertura da página usa dois recortes da mesma foto da banca, enquadrados para excluir as etiquetas de preço. O WebP de computador tem 528 × 462 pixels e o de celular, 520 × 260.
 
 O cartão de compartilhamento `public/empresas/supermercado/compartilhar.jpg` usa a marca da loja e a fotografia de um cesto de hortaliças de Mark Stebnicki. [Foto do cartão](https://www.pexels.com/photo/assorted-variety-of-vegetables-on-basket-2255924/) · [Licença Pexels](https://www.pexels.com/license/)
 

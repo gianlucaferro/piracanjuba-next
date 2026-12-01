@@ -72,13 +72,10 @@
 .promocoes { padding-block: clamp(40px, 5.5vw, 78px); border-top: 1px solid #cad4be; background: #edf1e3; }
 .gradePromocoes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: clamp(22px, 6vw, 92px); margin-top: 25px; }
 .campanhas > div { padding: 18px 0; border-top: 1px solid #b9c7ad; }
-.campanhas h3, .encarteAtual h3 { overflow-wrap: anywhere; font: bold clamp(1.35rem, 2vw, 1.8rem)/1.16 Georgia, serif; letter-spacing: -.035em; }
-.campanhas p, .validadeEncarte { margin-top: 5px; color: #415c4c; }
-.encarteAtual { padding: clamp(18px, 2.7vw, 34px); background: #fffbed; border: 1px solid #bac6a6; border-top: 5px solid var(--folha); }
-.validadeEncarte { font-size: .91rem; }
-.precos { margin: 18px 0 8px; padding: 0; list-style: none; }
-.precos li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; padding: 10px 0; border-top: 1px dashed #c7ceba; }
-.precos strong { font-variant-numeric: tabular-nums; }
+.campanhas h3, .encarte h3 { overflow-wrap: anywhere; font: bold clamp(1.35rem, 2vw, 1.8rem)/1.16 Georgia, serif; letter-spacing: -.035em; }
+.campanhas p, .encarte p { margin-top: 5px; color: #415c4c; }
+.encarte { padding: clamp(18px, 2.7vw, 34px); background: #fffbed; border: 1px solid #bac6a6; border-top: 5px solid var(--folha); }
+.encarte p { margin-bottom: 7px; font-size: .95rem; }
 .linkEncarte { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 750; color: var(--verde); text-decoration: underline; text-underline-offset: 4px; }
 .linkEncarte svg { width: 17px; height: 17px; flex-shrink: 0; }
 .contato { color: var(--creme); background: #183f32; }
@@ -128,7 +125,6 @@
   .lojas { padding-block: 40px; }
 }
 @media (max-width: 420px) {
-  .precos li { display: grid; justify-content: start; gap: 1px; }
   .cabecalho nav { gap: 6px; }
   .cabecalho nav a { justify-content: center; min-width: 44px; }
   .navInsta span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
