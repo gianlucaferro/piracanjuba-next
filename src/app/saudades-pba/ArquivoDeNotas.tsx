@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { ExternalLink } from "lucide-react";
 import { NOTAS_DE_FALECIMENTO, type NotaDeFalecimento } from "@/data/saudadesPba";
 
@@ -11,8 +12,18 @@ function normalizar(texto: string) {
   return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
+function termosDeBusca(busca: string) {
+  return normalizar(busca).split(/\s+/).filter(Boolean);
+}
+
+function nomeCorresponde(nome: string, termos: string[]) {
+  const normalizado = normalizar(nome);
+  return termos.every((termo) => normalizado.includes(termo));
+}
+
 function CartaoDaNota({ nota, mostrarFoto }: { nota: NotaDeFalecimento; mostrarFoto: boolean }) {
-  const [fotoAberta, setFotoAberta] = useState(false);
+  const [escolhaDaFoto, setEscolhaDaFoto] = useState<boolean | null>(null);
+  const fotoAberta = escolhaDaFoto ?? mostrarFoto;
   const origem = `https://www.instagram.com/p/${nota.publicacao}/`;
   const id = `nota-${nota.publicacao}`;
   const mensagem = `${nota.nome} | Saudades PBA\nhttps://piracanjuba.ai/saudades-pba#${id}`;
@@ -29,15 +40,13 @@ function CartaoDaNota({ nota, mostrarFoto }: { nota: NotaDeFalecimento; mostrarF
         </header>
         {nota.incorporavel !== false && (
           <>
-            {!mostrarFoto && (
-              <button type="button" aria-expanded={fotoAberta}
-                aria-label={`${fotoAberta ? "Ocultar" : "Ver"} foto de ${nota.nome}`}
-                onClick={() => setFotoAberta(!fotoAberta)}
-                className="mx-4 mb-2 cursor-pointer text-sm font-medium underline underline-offset-4 sm:mx-5">
-                {fotoAberta ? "Ocultar foto" : "Ver foto da nota"}
-              </button>
-            )}
-            {(mostrarFoto || fotoAberta) && (
+            <button type="button" aria-expanded={fotoAberta}
+              aria-label={`${fotoAberta ? "Ocultar" : "Ver"} foto de ${nota.nome}`}
+              onClick={() => setEscolhaDaFoto(!fotoAberta)}
+              className="mx-4 mb-2 cursor-pointer text-sm font-medium underline underline-offset-4 sm:mx-5">
+              {fotoAberta ? "Ocultar foto" : "Ver foto da nota"}
+            </button>
+            {fotoAberta && (
               <div className="relative bg-white pb-[calc(135%+210px)]">
                 <iframe title={`Nota original com a foto de ${nota.nome}`} src={`${origem}embed/`}
                   loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" />
@@ -73,11 +82,29 @@ function CartaoDaNota({ nota, mostrarFoto }: { nota: NotaDeFalecimento; mostrarF
 export default function ArquivoDeNotas() {
   const [busca, setBusca] = useState("");
   const [mes, setMes] = useState("");
-  const termos = normalizar(busca).split(/\s+/).filter(Boolean);
+  useEffect(() => {
+    function revelarNota() {
+      const id = window.location.hash.slice(1);
+      if (document.getElementById(id)) return;
+      const alvo = NOTAS_DE_FALECIMENTO.find((nota) => `nota-${nota.publicacao}` === id);
+      if (!alvo) return;
+
+      const data = alvo.falecimento ?? alvo.publicadoEm;
+      flushSync(() => {
+        setBusca((atual) => nomeCorresponde(alvo.nome, termosDeBusca(atual)) ? atual : "");
+        setMes((atual) => data.startsWith(atual) ? atual : "");
+      });
+      document.getElementById(id)?.scrollIntoView();
+    }
+
+    window.addEventListener("hashchange", revelarNota);
+    return () => window.removeEventListener("hashchange", revelarNota);
+  }, []);
+
+  const termos = termosDeBusca(busca);
   const resultado = NOTAS_DE_FALECIMENTO.filter((nota) => {
     const data = nota.falecimento ?? nota.publicadoEm;
-    const nome = normalizar(nota.nome);
-    return data.startsWith(mes) && termos.every((termo) => nome.includes(termo));
+    return data.startsWith(mes) && nomeCorresponde(nota.nome, termos);
   });
 
   return (
