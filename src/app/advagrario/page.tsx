@@ -12,7 +12,7 @@ const titulo = "Anny Novaes | Advocacia Agrária em Piracanjuba, GO";
 const descricao = "Advocacia em Direito Agrário em Piracanjuba com Anny Novaes. Imobiliário e agronegócio, família e sucessões, contratos e negócios e consultoria trabalhista empresarial.";
 const { telefone, path, nome } = ANNY_NOVAES;
 const whatsapp = linkWhatsapp(telefone, "Olá, Dra. Anny! Gostaria de conversar sobre uma questão jurídica.");
-const instagram = "https://www.instagram.com/annynovaesadv/";
+const instagram = "https://www.instagram.com/anconsultoriajuridica?evlk=MW5nbGR5a2l1MWI3aQ==";
 const imagens = "/empresas/advagrario";
 
 const url = `https://piracanjuba.ai${path}`;
@@ -227,7 +227,7 @@ export default function AnnyNovaes() {
             <ul className={s.canais}>
               <li><Phone aria-hidden="true" /><a href={whatsapp} target="_blank" rel="noopener noreferrer">{formatarTelefoneBr(telefone)}</a></li>
               <li><MapPin aria-hidden="true" />Piracanjuba, Goiás</li>
-              <li><Instagram aria-hidden="true" /><a href={instagram} target="_blank" rel="noopener noreferrer">@annynovaesadv</a></li>
+              <li><Instagram aria-hidden="true" /><a href={instagram} target="_blank" rel="noopener noreferrer">@anconsultoriajuridica</a></li>
             </ul>
           </div>
           <FormularioWhatsapp telefone={telefone} />
