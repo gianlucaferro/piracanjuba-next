@@ -9,6 +9,7 @@ import InstagramIcon from "@/components/icons/InstagramIcon";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { formatarTelefoneBr, linkWhatsapp } from "@/lib/whatsapp";
+import Historia from "./Historia";
 import s from "./pagina.module.css";
 
 const marca = "Supermercado Floresta";
@@ -36,7 +37,7 @@ const lojas = [
 
 const base = pageMetadata({
   path: caminho, title: titulo, description: descricao,
-  image: `https://piracanjuba.ai${ativos}/compartilhar.jpg`,
+  image: `https://piracanjuba.ai${ativos}/compartilhar-hortifruti.jpg`,
   imageAlt: "Supermercado Floresta em Cristianópolis, Goiás",
 });
 export const metadata: Metadata = {
@@ -85,6 +86,7 @@ export default function SupermercadoFloresta() {
           <Image src={`${ativos}/floresta.webp`} alt={marca} width={1114} height={227} className={s.logo} sizes="(max-width: 420px) 148px, 206px" loading="eager" />
           <nav aria-label="Navegação do Supermercado Floresta">
             <a href="#lojas">Lojas</a>
+            <a href="#quem-somos">Quem somos</a>
             <a className={s.navContato} href="#contato">Contato</a>
             <a className={s.navInsta} href={instagram}><InstagramIcon /> <span>Instagram</span></a>
           </nav>
@@ -104,9 +106,15 @@ export default function SupermercadoFloresta() {
           </div>
           <div className={s.heroFoto}>
             <picture>
-              <source media="(max-width: 720px)" srcSet={`${ativos}/banca-mobile.webp`} width={520} height={260} />
+              <source media="(max-width: 720px)" srcSet={`${ativos}/hortifruti-floresta-mobile.webp`} width={960} height={480} />
               {/* A composição móvel tem um recorte próprio. */}
-              <img src={`${ativos}/banca.webp`} alt="Banca de hortifrúti do Supermercado Floresta em Cristianópolis" width={528} height={462} fetchPriority="high" />
+              <img
+                src={`${ativos}/hortifruti-amplo.webp`}
+                srcSet={`${ativos}/hortifruti-amplo-960.webp 960w, ${ativos}/hortifruti-amplo.webp 1536w`}
+                sizes="(max-width: 900px) 50vw, (max-width: 1580px) 59vw, 920px"
+                alt="Fatias de melancia sobre melões amarelos, ao lado de maçãs na banca de hortifrúti"
+                width={1536} height={1024} fetchPriority="high"
+              />
             </picture>
             <p className={s.selo}>Entrou Comprou<br />e Economizou!</p>
           </div>
@@ -169,6 +177,8 @@ export default function SupermercadoFloresta() {
           </div>
         </div>
       </section>
+
+      <Historia />
 
       <section className={s.contato} id="contato" aria-labelledby="titulo-contato">
         <div className={s.largura}>

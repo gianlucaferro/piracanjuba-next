@@ -30,9 +30,13 @@ A landing mantém um cartão permanente para o encarte oficial das duas unidades
 
 A arte entregue pelo operador foi preservada em `public/empresas/supermercado/floresta-original.jpg`. Nessa arte, abaixo do nome, lê-se o slogan “Entrou Comprou e Economizou!”. O número impresso é 64 3652-1563. O WebP para a navegação contém um recorte da marca.
 
-Em 2026-11-30, o operador forneceu e confirmou a foto do hortifrúti do Supermercado Floresta em Cristianópolis. O [JPEG original de 960 × 1280 pixels](ativos/supermercado/hortifruti-original.jpg) é a quarta foto do envio, `WhatsApp Image 2026-11-30 at 21.24.30.jpeg`. A abertura da página usa dois recortes da mesma foto da banca, enquadrados para excluir as etiquetas de preço. O WebP de computador tem 528 × 462 pixels e o de celular, 520 × 260.
+A fotografia original da banca de melancias, melões e maçãs foi fornecida pelo operador. O [arquivo original de 960 × 1280 pixels](ativos/supermercado/hortifruti-original.jpg) corresponde a `WhatsApp Image 2026-11-30 at 21.24.30.jpeg`. Em 2026-11-30, o operador selecionou um recorte dessa cena para edição profissional. A edição com IA ajustou luz e cores e retirou etiquetas. Uma segunda edição estendeu as laterais para a composição horizontal 3:2 exibida inteira no desktop. As áreas adicionadas são uma interpretação visual da banca.
 
-O cartão de compartilhamento `public/empresas/supermercado/compartilhar.jpg` usa a marca da loja e a fotografia de um cesto de hortaliças de Mark Stebnicki. [Foto do cartão](https://www.pexels.com/photo/assorted-variety-of-vegetables-on-basket-2255924/) · [Licença Pexels](https://www.pexels.com/license/)
+Os arquivos publicados estão em `public/empresas/supermercado/`. No desktop, `hortifruti-amplo.webp` (1536 × 1024) e `hortifruti-amplo-960.webp` (960 × 640) mostram a mesma composição. `hortifruti-floresta-mobile.webp` (960 × 480) usa um recorte da primeira edição. O cartão `compartilhar-hortifruti.jpg` (1200 × 630) combina essa edição com a marca e o telefone da loja. As matrizes de edição são arquivos PNG.
+
+O cartão legado `compartilhar.jpg` continua disponível para prévias de links compartilhados anteriormente. Ele utiliza uma foto de hortaliças de Mark Stebnicki. [Foto original](https://www.pexels.com/photo/assorted-variety-of-vegetables-on-basket-2255924/) · [Licença Pexels](https://www.pexels.com/license/)
+
+O texto de “Quem somos” e a identificação dos anos das fotografias históricas são do operador. Os quatro registros históricos de 2013, 2015, 2021 e 2026 foram entregues pelo operador. Os originais estão em `docs/ativos/supermercado/historia/`. Os arquivos públicos em `public/empresas/supermercado/historia/16x9/` têm formato WebP e 960 × 540 pixels (16:9), com enquadramento individual da fachada e sem alteração generativa. O marco de 2025 integra a narrativa sobre a segunda loja. Os números pintados nas fachadas antigas não são a fonte do cadastro atual das lojas.
 
 ## Publicação e reversão
 

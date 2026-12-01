@@ -374,7 +374,7 @@ export const SECOES_LLMS: SecaoLlms[] = [
       {
         caminho: "/supermercado",
         titulo: "Supermercado Floresta em Cristianópolis",
-        descricao: "Duas lojas em Cristianópolis, GO. A loja da Rua Jacarandá, no Setor Floresta, atende por telefone e WhatsApp no (64) 3652-1563. Na Rua Barão do Rio Branco, no Centro, ligue (64) 3652-1158 ou fale pelo WhatsApp (64) 99224-8479. Há mercearia, bebidas, açougue, padaria e hortifrúti, com promoção de hortifrúti às terças e sextas. Para datas e cervejas do Festival de Cervejas, fale com a sua unidade. Consulte o encarte para ver os produtos, os preços e a validade do Fim de Semana da Economia. O encarte informa Alelo Alimentação, Ticket Alimentação e VR Vale-Alimentação.",
+        descricao: "O Comercial Floresta começou em 2013, em Cristianópolis, GO. O Supermercado Floresta tem duas lojas na cidade. A loja da Rua Jacarandá, no Setor Floresta, atende por telefone e WhatsApp no (64) 3652-1563. Na Rua Barão do Rio Branco, no Centro, ligue (64) 3652-1158 ou fale pelo WhatsApp (64) 99224-8479. Há mercearia, bebidas, açougue, padaria e hortifrúti, com promoção de hortifrúti às terças e sextas. Para datas e cervejas do Festival de Cervejas, fale com a sua unidade. Consulte o encarte para ver os produtos, os preços e a validade do Fim de Semana da Economia. O encarte informa Alelo Alimentação, Ticket Alimentação e VR Vale-Alimentação.",
       },
       {
         caminho: "/superfrio-ar-condicionado",
