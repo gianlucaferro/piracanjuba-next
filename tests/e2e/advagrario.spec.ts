@@ -40,7 +40,7 @@ test("a página identifica Anny Novaes e direciona o contato à advogada", async
   const instagram = page.getByRole("link", { name: "@anconsultoriajuridica", exact: true });
   await expect(instagram).toHaveAttribute("href", "https://www.instagram.com/anconsultoriajuridica?evlk=MW5nbGR5a2l1MWI3aQ==");
 
-  const credito = page.getByRole("link", { name: "Site desenvolvido por Ferro Labs Tecnologia LTDA" });
+  const credito = page.getByRole("link", { name: "Desenvolvido por Ferro Labs Tecnologia", exact: true });
   await expect(credito).toHaveAttribute("href", "https://apareca.ai/");
 
   const faq = page.getByRole("region", { name: "Dúvidas sobre o atendimento" });

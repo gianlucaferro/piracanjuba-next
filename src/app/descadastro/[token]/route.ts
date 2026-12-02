@@ -19,7 +19,7 @@ function page(title: string, message: string, status = 200, form = false) {
 footer p{margin:0 0 1.25rem}footer p a{display:inline-block;padding:.5rem 0;color:#135c43;font-weight:650;text-underline-offset:.2em}
 </style></head><body><main><strong>Piracanjuba.ai</strong><h1>${title}</h1><p>${message}</p>${button}<footer>
 <p>${CONVITE_RODAPE_EMPRESA.pergunta}<br><a href="${CONVITE_RODAPE_EMPRESA.href}" rel="noreferrer">${CONVITE_RODAPE_EMPRESA.acao}</a></p>
-<a href="https://apareca.ai/" rel="noreferrer">Site desenvolvido por Ferro Labs Tecnologia LTDA</a></footer></main></body></html>`, {
+<a href="https://apareca.ai/" rel="noreferrer">Desenvolvido por Ferro Labs Tecnologia</a></footer></main></body></html>`, {
     status, headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
   });
 }
