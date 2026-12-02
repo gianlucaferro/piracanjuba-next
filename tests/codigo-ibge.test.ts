@@ -62,3 +62,17 @@ test("os syncs de SICONFI, PNCP e INEP usam a constante, sem código IBGE litera
     assert.doesNotMatch(fonte, /["'`]52\d{5}["'`]/, `${arquivo} não deve ter código IBGE literal de Goiás`);
   }
 });
+
+// Decisão do operador em 2026-12-02: as séries do SICONFI começam em 2022, porque as
+// declarações de 2021 de Piracanjuba estão incompletas, e o RGF da Câmara passa pela
+// conferência da RCL com a da Prefeitura (regras em _shared/siconfi-serie.ts).
+test("os syncs do SICONFI começam em ANO_INICIAL_SICONFI e conferem a RCL da Câmara", () => {
+  for (const arquivo of SYNCS_CORRIGIDOS.slice(0, 2)) {
+    const fonte = ler(arquivo);
+    assert.match(fonte, /from "\.\.\/_shared\/siconfi-serie\.ts";/, `${arquivo} deve importar as regras da série`);
+    assert.match(fonte, /for \(let ano = ANO_INICIAL_SICONFI; ano <= currentYear; ano\+\+\)/, `${arquivo} deve começar em ANO_INICIAL_SICONFI`);
+    assert.doesNotMatch(fonte, /let ano = 20\d\d/, `${arquivo} não deve fixar o ano inicial`);
+  }
+  assert.match(ler("supabase/functions/sync-prestacao-contas/index.ts"), /rgfCamaraCoerente\(/);
+  assert.match(ler("supabase/functions/_shared/siconfi-serie.ts"), /export const ANO_INICIAL_SICONFI = 2022;/);
+});

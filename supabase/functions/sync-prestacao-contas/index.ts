@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
+import { ANO_INICIAL_SICONFI, type RclDeclarada, rgfCamaraCoerente } from "../_shared/siconfi-serie.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -79,7 +80,7 @@ async function getRGF(ano: number, poder: "E" | "L") {
     const items = await fetchSiconfi(url);
     if (!items.length) continue;
     const ext = extractRGF(items);
-    if (ext) return { ext, periodo: nr, url };
+    if (ext) return { ext, periodo: nr, periodicidade, url };
   }
   return null;
 }
@@ -107,13 +108,24 @@ Deno.serve(async (req) => {
 
   const currentYear = new Date().getFullYear();
   const errors: string[] = [];
+  const descartes: string[] = [];
+  // RCL declarada pela Prefeitura por ano, para conferir a que a Câmara declara no RGF.
+  const rclPrefeitura = new Map<number, RclDeclarada>();
   let upserts = 0;
 
   try {
     for (const [poder, codPoder] of [["executivo", "E"], ["legislativo", "L"]] as const) {
-      for (let ano = 2021; ano <= currentYear; ano++) {
+      for (let ano = ANO_INICIAL_SICONFI; ano <= currentYear; ano++) {
         try {
-          const rgf = await getRGF(ano, codPoder);
+          let rgf = await getRGF(ano, codPoder);
+          if (rgf) {
+            const declarada: RclDeclarada = { rcl: rgf.ext.rcl, periodo: `${rgf.periodicidade}${rgf.periodo}` };
+            if (poder === "executivo") rclPrefeitura.set(ano, declarada);
+            else if (!rgfCamaraCoerente(declarada, rclPrefeitura.get(ano))) {
+              descartes.push(`legislativo ${ano} ${declarada.periodo}: RCL ${declarada.rcl} diverge da Prefeitura (${rclPrefeitura.get(ano)?.rcl})`);
+              rgf = null;
+            }
+          }
           // RREO balanço orçamentário é do ente (consolidado); guardamos no executivo.
           const rreo = poder === "executivo" ? await getRREO(ano) : null;
           if (!rgf && !rreo) continue;
@@ -138,7 +150,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const result = { upserts, errors: errors.slice(0, 10) };
+    const result = { upserts, errors: errors.slice(0, 10), descartes };
     if (logId) {
       await sb.from("sync_log").update({
         status: errors.length ? "partial" : "success",

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
+import { ANO_INICIAL_SICONFI } from "../_shared/siconfi-serie.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
   let upserts = 0;
 
   try {
-    for (let ano = 2021; ano <= currentYear; ano++) {
+    for (let ano = ANO_INICIAL_SICONFI; ano <= currentYear; ano++) {
       try {
         let result: { dotacao: number; liquidada: number } | null = null;
         let periodoRef = 0;
