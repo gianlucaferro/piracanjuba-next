@@ -1,6 +1,7 @@
 // PNCP — Portal Nacional de Contratacoes Publicas: licitacoes envolvendo Piracanjuba
 // Docs: https://pncp.gov.br/api/consulta/swagger-ui/index.html
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,7 +9,7 @@ const corsHeaders = {
 };
 
 const PNCP_BASE = "https://pncp.gov.br/api/consulta/v1";
-const COD_IBGE = "5217203"; // Piracanjuba-GO
+const COD_IBGE = PIRACANJUBA_IBGE;
 const UF = "GO";
 
 function fmt(d: Date): string {

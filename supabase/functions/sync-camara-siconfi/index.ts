@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
+import { ANO_INICIAL_SICONFI } from "../_shared/siconfi-serie.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,7 +13,7 @@ const corsHeaders = {
 // Prefeitura). O duodecimo financia o orcamento da camara, declarado ao SICONFI no
 // RREO Anexo 02 (Despesa por Funcao -> Legislativa). Usamos dotacao atualizada (orcado)
 // e despesas liquidadas (executado), somando os blocos exceto-intra + intra.
-const ENTE = "5217203"; // Piracanjuba-GO (codigo IBGE)
+const ENTE = PIRACANJUBA_IBGE; // id_ente do SICONFI = codigo IBGE de 7 digitos
 const SICONFI = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rreo";
 
 async function fetchAnexo02(ano: number, periodo: number): Promise<unknown[]> {
@@ -54,7 +56,7 @@ Deno.serve(async (req) => {
   let upserts = 0;
 
   try {
-    for (let ano = 2021; ano <= currentYear; ano++) {
+    for (let ano = ANO_INICIAL_SICONFI; ano <= currentYear; ano++) {
       try {
         let result: { dotacao: number; liquidada: number } | null = null;
         let periodoRef = 0;
