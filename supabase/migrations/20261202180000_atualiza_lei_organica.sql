@@ -262,7 +262,7 @@ d) área de 5% (cinco por cento) do loteamento destinada a construção de morad
     ('69ac4405-e0bd-4c84-8aab-55df13f9b9cf', 19, U&'Art. 18. Cabe à Câmara Municipal, com a sanção do Prefeito, dispor sobre as matérias de competência ao Município e especialmente:
 I \2013 legislar sobre os assuntos de interesse local, inclusive suplementando a legislação federal e estadual;
 II \2013 legislar sobre tributos municipais, seu lançamento, arrecadação e normatização da receita não tributárias, bem como autorizar isenções e anistias fiscais e a remissão de dívidas;
-A expressão “seu lançamento, arrecadação e normatização da receita não tributárias” foi acrescentada pela Emenda à Lei Orgânica nº 18, de 10 de dezembro de 2020.
+A expressão “seu lançamento, arrecadação e normatização da receita não tributária” foi acrescentada pela Emenda à Lei Orgânica nº 18, de 10 de dezembro de 2020.
 III \2013 votar o orçamento anual, o plurianual de investimento e a lei de diretrizes orçamentárias, bem como autorizar a abertura de créditos suplementares e especiais;
 IV \2013 deliberar sobre obtenção e concessão de empréstimos e operações de crédito, bem como a forma e os meios de pagamento;
 V \2013 autorizar subvenções ou auxílios a serem concedidos pelo Município e qualquer outra forma de transferência, sendo obrigatória a prestação de contas nos termos da Constituição Federal;
@@ -1167,7 +1167,7 @@ insert into public.lei_organica_artigos
 values
     ('716ad937-b3f0-5ed3-beab-8b9bc8d4541b', 'TÍTULO II - Da Organização dos Poderes', 'CAPÍTULO I - Do Poder Legislativo', 'SEÇÃO I - Da Câmara Municipal', 1701, 'Art. 17-A. A Câmara Municipal reunir-se-á, anualmente, na sede do Município, de 1º de fevereiro a 30 de junho e de 1º de agosto a 15 de dezembro.
 §1º. As reuniões marcadas para essas datas serão transferidas para o primeiro dia útil subsequente, quando recaírem em sábados, domingos ou feriados.
-§2º. A sessão legislativa não será interrompida sem a aprovação do projeto de lei de diretrizes orçamentárias.)
+§2º. A sessão legislativa não será interrompida sem a aprovação do projeto de lei de diretrizes orçamentárias.
 §3º. A Câmara Municipal se reunirá em sessões ordinárias, extraordinárias, especiais ou solenes, conforme dispuser o seu Regimento Interno.
 §4º. A convocação extraordinária da Câmara Municipal far-se-á:
 I - pelo Prefeito, quando este a entender necessária;
@@ -1176,7 +1176,7 @@ III - pelo Presidente da Câmara ou a requerimento da maioria dos membros da Cas
 IV - pela Comissão Representativa da Câmara, conforme previsto no art. 40 desta Lei Orgânica.
 §5º. Na sessão extraordinária, a Câmara Municipal somente deliberará sobre a matéria para a qual foi convocada.
 Dispositivo acrescentado pela Emenda à Lei Orgânica nº 18, de 10 de dezembro de 2020.', 17, now()),
-    ('4a7e4b76-d8bd-548e-b9ab-449de6b27ba0', 'TÍTULO II - Da Organização dos Poderes', 'CAPÍTULO I - Do Poder Legislativo', 'SEÇÃO I - Da Câmara Municipal', 1702, 'Art. 17-B. Salvo disposição constitucional e desta Lei Orgânica em contrário, as deliberações de Câmara Municipal e de suas Comissões serão tomadas por maioria dos votos, presente a maioria absoluta de seus membros.
+    ('4a7e4b76-d8bd-548e-b9ab-449de6b27ba0', 'TÍTULO II - Da Organização dos Poderes', 'CAPÍTULO I - Do Poder Legislativo', 'SEÇÃO I - Da Câmara Municipal', 1702, 'Art. 17-B. Salvo disposição constitucional e desta Lei Orgânica em contrário, as deliberações da Câmara Municipal e de suas Comissões serão tomadas por maioria dos votos, presente a maioria absoluta de seus membros.
 Dispositivo acrescentado pela Emenda à Lei Orgânica nº 18, de 10 de dezembro de 2020.', 18, now()),
     ('4ebc383f-faa9-556a-a734-6c84a5af2694', 'TÍTULO II - Da Organização dos Poderes', 'CAPÍTULO II - Do Poder Executivo', 'SEÇÃO IV - Das Atribuições do Prefeito', 7901, 'Art. 79-A. A transmissão do cargo ao novo Prefeito Municipal, compreende, além dos atos tradicionais de assinatura de termos, à apresentação dos seguintes documentos:
 I - orçamento do Município para o exercício;

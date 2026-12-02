@@ -10,7 +10,7 @@ begin
   select esperado.id::uuid into divergente
   from (values
     ('32c43fde-776d-4f97-b82c-70566b76ec5d', 11, 10, '9239fb7b23df64ce5508bdfc04f9b61f'),
-    ('69ac4405-e0bd-4c84-8aab-55df13f9b9cf', 18, 19, 'eb1fc195b7b9e31d3d39954b3108be6f'),
+    ('69ac4405-e0bd-4c84-8aab-55df13f9b9cf', 18, 19, '40ecca33d36936cbad92e363ece38d5f'),
     ('8cf515ab-f9f6-4876-b490-bd0ea5f06200', 19, 20, 'dd7433f335c32cea155be9b0cd10ce91'),
     ('375a65b8-b04f-45ee-99ef-3c01433e1755', 20, 21, 'b667a5c7f254812aa8d9be9909278c55'),
     ('823acb8b-e9da-4600-9a3e-ba3379cd243b', 21, 22, '6f95d6957fa18ebf7369900bcaec7925'),
@@ -147,8 +147,8 @@ begin
     ('e3d5eff8-89c0-4e52-b6b3-4c2e64126728', 9014, 324, '4f0e25b99ea5af8df792efda03173452'),
     ('4f78d812-108c-4255-a881-3933cae3df2e', 9015, 325, '9e8e187c4f8a20a63af68d0507904837'),
     ('560f9a93-0a3a-43d4-acb8-7a1b5c26e19a', 9016, 326, 'f2ceead7667a32369ae2a9326e379289'),
-    ('716ad937-b3f0-5ed3-beab-8b9bc8d4541b', 1701, 17, '2237b41ac9af4e8e2acdfe47dc30cca1'),
-    ('4a7e4b76-d8bd-548e-b9ab-449de6b27ba0', 1702, 18, 'b71aed4134f9cdd5f52529211fbfad2a'),
+    ('716ad937-b3f0-5ed3-beab-8b9bc8d4541b', 1701, 17, '3a19cfeb58101e6aad67c9779b248022'),
+    ('4a7e4b76-d8bd-548e-b9ab-449de6b27ba0', 1702, 18, 'd733025e8d02eeceb356c1d4ac7da2bd'),
     ('4ebc383f-faa9-556a-a734-6c84a5af2694', 7901, 119, 'e38d35c5b7dcc4502e690b07be37a4dd'),
     ('7a0f5cf0-94c1-5614-8185-4c77fc5ff3b2', 10701, 158, 'd6ef4c49d517f77cd88a0e782bb6ff85'),
     ('6f477f33-9f37-54af-82c4-886b105b82fc', 10901, 161, 'e219a71c55fdb8095d8862a8aad081ca'),
