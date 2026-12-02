@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,7 +12,7 @@ const corsHeaders = {
 //    Filada por poder (Executivo limite 54% da RCL; Legislativo 6%).
 //  - RREO Anexo 01 (Balanço Orçamentário): receita prevista vs realizada e despesa
 //    dotação/empenhada/liquidada/paga. É filado no nível do ente (consolidado no Executivo).
-const ENTE = "5217203"; // Piracanjuba-GO (código IBGE)
+const ENTE = PIRACANJUBA_IBGE; // id_ente do SICONFI = código IBGE de 7 dígitos
 const BASE = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt";
 
 async function fetchSiconfi(url: string): Promise<unknown[]> {

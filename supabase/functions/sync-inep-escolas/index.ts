@@ -1,14 +1,14 @@
 // INEP — escolas de Piracanjuba via API QEdu/dadosabertos.mec.gov.br
 // QEdu publica detalhes do Censo Escolar em JSON estruturado
-// IBGE Piracanjuba: codigo 5217203
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const COD_IBGE = "5217203"; // Piracanjuba-GO
+const COD_IBGE = PIRACANJUBA_IBGE;
 
 // QEdu fornece API publica via JSON path; fallback ao endpoint de microdados
 const QEDU_BASE = "https://academia.qedu.org.br/dados/api/v1";

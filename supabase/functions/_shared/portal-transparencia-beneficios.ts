@@ -3,7 +3,9 @@
 export const PORTAL_TRANSPARENCIA_API_BASE =
   "https://api.portaldatransparencia.gov.br/api-de-dados";
 
-export const PIRACANJUBA_IBGE = "5217104";
+import { PIRACANJUBA_IBGE } from "./municipio.ts";
+
+export { PIRACANJUBA_IBGE };
 
 export type PortalBenefitProgramCode =
   | "bolsa_familia"
