@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hasServiceRoleAuth } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -86,6 +87,12 @@ const BATCH_PROMPTS: Record<string, string> = {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (!hasServiceRoleAuth(req, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) {
+    return new Response(
+      JSON.stringify({ error: "Não autorizado" }),
+      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -98,10 +105,15 @@ Deno.serve(async (req) => {
   const cleanFirst = body.clean_first === true;
 
   try {
-    // Optionally clean all data first
-    if (cleanFirst) {
-      console.log("Cleaning all existing articles...");
-      await supabase.from("lei_organica_artigos").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+    // Com a tabela preenchida, qualquer lote apaga e regrava artigos com o texto de 2020.
+    if (body.substituir !== true) {
+      const { data: existentes } = await supabase.from("lei_organica_artigos").select("id").limit(1).throwOnError();
+      if (existentes.length) {
+        return new Response(
+          JSON.stringify({ error: "A substituição apaga as emendas incorporadas e a numeração dos artigos com letra. Envie substituir: true para confirmar." }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
     }
 
     console.log(`Downloading PDF for batch ${batch}...`);
@@ -140,14 +152,15 @@ Deno.serve(async (req) => {
       ordem: (parseInt(batch) - 1) * 50 + i,
     }));
 
-    // Delete existing articles in this batch's range before inserting
+    if (articles.length === 0) throw new Error("Nenhum artigo foi extraído do PDF neste lote.");
+    if (cleanFirst && body.substituir === true) {
+      await supabase.from("lei_organica_artigos").delete().neq("id", "00000000-0000-0000-0000-000000000000").throwOnError();
+    } else if (!cleanFirst) {
+      // Os códigos com letra não são contíguos aos demais números do lote.
+      await supabase.from("lei_organica_artigos").delete().in("artigo_numero", [...seen]).throwOnError();
+    }
     const minNum = Math.min(...articles.map(a => a.artigo_numero));
     const maxNum = Math.max(...articles.map(a => a.artigo_numero));
-    await supabase.from("lei_organica_artigos")
-      .delete()
-      .gte("artigo_numero", minNum)
-      .lte("artigo_numero", maxNum);
-    console.log(`Cleaned existing articles ${minNum}-${maxNum}`);
 
     const CHUNK = 50;
     let inserted = 0;

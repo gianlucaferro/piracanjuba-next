@@ -8,6 +8,17 @@ import { SECOES_RODAPE } from "../src/data/secoesRodape.ts";
 const APP = join(fileURLToPath(new URL("..", import.meta.url)), "src", "app");
 const LINKS = SECOES_RODAPE.flatMap((grupo) => grupo.links);
 
+test("o crédito no rodapé do portal e do descadastro aponta para a Ferro Labs Tecnologia", () => {
+  for (const arquivo of [
+    join(APP, "..", "components", "layout", "SiteLayout.tsx"),
+    join(APP, "descadastro", "[token]", "route.ts"),
+  ]) {
+    const rodape = readFileSync(arquivo, "utf8").match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1];
+    assert.ok(rodape, arquivo);
+    assert.match(rodape, /<a\b[^>]*\shref="https:\/\/apareca\.ai\/"[^>]*>\s*Desenvolvido por Ferro Labs Tecnologia\s*<\/a>/);
+  }
+});
+
 // Rota estática (src/app/<caminho>/page.tsx) ou aba de /camara e /prefeitura,
 // que moram em src/app/<órgão>/[aba]/page.tsx com a chave no mapa ABAS.
 function rotaExiste(href: string): boolean {

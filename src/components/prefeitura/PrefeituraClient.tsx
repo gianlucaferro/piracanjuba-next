@@ -7,6 +7,7 @@ import type { Database } from "@/lib/supabase/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
 import { FONTES_PREFEITURA } from "@/lib/fontes-oficiais";
+import { artigoCorrespondeABusca, rotuloArtigoLeiOrganica } from "../../../supabase/functions/_shared/lei-organica";
 import SEO from "@/components/SEO";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -1547,7 +1548,7 @@ function LeiOrganicaTab() {
           <div className="flex-1">
             <h3 className="text-lg font-bold text-foreground">Lei Orgânica de Piracanjuba</h3>
             <p className="text-sm text-muted-foreground mt-1">
-              A &quot;constituição municipal&quot; — norma máxima do município. Navegue pelos artigos, busque termos e veja resumos de IA.
+              A Lei Orgânica é a norma máxima do município. Texto revisado com as Emendas nº 017/2020 a 022/2026. Navegue pelos artigos, busque termos e veja resumos de IA.
             </p>
           </div>
         </div>
@@ -1581,11 +1582,6 @@ function ArtigosSubTab() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loadingResumo, setLoadingResumo] = useState<string | null>(null);
   const [resumoCache, setResumoCache] = useState<Record<string, string>>({});
-  const [showImport, setShowImport] = useState(false);
-  const [importText, setImportText] = useState("");
-  const [importing, setImporting] = useState(false);
-  const queryClient = useQueryClient();
-
   const { data: artigos = [], isLoading } = useQuery({
     queryKey: ["lei-organica-artigos"],
     queryFn: async () => {
@@ -1601,18 +1597,9 @@ function ArtigosSubTab() {
   // Extract unique titles for the TOC
   const titulos = [...new Set(artigos.map((a) => a.titulo))];
 
-  // Filter articles
-  const filtered = artigos.filter((a) => {
-    const matchSearch = !search || 
-      a.artigo_texto.toLowerCase().includes(search.toLowerCase()) ||
-      a.titulo.toLowerCase().includes(search.toLowerCase()) ||
-      (a.capitulo && a.capitulo.toLowerCase().includes(search.toLowerCase())) ||
-      (a.secao && a.secao.toLowerCase().includes(search.toLowerCase())) ||
-      `art. ${a.artigo_numero}`.includes(search.toLowerCase()) ||
-      `artigo ${a.artigo_numero}`.includes(search.toLowerCase());
-    const matchTitulo = !selectedTitulo || a.titulo === selectedTitulo;
-    return matchSearch && matchTitulo;
-  });
+  const filtered = artigos.filter((a) =>
+    (!selectedTitulo || a.titulo === selectedTitulo) && artigoCorrespondeABusca(a, search)
+  );
 
   // Group filtered articles by titulo > capitulo > secao
   const grouped = filtered.reduce((acc, a) => {
@@ -1650,50 +1637,6 @@ function ArtigosSubTab() {
     }
   };
 
-  const [importProgress, setImportProgress] = useState("");
-  const handleAutoImport = async () => {
-    setImporting(true);
-    try {
-      const batches = ["1", "2", "3", "4", "5", "6"];
-      for (const batch of batches) {
-        setImportProgress(`Processando lote ${batch} de 6 com IA...`);
-        const { data, error } = await supabase.functions.invoke("extract-lei-organica-pdf", {
-          body: { batch },
-        });
-        if (error) throw error;
-        if (data?.error) throw new Error(data.error);
-      }
-      queryClient.invalidateQueries({ queryKey: ["lei-organica-artigos"] });
-      setShowImport(false);
-      setImportText("");
-      setImportProgress("");
-    } catch (e) {
-      console.error("Auto-import error:", e);
-      setImportProgress("Erro na importação. Tente novamente.");
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  const handleImport = async () => {
-    if (!importText.trim()) return;
-    setImporting(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("parse-lei-organica", {
-        body: { raw_text: importText },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      queryClient.invalidateQueries({ queryKey: ["lei-organica-artigos"] });
-      setShowImport(false);
-      setImportText("");
-    } catch (e) {
-      console.error("Import error:", e);
-    } finally {
-      setImporting(false);
-    }
-  };
-
   const highlightSearch = (text: string) => {
     if (!search || search.length < 2) return text;
     const regex = new RegExp(`(${search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
@@ -1707,36 +1650,11 @@ function ArtigosSubTab() {
     );
   };
 
-  // Empty state - no articles imported yet
   if (!isLoading && artigos.length === 0) {
     return (
-      <div className="space-y-4">
-        <div className="stat-card text-center py-10 space-y-4">
-          <BookOpen className="w-16 h-16 text-muted-foreground mx-auto" />
-          <div>
-            <h3 className="text-lg font-semibold text-foreground">Lei Orgânica não importada</h3>
-            <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-              Importe o texto integral da Lei Orgânica para navegar por artigos, buscar termos e ver explicações de IA.
-            </p>
-          </div>
-          <Button onClick={handleAutoImport} disabled={importing} size="lg" className="w-full max-w-md">
-            {importing ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                {importProgress || "Importando..."}
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 mr-2" />
-                Importar Lei Orgânica de Piracanjuba
-              </>
-            )}
-          </Button>
-          <p className="text-sm text-muted-foreground">
-            Fonte: <a href={LEI_ORGANICA_PORTAL_URL} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Acervo da Lei Orgânica na Câmara Municipal</a>
-          </p>
-        </div>
-      </div>
+      <p className="stat-card text-center py-10 text-muted-foreground">
+        O texto da Lei Orgânica está indisponível no momento.
+      </p>
     );
   }
 
@@ -1768,53 +1686,11 @@ function ArtigosSubTab() {
         </Select>
       </div>
 
-      {/* Stats bar */}
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {filtered.length} artigo{filtered.length !== 1 ? "s" : ""}
-          {search ? ` encontrado${filtered.length !== 1 ? "s" : ""} para "${search}"` : ""}
-          {selectedTitulo ? ` em ${selectedTitulo.slice(0, 40)}...` : ""}
-        </p>
-        <div className="flex gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setShowImport(!showImport)}>
-            <RefreshCw className="w-3.5 h-3.5 mr-1" /> Reimportar
-          </Button>
-        </div>
-      </div>
-
-      {/* Import panel */}
-      {showImport && (
-        <div className="stat-card space-y-4">
-          <div className="space-y-2">
-            <h4 className="text-sm font-semibold text-foreground">Importação automática via IA</h4>
-            <p className="text-sm text-muted-foreground">Extrai todos os 233 artigos do PDF oficial usando IA (6 lotes sequenciais).</p>
-            <Button size="sm" onClick={handleAutoImport} disabled={importing}>
-              {importing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Sparkles className="w-4 h-4 mr-1" />}
-              {importing ? (importProgress || "Processando...") : "Importar Lei Orgânica completa via IA"}
-            </Button>
-            {importProgress && !importing && (
-              <p className="text-sm text-red-500">{importProgress}</p>
-            )}
-          </div>
-          <div className="border-t border-border pt-3 space-y-2">
-            <h4 className="text-sm font-semibold text-foreground">Importação manual</h4>
-            <p className="text-sm text-muted-foreground">Cole o texto atualizado da Lei Orgânica:</p>
-            <textarea
-              className="w-full h-32 p-3 border border-border rounded-lg bg-background text-sm text-foreground resize-y focus:outline-none focus:ring-2 focus:ring-primary/30"
-              placeholder="Cole o texto completo..."
-              value={importText}
-              onChange={(e) => setImportText(e.target.value)}
-            />
-            <div className="flex gap-2">
-              <Button size="sm" onClick={handleImport} disabled={importing || !importText.trim()}>
-                {importing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Sparkles className="w-4 h-4 mr-1" />}
-                {importing ? "Processando..." : "Reimportar texto"}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setShowImport(false)}>Cancelar</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <p className="text-sm text-muted-foreground">
+        {filtered.length} artigo{filtered.length !== 1 ? "s" : ""}
+        {search ? ` encontrado${filtered.length !== 1 ? "s" : ""} para "${search}"` : ""}
+        {selectedTitulo ? ` em ${selectedTitulo.slice(0, 40)}...` : ""}
+      </p>
 
       {/* TOC - Table of Contents */}
       {!search && !selectedTitulo && titulos.length > 1 && (
@@ -1885,7 +1761,7 @@ function ArtigosSubTab() {
                     {/* Article header */}
                     <div className="flex items-start gap-3">
                       <Badge variant="outline" className="flex-shrink-0 mt-0.5 text-sm font-mono">
-                        Art. {artigo.artigo_numero}
+                        Art. {rotuloArtigoLeiOrganica(artigo.artigo_numero)}
                       </Badge>
                       <div className="flex-1 min-w-0">
                         {artigo.secao && (

@@ -90,7 +90,7 @@ test("mantém a cidade, as rotas, o telefone e o WhatsApp de cada unidade no HTM
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", destino);
   }
-  await expect(pagina.getByRole("link", { name: "Site desenvolvido por Ferro Labs Tecnologia LTDA" })).toHaveAttribute("href", "https://apareca.ai/");
+  await expect(pagina.getByRole("link", { name: "Desenvolvido por Ferro Labs Tecnologia", exact: true })).toHaveAttribute("href", "https://apareca.ai/");
 });
 
 test("apresenta os setores, as promoções e os vales sem JavaScript", async ({ page: pagina }) => {

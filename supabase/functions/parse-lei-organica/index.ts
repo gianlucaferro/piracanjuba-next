@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hasServiceRoleAuth } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -118,9 +119,15 @@ function parseArticles(text: string): ParsedArticle[] {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (!hasServiceRoleAuth(req, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) {
+    return new Response(
+      JSON.stringify({ error: "Não autorizado" }),
+      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
 
   try {
-    const { pdf_url, raw_text } = await req.json();
+    const { pdf_url, raw_text, substituir } = await req.json();
     if (!pdf_url && !raw_text) {
       return new Response(
         JSON.stringify({ error: "Forneça pdf_url ou raw_text" }),
@@ -190,8 +197,17 @@ Deno.serve(async (req) => {
 
     console.log(`Parsed ${articles.length} articles`);
 
-    // Clear existing articles
-    await supabase.from("lei_organica_artigos").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+    if (substituir !== true) {
+      const { data: existentes } = await supabase.from("lei_organica_artigos").select("id").limit(1).throwOnError();
+      if (existentes.length) {
+        return new Response(
+          JSON.stringify({ error: "A substituição apaga as emendas incorporadas e a numeração dos artigos com letra. Envie substituir: true para confirmar." }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    } else {
+      await supabase.from("lei_organica_artigos").delete().neq("id", "00000000-0000-0000-0000-000000000000").throwOnError();
+    }
 
     // Insert in batches
     const BATCH_SIZE = 50;
