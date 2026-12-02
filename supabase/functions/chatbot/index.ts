@@ -12,6 +12,7 @@ import {
   jsonError,
 } from "../_shared/ai.ts";
 import { buildBenefitContextRows } from "../_shared/beneficios-context.ts";
+import { rotuloArtigoLeiOrganica } from "../_shared/lei-organica.ts";
 import { normalizeChatSources, recordPeriods, safeSourceUrl, streamWithSources, type ChatSource } from "../_shared/chatbot-sources.ts";
 
 // Chatbot público do Piracanjuba.ai.
@@ -448,7 +449,7 @@ const DOMAINS: DomainBlock[] = [
     keys: ["lei organica", "organica"],
     run: async (sb) => {
       const { data } = await sb.from("lei_organica_artigos").select("titulo, artigo_numero, resumo_ia, artigo_texto").order("ordem").limit(12);
-      return fmtList("Lei Orgânica (artigos)", (data || []).map((a) => `- Art. ${a.artigo_numero} (${a.titulo || ""}): ${trunc(a.resumo_ia || a.artigo_texto, 110)}`));
+      return fmtList("Lei Orgânica (artigos)", (data || []).map((a) => `- Art. ${rotuloArtigoLeiOrganica(a.artigo_numero)} (${a.titulo || ""}): ${trunc(a.resumo_ia || a.artigo_texto, 110)}`));
     },
   },
   {

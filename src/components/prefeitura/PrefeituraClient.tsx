@@ -7,6 +7,7 @@ import type { Database } from "@/lib/supabase/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
 import { FONTES_PREFEITURA } from "@/lib/fontes-oficiais";
+import { artigoCorrespondeABusca, rotuloArtigoLeiOrganica } from "../../../supabase/functions/_shared/lei-organica";
 import SEO from "@/components/SEO";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -1547,7 +1548,7 @@ function LeiOrganicaTab() {
           <div className="flex-1">
             <h3 className="text-lg font-bold text-foreground">Lei Orgânica de Piracanjuba</h3>
             <p className="text-sm text-muted-foreground mt-1">
-              A &quot;constituição municipal&quot; — norma máxima do município. Navegue pelos artigos, busque termos e veja resumos de IA.
+              A Lei Orgânica é a norma máxima do município. Texto revisado com as Emendas nº 017/2020 a 022/2026. Navegue pelos artigos, busque termos e veja resumos de IA.
             </p>
           </div>
         </div>
@@ -1601,18 +1602,9 @@ function ArtigosSubTab() {
   // Extract unique titles for the TOC
   const titulos = [...new Set(artigos.map((a) => a.titulo))];
 
-  // Filter articles
-  const filtered = artigos.filter((a) => {
-    const matchSearch = !search || 
-      a.artigo_texto.toLowerCase().includes(search.toLowerCase()) ||
-      a.titulo.toLowerCase().includes(search.toLowerCase()) ||
-      (a.capitulo && a.capitulo.toLowerCase().includes(search.toLowerCase())) ||
-      (a.secao && a.secao.toLowerCase().includes(search.toLowerCase())) ||
-      `art. ${a.artigo_numero}`.includes(search.toLowerCase()) ||
-      `artigo ${a.artigo_numero}`.includes(search.toLowerCase());
-    const matchTitulo = !selectedTitulo || a.titulo === selectedTitulo;
-    return matchSearch && matchTitulo;
-  });
+  const filtered = artigos.filter((a) =>
+    (!selectedTitulo || a.titulo === selectedTitulo) && artigoCorrespondeABusca(a, search)
+  );
 
   // Group filtered articles by titulo > capitulo > secao
   const grouped = filtered.reduce((acc, a) => {
@@ -1885,7 +1877,7 @@ function ArtigosSubTab() {
                     {/* Article header */}
                     <div className="flex items-start gap-3">
                       <Badge variant="outline" className="flex-shrink-0 mt-0.5 text-sm font-mono">
-                        Art. {artigo.artigo_numero}
+                        Art. {rotuloArtigoLeiOrganica(artigo.artigo_numero)}
                       </Badge>
                       <div className="flex-1 min-w-0">
                         {artigo.secao && (
