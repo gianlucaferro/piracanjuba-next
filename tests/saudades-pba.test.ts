@@ -20,3 +20,23 @@ test("cada publicação tem uma âncora única e datas válidas, em ordem de con
     anterior = data;
   }
 });
+
+test("notas de outra fonte apontam para a publicação original, sem foto incorporada", () => {
+  for (const nota of NOTAS_DE_FALECIMENTO) {
+    if (!nota.fonte) continue;
+    const url = new URL(nota.fonte.url);
+    assert.equal(url.protocol, "https:", nota.nome);
+    assert.equal(nota.incorporavel, false, nota.nome);
+    assert(nota.fonte.nome.trim(), `Fonte sem nome: ${nota.nome}`);
+    if (url.hostname === "www.facebook.com") assert.equal(nota.publicacao, `fb-${url.pathname.slice(1)}`, nota.nome);
+  }
+});
+
+test("cada pessoa aparece uma só vez no arquivo", () => {
+  const vistos = new Map<string, string>();
+  for (const nota of NOTAS_DE_FALECIMENTO) {
+    const chave = nota.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    assert(!vistos.has(chave), `${nota.nome} aparece em ${vistos.get(chave)} e em ${nota.publicacao}`);
+    vistos.set(chave, nota.publicacao);
+  }
+});
