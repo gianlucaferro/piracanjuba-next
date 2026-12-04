@@ -1,0 +1,367 @@
+/* Cores do selo da Cascos WR: azul-marinho do anel, lavanda do miolo e o preto e branco da vaca holandesa. */
+.pagina {
+  --marinho: #07067a;
+  --marinho-escuro: #02014b;
+  --marinho-fundo: #03025f;
+  --royal: #2c2fd0;
+  --lavanda: #d9d9ff;
+  --lavanda-clara: #f2f2ff;
+  --lavanda-media: #adaecc;
+  --lavanda-viva: #c4c5ff;
+  --tinta: #0e0d33;
+  --suave: #47466b;
+  color: var(--tinta);
+  background: #fbfbff;
+  font: 400 1.0625rem/1.6 var(--wr-texto), system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+.pagina :where(h1, h2, h3) {
+  font-family: var(--wr-titulo), "Arial Narrow", sans-serif;
+  font-weight: 700;
+  margin: 0;
+}
+.pagina :where(h1, h2) { text-transform: uppercase; letter-spacing: 0.005em; }
+.pagina :where(h2) { font-size: clamp(2rem, 4.2vw, 3.1rem); line-height: 1; color: var(--marinho-escuro); }
+.pagina :where(h3) { font-size: 1.4rem; line-height: 1.15; letter-spacing: 0.01em; }
+.pagina :where(h2) em { font-style: normal; color: var(--royal); }
+.pagina :where(p) { margin: 0; }
+.pagina :where(a:focus-visible, summary:focus-visible) { outline: 3px solid var(--royal); outline-offset: 3px; border-radius: 6px; }
+
+.miolo { width: min(1160px, calc(100% - 2.5rem)); margin-inline: auto; position: relative; }
+
+.antetitulo, .antetituloClaro {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  font-size: 0.82rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--royal); margin-bottom: 0.9rem;
+}
+.antetituloClaro { color: var(--lavanda-viva); }
+.pegadaPequena { width: 1.05em; height: 1.05em; flex: none; }
+
+.link {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  color: var(--marinho); font-weight: 700; text-decoration: underline; text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+}
+.link:hover { color: var(--royal); }
+
+.botao, .botaoClaro, .atalho, .botaoBarra {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+  min-height: 3.25rem; padding: 0.85rem 1.5rem; border-radius: 999px;
+  font-weight: 700; text-decoration: none; transition: background 0.2s, transform 0.2s, color 0.2s, border-color 0.2s;
+}
+.botao svg, .botaoClaro svg, .botaoBarra svg { width: 1.3rem; height: 1.3rem; flex: none; }
+.botao { background: var(--marinho); color: #fff; box-shadow: 0 12px 26px -14px rgb(2 1 75 / 0.85); }
+.botao:hover { background: var(--marinho-escuro); transform: translateY(-1px); }
+.botaoClaro { background: #fff; color: var(--marinho-escuro); }
+.botaoClaro:hover { background: var(--lavanda); }
+.atalho { color: var(--marinho); border: 1.5px solid var(--lavanda-media); background: rgb(255 255 255 / 0.75); }
+.atalho:hover { border-color: var(--marinho); }
+.botaoBarra { width: 100%; background: var(--marinho); color: #fff; }
+
+/* Abertura: o miolo lavanda do selo, com manchas de vaca holandesa no canto. */
+.capa {
+  position: relative; overflow: hidden;
+  padding: 1.25rem 0 4.5rem;
+  background:
+    radial-gradient(circle at 78% 30%, #ffffff 0, rgb(255 255 255 / 0) 38%),
+    radial-gradient(circle at 10% 100%, rgb(173 174 204 / 0.45), transparent 40%),
+    linear-gradient(180deg, #f4f4ff, #dedeff);
+}
+.topo {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  font-size: 0.92rem; padding-bottom: 2rem;
+}
+.topo a { color: var(--suave); text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; }
+.topo a:hover { color: var(--marinho); }
+.topo nav { display: flex; gap: 1.3rem; }
+.capaGrade { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 3.5rem; align-items: center; }
+.abertura { display: flex; flex-direction: column; align-items: flex-start; }
+.logo {
+  width: 168px; height: auto; margin-bottom: 1.3rem;
+  filter: drop-shadow(0 14px 22px rgb(2 1 75 / 0.28));
+}
+.credencial {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  font-size: 0.85rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--royal); margin-bottom: 0.7rem !important;
+}
+.abertura h1 { font-size: clamp(2.9rem, 6.4vw, 5rem); line-height: 0.92; color: var(--marinho-escuro); }
+.abertura h1 span {
+  display: block; margin-top: 0.4rem;
+  font-size: 0.52em; line-height: 1.05; color: var(--royal);
+}
+.lide { font-size: 1.15rem; color: var(--suave); margin: 1.3rem 0 1.8rem !important; max-width: 37rem; }
+.acoes { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.destaques { list-style: none; padding: 0; margin: 1.8rem 0 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.destaques li {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.5rem 0.9rem; border-radius: 999px; font-size: 0.92rem; font-weight: 700;
+  background: rgb(255 255 255 / 0.8); border: 1px solid #cfd0f2; color: var(--marinho-escuro);
+}
+.destaques svg { color: var(--royal); }
+
+.retrato { position: relative; margin: 0; justify-self: center; width: min(460px, 100%); }
+/* Anel marinho atrás da foto, como o aro do selo. */
+.retrato::before {
+  content: ""; position: absolute; inset: 4% -6% -4% 7%; z-index: 0;
+  border-radius: 40px; transform: rotate(3.5deg);
+  background: linear-gradient(150deg, var(--marinho), var(--marinho-escuro));
+}
+.moldura {
+  position: relative; z-index: 1;
+  border-radius: 32px; overflow: hidden; aspect-ratio: 4 / 5;
+  border: 8px solid #fff; background: #e6e6f5;
+  box-shadow: 0 30px 60px -28px rgb(2 1 75 / 0.6);
+}
+.moldura img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* O selo acompanha a largura do texto e, sem espaço (letra maior no celular ou no botão A+ do portal),
+   quebra em duas linhas sem separar o telefone, em vez de vazar pela borda. */
+.retrato figcaption {
+  position: absolute; z-index: 2; left: 50%; bottom: -1.3rem; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 1rem);
+  display: flex; align-items: center; gap: 0.55rem; line-height: 1.3;
+  padding: 0.6rem 1.1rem; border-radius: 999px; background: #fff;
+  font-size: 0.95rem; font-weight: 700; color: var(--marinho-escuro);
+  box-shadow: 0 12px 26px -14px rgb(2 1 75 / 0.55);
+}
+.iconeLegenda { width: 1.15rem; height: 1.15rem; flex: none; color: #1fa855; }
+.semQuebra { white-space: nowrap; }
+
+/* O que é: resposta direta e os números que costumam ser citados. */
+.definicao { padding: 5rem 0 4rem; }
+.definicaoGrade { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 3rem; align-items: start; }
+.definicaoTexto, .quandoTexto { display: grid; gap: 1rem; justify-items: start; color: var(--suave); }
+.resposta {
+  font-size: clamp(1.2rem, 2.2vw, 1.45rem); line-height: 1.45; font-weight: 700;
+  color: var(--marinho-escuro) !important; padding-left: 1.2rem; border-left: 5px solid var(--royal);
+}
+.numeros {
+  list-style: none; padding: 0; margin: 3rem 0 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem;
+}
+.numeros li {
+  display: grid; gap: 0.35rem; align-content: start;
+  padding: 1.4rem 1.3rem; border-radius: 22px; background: var(--lavanda-clara); border: 1px solid #e2e2fb;
+}
+.numeros strong {
+  font-family: var(--wr-titulo), "Arial Narrow", sans-serif; font-size: clamp(2rem, 3.4vw, 2.6rem);
+  line-height: 1; color: var(--marinho); letter-spacing: 0.01em;
+}
+.numeros span { color: var(--suave); font-size: 0.98rem; line-height: 1.4; }
+.fonteNumeros { margin-top: 1rem !important; font-size: 0.9rem; color: var(--suave); }
+.fonteNumeros a, .fontes a { color: var(--marinho); font-weight: 700; display: inline-flex; align-items: center; gap: 0.3rem; }
+.fonteNumeros a:hover, .fontes a:hover { color: var(--royal); }
+
+/* Por que casquear: o anel azul-marinho do selo. */
+.porque {
+  position: relative; overflow: hidden; padding: 5rem 0; color: #e7e7ff;
+  background:
+    radial-gradient(circle at 12% 10%, rgb(44 47 208 / 0.45), transparent 42%),
+    radial-gradient(circle at 92% 90%, rgb(217 217 255 / 0.12), transparent 38%),
+    var(--marinho-fundo);
+}
+.manchaPorque {
+  position: absolute; bottom: -6rem; left: -6rem; width: 24rem; height: 24rem;
+  color: #fff; opacity: 0.05; transform: rotate(18deg); pointer-events: none;
+}
+.porque h2 { color: #fff; }
+.porque h2 em { color: var(--lavanda-viva); }
+.cabecalho { max-width: 46rem; margin-bottom: 2.5rem; }
+.cabecalho > p:last-child { margin-top: 1rem; font-size: 1.1rem; color: var(--suave); }
+.porque .cabecalho > p:last-child { color: #cfd0f7; }
+.cartoes { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; }
+.cartoes li {
+  padding: 1.7rem 1.4rem; border-radius: 24px;
+  background: rgb(255 255 255 / 0.07); border: 1px solid rgb(217 217 255 / 0.18);
+}
+.cartoes h3 { margin: 1.1rem 0 0.5rem; color: #fff; }
+.cartoes p { color: #cfd0f7; font-size: 1rem; }
+.iconeCartao {
+  display: inline-grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
+  background: var(--lavanda); color: var(--marinho-escuro);
+}
+
+/* Quando casquear */
+.quando { padding: 5rem 0; }
+.quandoGrade { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 3rem; align-items: start; }
+.momentos { list-style: none; padding: 0; margin: 0.4rem 0; display: grid; gap: 0.6rem; width: 100%; }
+.momentos li {
+  padding: 0.85rem 1.1rem 0.85rem 3rem; border-radius: 16px; position: relative;
+  background: var(--lavanda-clara); border: 1px solid #e2e2fb; color: var(--suave);
+}
+.momentos li::before {
+  content: ""; position: absolute; left: 1.05rem; top: 50%; width: 1.1rem; height: 1.1rem; margin-top: -0.55rem;
+  border-radius: 50%; background: var(--lavanda); border: 4px solid var(--marinho);
+}
+.momentos strong { color: var(--marinho-escuro); }
+.fontes { display: grid; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid #e2e2fb; font-size: 0.92rem; width: 100%; }
+
+/* Sinais de alerta */
+.sinais { padding: 5rem 0; background: linear-gradient(160deg, #e8e8ff, #f6f6ff 70%); }
+.sinaisGrade { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 3.5rem; align-items: center; }
+.fotoSinais {
+  margin: 0; border-radius: 30px; overflow: hidden; aspect-ratio: 4 / 5; border: 8px solid #fff;
+  box-shadow: 0 30px 60px -32px rgb(2 1 75 / 0.6); background: #e6e6f5;
+}
+.fotoSinais img { width: 100%; height: 100%; object-fit: cover; object-position: center 60%; display: block; }
+.listaSinais { list-style: none; padding: 0; margin: 1.6rem 0; display: grid; gap: 0.75rem; }
+.listaSinais li { display: flex; gap: 0.7rem; align-items: flex-start; font-weight: 700; color: var(--marinho-escuro); }
+.pegadaLista { width: 1.35rem; height: 1.35rem; flex: none; margin-top: 0.1rem; color: var(--royal); }
+.alerta {
+  margin-bottom: 1.6rem !important; padding: 1rem 1.2rem; border-radius: 16px;
+  background: #fff; border-left: 5px solid var(--marinho); color: var(--suave);
+}
+
+/* Problemas de casco */
+.problemas { padding: 5rem 0; }
+.grade { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; }
+.grade li {
+  background: #fff; border-radius: 24px; padding: 1.6rem 1.4rem; border: 1px solid #e2e2fb;
+  box-shadow: 0 18px 34px -30px rgb(2 1 75 / 0.6); transition: transform 0.2s, box-shadow 0.2s;
+}
+.grade li:hover { transform: translateY(-3px); box-shadow: 0 22px 38px -26px rgb(2 1 75 / 0.55); }
+.grade li > svg { color: var(--royal); }
+.grade h3 { margin: 0.9rem 0 0.45rem; color: var(--marinho-escuro); }
+.grade p { color: var(--suave); font-size: 1rem; }
+.aviso {
+  margin-top: 1.75rem !important; padding: 1rem 1.25rem; border-radius: 16px;
+  background: var(--lavanda-clara); color: var(--tinta); border-left: 5px solid var(--royal);
+}
+
+/* Atendimento */
+.atendimento { padding: 5rem 0; background: var(--lavanda-clara); }
+.etapas { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; }
+.etapas li {
+  position: relative; padding: 1.6rem 1.4rem 1.5rem; border-radius: 24px; background: #fff; border: 1px solid #e2e2fb;
+}
+.etapas li > svg { color: var(--royal); }
+.etapas h3 { margin: 0.8rem 0 0.4rem; color: var(--marinho-escuro); }
+.etapas p { color: var(--suave); font-size: 1rem; }
+.numeroEtapa {
+  position: absolute; top: 1.1rem; right: 1.2rem;
+  font-family: var(--wr-titulo), "Arial Narrow", sans-serif; font-size: 2.2rem; line-height: 1; color: var(--lavanda);
+}
+.galeria { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; margin-top: 2.5rem; }
+.galeria figure { margin: 0; }
+.galeria img {
+  width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; display: block;
+  border-radius: 24px; border: 6px solid #fff; box-shadow: 0 22px 40px -30px rgb(2 1 75 / 0.6);
+}
+.galeria figcaption { margin-top: 0.7rem; font-size: 0.95rem; color: var(--suave); }
+
+/* Cidades atendidas */
+.cidades {
+  padding: 5rem 0; color: #e7e7ff;
+  background:
+    radial-gradient(circle at 25% 45%, rgb(44 47 208 / 0.35), transparent 45%),
+    var(--marinho-fundo);
+}
+.cidades h2 { color: #fff; }
+.cidades h2 em { color: var(--lavanda-viva); }
+.cidades .cabecalho > p:last-child { color: #cfd0f7; }
+.cidadesGrade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
+.mapa { width: 100%; height: auto; display: block; max-width: 560px; justify-self: center; }
+.rota { stroke: rgb(217 217 255 / 0.4); stroke-width: 0.55; stroke-dasharray: 1.6 1.6; }
+.pontoDestaque { fill: #fff; }
+.cidadeRotulo { fill: #fff; font: 700 5.3px var(--wr-texto), sans-serif; paint-order: stroke; stroke: var(--marinho-fundo); stroke-width: 1.2px; }
+.centro { fill: var(--marinho-fundo); }
+.centroAnel { fill: var(--lavanda); }
+.centroRotulo { fill: var(--lavanda); font: 700 6px var(--wr-titulo), sans-serif; letter-spacing: 0.04em; text-transform: uppercase; paint-order: stroke; stroke: var(--marinho-fundo); stroke-width: 1.4px; }
+.faixas { display: grid; gap: 1.1rem; }
+.faixas > div { padding: 1.2rem 1.3rem; border-radius: 20px; background: rgb(255 255 255 / 0.07); border: 1px solid rgb(217 217 255 / 0.16); }
+.faixas h3 { color: #fff; font-size: 1.25rem; margin-bottom: 0.5rem; }
+.faixas p { color: #cfd0f7; }
+.faixas ul { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 1.2rem; color: #dcdcff; font-size: 1.02rem; font-weight: 700; }
+.faixas li { break-inside: avoid; padding: 0.12rem 0; }
+.notaDistancia { font-size: 0.9rem; color: #b9bae6 !important; }
+.notaDistancia a { color: #fff; font-weight: 700; text-underline-offset: 3px; }
+
+/* Contato */
+.contato { padding: 5rem 0; background: linear-gradient(160deg, #e3e3ff, #f6f6ff 70%); }
+.contatoGrade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: 3rem; align-items: center; }
+.sobre { margin: 1.1rem 0 1.6rem !important; font-size: 1.1rem; color: var(--suave); max-width: 34rem; }
+.acoesContato { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; }
+.dados { margin: 0; background: #fff; border-radius: 28px; padding: 0.6rem 1.8rem; box-shadow: 0 24px 50px -34px rgb(2 1 75 / 0.6); }
+.dados > div { padding: 1.15rem 0; border-bottom: 1px solid #e6e6fb; }
+.dados > div:last-child { border-bottom: 0; }
+.dados dt {
+  display: flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--royal);
+}
+.dados dt svg { width: 1.05rem; height: 1.05rem; }
+.dados dd { margin: 0.45rem 0 0; }
+.dados address { font-style: normal; color: var(--tinta); }
+.telefone {
+  display: inline-flex; align-items: center; gap: 0.35rem; font-size: 1.5rem; font-weight: 700;
+  color: var(--marinho); text-decoration: none;
+}
+.telefone:hover { color: var(--royal); }
+.horarios { border-collapse: collapse; width: 100%; }
+.horarios th, .horarios td { padding: 0.25rem 0; text-align: left; font-weight: 400; }
+.horarios td { text-align: right; font-weight: 700; color: var(--marinho-escuro); }
+.somenteLeitor {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* Perguntas */
+.perguntas { padding: 5rem 0; }
+.perguntasGrade { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); gap: 3rem; align-items: start; }
+.listaPerguntas { display: grid; gap: 0.75rem; }
+.listaPerguntas details { background: var(--lavanda-clara); border-radius: 20px; border: 1px solid #e2e2fb; }
+.listaPerguntas summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: 1.1rem 1.3rem; cursor: pointer; list-style: none; font-weight: 700; color: var(--marinho-escuro);
+}
+.listaPerguntas summary::-webkit-details-marker { display: none; }
+.listaPerguntas summary svg { flex: none; color: var(--royal); transition: transform 0.2s; }
+.listaPerguntas details[open] summary svg { transform: rotate(45deg); }
+.listaPerguntas details p { padding: 0 1.3rem 1.2rem; color: var(--suave); }
+
+/* Convite final */
+.convite { position: relative; overflow: hidden; padding: 4rem 0 2.2rem; background: var(--marinho-escuro); color: #e7e7ff; }
+.manchaConvite {
+  position: absolute; top: -5rem; right: -4rem; width: 20rem; height: 20rem;
+  color: #fff; opacity: 0.05; pointer-events: none;
+}
+.conviteGrade { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2rem; align-items: center; }
+.convite h2 { color: #fff; }
+.convite h2 em { color: var(--lavanda-viva); }
+.convite p { margin-top: 0.6rem; color: #cfd0f7; max-width: 36rem; }
+.logoConvite { width: 96px; height: auto; }
+.rodapeCredencial {
+  margin-top: 2.6rem !important; padding-top: 1.4rem; border-top: 1px solid rgb(255 255 255 / 0.16);
+  font-size: 0.88rem; color: #b9bae6 !important; letter-spacing: 0.03em;
+}
+
+@media (max-width: 960px) {
+  .capaGrade, .definicaoGrade, .quandoGrade, .sinaisGrade, .cidadesGrade, .contatoGrade, .perguntasGrade {
+    grid-template-columns: minmax(0, 1fr); gap: 2.5rem;
+  }
+  .numeros, .cartoes, .grade, .etapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .retrato { width: min(420px, 88%); }
+  .fotoSinais { width: min(420px, 100%); }
+  .conviteGrade { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1.2rem; }
+}
+
+@media (max-width: 640px) {
+  .pagina { font-size: 1rem; }
+  .topo nav { display: none; }
+  .capa { padding-bottom: 3.5rem; }
+  .logo { width: 132px; }
+  .lide { font-size: 1.05rem; }
+  .acoes { width: 100%; }
+  .acoes a { flex: 1 1 100%; }
+  .numeros, .cartoes, .grade, .etapas, .galeria { grid-template-columns: minmax(0, 1fr); }
+  .definicao, .porque, .quando, .sinais, .problemas, .atendimento, .cidades, .contato, .perguntas { padding: 3.5rem 0; }
+  .dados { padding: 0.4rem 1.25rem; }
+  .retrato { width: min(420px, 94%); }
+  .retrato figcaption { font-size: 0.85rem; padding: 0.55rem 0.9rem; gap: 0.45rem; max-width: calc(100% - 0.5rem); }
+  .galeria img { aspect-ratio: 4 / 3; }
+  .convite { padding-bottom: 6.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botao, .grade li, .listaPerguntas summary svg { transition: none; }
+}

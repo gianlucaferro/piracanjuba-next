@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
       { source: "/zap-pba/box-87-auto-center", destination: "/box-87-auto-center", permanent: true },
       { source: "/box87", destination: "/box-87-auto-center", permanent: true },
       { source: "/zap-pba/dra-bruna-ribeiro", destination: "/dra-bruna-ribeiro", permanent: true },
+      { source: "/casqueamento", destination: "/zap-pba/cascos-wr", permanent: true },
+      { source: "/cascoswr", destination: "/zap-pba/cascos-wr", permanent: true },
+      { source: "/cascos-wr", destination: "/zap-pba/cascos-wr", permanent: true },
       { source: "/wennder-trindade-advogado", destination: "/zap-pba/wennder-trindade-advogado", permanent: true },
       { source: "/drpark", destination: "/estacionamentoaeroporto", permanent: true },
       // A Master Tech recusou a landing (2026-11-26): o atalho volta à ficha neutra do guia; a

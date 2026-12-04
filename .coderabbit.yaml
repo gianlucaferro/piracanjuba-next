@@ -9,6 +9,7 @@ reviews:
     - "!src/app/advogadoagrario/**"
     - "!src/app/as-meninas-multimarcas/**"
     - "!src/app/box-87-auto-center/**"
+    - "!src/app/zap-pba/cascos-wr/**"
     - "!src/app/dra-bruna-ribeiro/**"
     - "!src/app/estacionamentoaeroporto/**"
     - "!src/app/estetica/**"
