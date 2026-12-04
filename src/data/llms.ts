@@ -322,6 +322,11 @@ export const SECOES_LLMS: SecaoLlms[] = [
         descricao: "Quiropraxia, liberação miofascial e ventosaterapia com Juan na Clínica Essência em Piracanjuba. Possíveis benefícios e limites das técnicas, dúvidas da primeira visita, contato e rotas para quem vem da região.",
       },
       {
+        caminho: "/dra-bruna-ribeiro",
+        titulo: "Dentista em Piracanjuba | Dra. Bruna Ribeiro, odontopediatra",
+        descricao: "Dra. Bruna Ribeiro (CRO-GO 20054), odontopediatra com consultório no Jardim Goiás, em Piracanjuba. Atendimento particular de bebês, crianças e adolescentes de 0 a 16 anos, com foco em crianças autistas e atípicas: primeira consulta do bebê, cárie, frenectomia, trauma dental, ulectomia e dentes supranumerários. Segunda a sexta, das 8h às 18h, com agendamento pelo WhatsApp (64) 99271-1148.",
+      },
+      {
         caminho: "/oticas-diego",
         titulo: "Óticas Diego em Piracanjuba",
         descricao: "Ótica e perfumaria na Rua Dom Pedro II, 491, no Centro de Piracanjuba. Armações, lentes de grau, óculos de sol, perfumes árabes, importados e nacionais, relógios Seculus e Mondaine e semijoias com garantia. Consulte o horário, o WhatsApp e a rota até a loja.",

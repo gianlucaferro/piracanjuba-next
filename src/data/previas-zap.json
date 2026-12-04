@@ -1964,23 +1964,6 @@
     "mensagem": "Olá, Dr. Pedro! Gostaria de consultar um horário para atendimento odontológico. Como funciona o agendamento em Piracanjuba?"
   },
   {
-    "slug": "dra-bruna-ribeiro",
-    "nome": "Dra. Bruna Ribeiro",
-    "categoria": "Odontologia",
-    "setor": "Saúde",
-    "telefones": [
-      "5564992711148"
-    ],
-    "endereco": "R. Piracanjuba, Qd 16 - Lt 16 - Jardim Goiás, Piracanjuba - GO, 75642-224",
-    "mapa": "https://www.google.com/maps?cid=13238616083425045618",
-    "instagram": "https://www.instagram.com/drabrunaribeiror/",
-    "foto": "/marcas-zap/setores/odontologia.webp",
-    "resumo": "Bruna Ribeiro é odontopediatra e atende crianças em consultório no Jardim Goiás, em Piracanjuba. Fale com a equipe para consultar horários e combinar a visita.",
-    "atividade": "Odontopediatria",
-    "acao": "Consultar odontopediatria",
-    "mensagem": "Olá, Dra. Bruna! Gostaria de saber como agendar uma consulta odontológica para uma criança. Quais horários estão disponíveis?"
-  },
-  {
     "slug": "dra-canal-odontologia",
     "nome": "Dra. Canal Odontologia",
     "categoria": "Odontologia",
