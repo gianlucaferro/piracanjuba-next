@@ -6,12 +6,14 @@ import type { CSSProperties } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Globe, MapPin, Navigation, Phone } from "lucide-react";
 import InstagramIcon from "@/components/icons/InstagramIcon";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
-import { SLUGS_FICHAS_REBAIXADAS } from "@/data/empresas-slugs";
 import { WHATSAPP_COMERCIAL } from "@/data/paginaEmpresa";
 import { previasDaRotaDinamica, previaPorSlug } from "@/data/previas-zap";
+import vinculos from "@/data/zap-pba-paginas.json";
+import { mensagemDoGuia } from "@/lib/mensagem-guia";
 import { jsonLdFichaZap, metadadosFichaZap } from "@/lib/seo-zap";
 import { formatarTelefoneBr, linkWhatsapp } from "@/lib/whatsapp";
 import { estiloDaCategoria } from "./categorias";
+import LinkWhatsapp from "./LinkWhatsapp";
 import css from "./previa.module.css";
 
 export const dynamicParams = false;
@@ -24,21 +26,17 @@ export function generateStaticParams() {
   return previasDaRotaDinamica.map(({ slug }) => ({ slug }));
 }
 
-/**
- * Empresa que recusou a landing (docs/empresa-recusou-landing.md): o WhatsApp aparece só como
- * número, sem link para a conversa. O atalho de um toque é exclusivo das páginas contratadas.
- * O guia Zap PBA (/zap-pba) continua com o WhatsApp clicável para todas as empresas.
- */
-function semCliqueNoWhatsapp(slug: string) {
-  return SLUGS_FICHAS_REBAIXADAS.includes(slug);
+// Cadastro da ficha em zap_establishments, para contar o clique no WhatsApp. Uma ficha pode ter
+// mais de um cadastro (duplicado no guia): conta no primeiro do mapa.
+const cadastroDaPagina = new Map<string, string>();
+for (const [id, pagina] of Object.entries(vinculos as Record<string, string>)) {
+  if (!cadastroDaPagina.has(pagina)) cadastroDaPagina.set(pagina, id);
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const ficha = previaPorSlug.get(slug);
-  if (!ficha) return {};
-  // Sem isso, o Safari do iPhone transforma o número em link de ligação sozinho.
-  return semCliqueNoWhatsapp(slug) ? { ...metadadosFichaZap(ficha), formatDetection: { telephone: false } } : metadadosFichaZap(ficha);
+  return ficha ? metadadosFichaZap(ficha) : {};
 }
 
 function palavras(texto: string) {
@@ -51,11 +49,16 @@ export default async function PreviaEmpresa({ params }: Props) {
   if (!ficha) notFound();
 
   const { nome, atividade, resumo, detalhe, telefones, foto, fotoAlt, logo } = ficha;
-  const { cor, Icone, composicao, pergunta } = estiloDaCategoria(ficha.setor);
+  const { cor, Icone, composicao } = estiloDaCategoria(ficha.setor);
+  const caminho = "/zap-pba/" + slug;
+  // Toda ficha, contratada ou não, abre o WhatsApp da empresa com o endereço da página na
+  // mensagem (decisão do operador em 2026-12-04; src/lib/mensagem-guia.ts).
+  const mensagem = mensagemDoGuia(nome, caminho, ficha.mensagem);
+  const cadastro = cadastroDaPagina.get(caminho);
   // Ficha sem telefone público (ex.: Grupo Agro França, só Instagram): sem bloco de WhatsApp.
   const temTelefone = telefones.length > 0;
-  const contato = temTelefone ? linkWhatsapp(telefones[0], ficha.mensagem ?? pergunta ?? "Olá! Encontrei seu contato no Piracanjuba.ai e gostaria de mais informações.") : null;
-  const urlPublica = "https://piracanjuba.ai/zap-pba/" + slug;
+  const contato = temTelefone ? linkWhatsapp(telefones[0], mensagem) : null;
+  const urlPublica = "https://piracanjuba.ai" + caminho;
   const personalizar = linkWhatsapp(WHATSAPP_COMERCIAL, `Olá, equipe do Piracanjuba.ai! Sou responsável por ${nome} e gostaria de saber como personalizar esta página: ${urlPublica}`);
   const suporte = linkWhatsapp(WHATSAPP_COMERCIAL, `Olá, equipe do Piracanjuba.ai! Sou responsável por ${nome} e gostaria de solicitar um ajuste ou a remoção desta prévia: ${urlPublica}`);
   // Faixa do proprietário no topo (decisão do operador em 2026-11-26), em toda ficha do guia:
@@ -67,7 +70,6 @@ export default async function PreviaEmpresa({ params }: Props) {
   const textoDaFicha = palavras([atividade, resumo, detalhe].filter(Boolean).join(". "));
   const ofertas = ficha.oferta?.filter((item) => !textoDaFicha.includes(palavras(item)));
   const temOfertas = Boolean(ofertas?.length);
-  const semClique = semCliqueNoWhatsapp(slug);
 
   return (
     <article className={[css.pagina, titulo.variable].join(" ")} data-composicao={composicao} style={estilo}>
@@ -100,12 +102,10 @@ export default async function PreviaEmpresa({ params }: Props) {
             <h1 className={nome.length > 34 ? css.nomeLongo : undefined}>{nome}</h1>
             <p className={css.resumo}>{resumo}</p>
             <div className={css.acoes}>
-              {!contato ? null : semClique ? (
-                <p className={css.atalho}><Phone size={16} aria-hidden="true" />WhatsApp {formatarTelefoneBr(telefones[0])}</p>
-              ) : (
-                <a className={css.botao} href={contato}>
+              {contato && (
+                <LinkWhatsapp className={css.botao} href={contato} cadastro={cadastro}>
                   <WhatsAppIcon fill="currentColor" />{ficha.acao ?? (ficha.contatoRede ? "WhatsApp da rede" : "Falar no WhatsApp")}
-                </a>
+                </LinkWhatsapp>
               )}
               {ficha.mapa ? (
                 <a className={css.atalho} href={ficha.mapa}><Navigation size={16} aria-hidden="true" />Como chegar</a>
@@ -155,10 +155,10 @@ export default async function PreviaEmpresa({ params }: Props) {
           <dl className={css.grade}>
             {temTelefone && <div className={css.item}>
               <dt><Phone size={18} aria-hidden="true" />{ficha.contatoRede ? "WhatsApp da rede" : "WhatsApp"}</dt>
-              <dd>{telefones.map((numero) => semClique ? (
-                <p key={numero}>{formatarTelefoneBr(numero)}</p>
-              ) : (
-                <a key={numero} href={linkWhatsapp(numero)}>{formatarTelefoneBr(numero)}<ArrowUpRight size={15} aria-hidden="true" /></a>
+              <dd>{telefones.map((numero) => (
+                <LinkWhatsapp key={numero} href={linkWhatsapp(numero, mensagem)} cadastro={cadastro}>
+                  {formatarTelefoneBr(numero)}<ArrowUpRight size={15} aria-hidden="true" />
+                </LinkWhatsapp>
               ))}</dd>
             </div>}
             {local && <div className={css.item}>
@@ -182,7 +182,7 @@ export default async function PreviaEmpresa({ params }: Props) {
         <aside className={css.proprietario} aria-labelledby="titulo-proprietario">
           <div>
             <h2 id="titulo-proprietario">Esta empresa é sua?</h2>
-            <p>O Piracanjuba.ai criou esta prévia. Converse com a equipe do portal para usar suas fotos, destacar o que você oferece e conhecer as condições.{semClique && " Na página contratada, o cliente chega ao seu WhatsApp com um toque."}</p>
+            <p>O Piracanjuba.ai criou esta prévia. Converse com a equipe do portal para usar suas fotos, destacar o que você oferece e conhecer as condições.</p>
           </div>
           <a href={personalizar}>Quero personalizar a página<ArrowUpRight size={17} aria-hidden="true" /></a>
         </aside>

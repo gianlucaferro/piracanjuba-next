@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { WHATSAPP_COMERCIAL } from "@/data/paginaEmpresa";
 import { Textarea } from "@/components/ui/textarea";
+import { mensagemDoGuia } from "@/lib/mensagem-guia";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { CategoryIcon, ICONE_ZAP, SpriteZap, UsoIcone, idIconeCategoria } from "./icones";
 import {
@@ -122,9 +123,11 @@ function formatPhone(value: string) {
   return value;
 }
 
-function toWhatsappLink(value: string) {
-  const digits = extractWhatsappDigits(value);
-  const message = encodeURIComponent("Olá, vim pelo Piracanjuba.Ai");
+// Mesma mensagem da ficha (src/lib/mensagem-guia.ts): leva o endereço da página da empresa no
+// portal, ou o do guia quando ela não tem página.
+function toWhatsappLink(item: Pick<ZapEstabelecimento, "name" | "whatsapp" | "pagina">) {
+  const digits = extractWhatsappDigits(item.whatsapp);
+  const message = encodeURIComponent(mensagemDoGuia(item.name, item.pagina ?? "/zap-pba"));
   return `https://wa.me/55${digits}?text=${message}`;
 }
 
@@ -242,7 +245,7 @@ function shareEstablishment(event: MouseEvent<HTMLButtonElement>, item: ZapEstab
   event.stopPropagation();
 
   const text = `${item.name} - WhatsApp: ${formatPhone(item.whatsapp)}
-Fale direto: ${toWhatsappLink(item.whatsapp)}
+Fale direto: ${toWhatsappLink(item)}
 
 Via Piracanjuba.Ai`;
 
@@ -270,7 +273,7 @@ function EstablishmentCard({
   return (
     <div className="group relative flex min-h-[76px] items-center gap-3 rounded-xl border border-border bg-card p-3.5 transition-all hover:border-[#25D366]/50 hover:shadow-md sm:p-4">
       <a
-        href={toWhatsappLink(item.whatsapp)}
+        href={toWhatsappLink(item)}
         target="_blank"
         rel="noopener noreferrer"
         onClick={handleClick}
@@ -636,7 +639,7 @@ function IndiceZap({ grupos, total }: { grupos: GrupoIndiceZap[]; total: number 
                     </Link>
                   ) : (
                     <a
-                      href={toWhatsappLink(item.whatsapp)}
+                      href={toWhatsappLink(item)}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => contarContato(item)}
