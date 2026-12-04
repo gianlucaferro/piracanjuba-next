@@ -30,6 +30,7 @@ export const SLUGS_PAGINAS_EMPRESARIAIS: readonly string[] = [
   "advogadoagrario",
   "advagrario",
   "dra-bruna-ribeiro",
+  "imobiliaria",
 ];
 
 // Empresas que não contrataram a landing: a página de marca saiu do ar e ficou só a ficha

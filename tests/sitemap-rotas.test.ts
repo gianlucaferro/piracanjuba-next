@@ -172,6 +172,7 @@ test("prévias com página própria saem do catálogo e apontam à canônica do 
     ["/zap-pba/as-meninas-multimarcas", "/as-meninas-multimarcas"],
     ["/zap-pba/superfrio-ar-condicionado", "/superfrio-ar-condicionado"],
     ["/zap-pba/dra-bruna-ribeiro", "/dra-bruna-ribeiro"],
+    ["/zap-pba/david-imoveis", "/imobiliaria"],
   ]) {
     assert.equal(REDIRECIONAMENTOS_PERMANENTES[origem], destino);
     assert.ok(!fichas.some(({ slug }) => `/zap-pba/${slug}` === origem));

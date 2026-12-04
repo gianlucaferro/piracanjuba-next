@@ -1650,30 +1650,6 @@
     "mensagem": "Oi, Giovanna! Gostaria de consultar banho ou tosa para meu pet. Quais horários vocês têm e que informações precisam sobre o porte e a pelagem?"
   },
   {
-    "slug": "david-imoveis",
-    "nome": "David Imóveis",
-    "categoria": "Imobiliário",
-    "setor": "Imobiliário",
-    "telefones": [
-      "5564992207219"
-    ],
-    "oferta": [
-      "Imóveis",
-      "Loteamentos"
-    ],
-    "endereco": "Av. Antônio Batista Arantes, 160 - Centro, Piracanjuba - GO",
-    "mapa": "https://www.google.com/maps?cid=9788447027475331913",
-    "site": "https://davidimoveis.com/",
-    "logo": "/marcas-zap/logos/c5801645cacacda2.webp",
-    "cor": "#19344f",
-    "foto": "/marcas-zap/setores/chaves-de-imovel.webp",
-    "resumo": "A David Imóveis apresenta imóveis e loteamentos em Piracanjuba e região. Consulte a imobiliária no Centro para conversar sobre o tipo de imóvel, os bairros e a faixa de valor do seu interesse.",
-    "atividade": "Imóveis e loteamentos",
-    "acao": "Consultar um imóvel",
-    "mensagem": "Olá, David Imóveis! Estou procurando um imóvel em Piracanjuba. Quais opções vocês têm para o tipo de imóvel e a faixa de valor que procuro?",
-    "detalhe": "No site da David Imóveis aparecem os loteamentos Jardim Europa, Jardim Goiás 2 e Pouso Alto. Pergunte à imobiliária sobre as opções e condições atuais no empreendimento de seu interesse."
-  },
-  {
     "slug": "dba-de-biasi-academy",
     "nome": "DBA De Biasi Academy",
     "categoria": "Educação",
