@@ -140,8 +140,6 @@ test("endereço digitado com maiúscula, acento ou hífen redireciona para a pá
   assert.equal(caminhoCanonicoEmpresa("/box-87-auto-center"), null);
   assert.equal(caminhoCanonicoEmpresa("/DraBrunaRibeiro"), "/dra-bruna-ribeiro");
   assert.equal(caminhoCanonicoEmpresa("/dra-bruna-ribeiro"), null);
-  assert.equal(caminhoCanonicoEmpresa("/Casqueamento"), "/casqueamento");
-  assert.equal(caminhoCanonicoEmpresa("/casqueamento"), null);
   assert.equal(caminhoCanonicoEmpresa("/Estacionamento-Aeroporto"), "/estacionamentoaeroporto");
   assert.equal(caminhoCanonicoEmpresa("/estacionamentoaeroporto"), null);
   // A Master Tech recusou a landing (2026-11-26): as grafias vão para a ficha do guia; a URL

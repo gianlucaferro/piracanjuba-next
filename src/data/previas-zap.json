@@ -1185,6 +1185,22 @@
     "mensagem": "Olá, Casa Estrela! Posso enviar o nome ou a foto de um item que procuro para consultar o preço e a disponibilidade na loja?"
   },
   {
+    "slug": "cascos-wr",
+    "nome": "Cascos WR",
+    "categoria": "Agro",
+    "setor": "Agro",
+    "telefones": [
+      "5564992642081"
+    ],
+    "endereco": "Rua Elesbão Dias Pinheiro, 100, Centro, Piracanjuba - GO",
+    "mapa": "https://www.google.com/maps/place/Cascos+WR/data=!4m7!3m6!1s0x4b59abd50af4f125:0xd756074bbb673a70!8m2!3d-17.3039769!4d-49.0162388!16s%2Fg%2F11rtsb4ssf!19sChIJJfH0CtWrWUsRcDpnu0sHVtc?authuser=0&hl=pt-BR&g_ep=EgoyMDI2MTExMC4wIJJjKgBIAVAD&rclk=1",
+    "foto": "/marcas-zap/setores/agro.webp",
+    "resumo": "A Cascos WR presta serviço de casqueamento, voltado ao cuidado dos cascos de bovinos.",
+    "atividade": "Casqueamento de bovinos",
+    "acao": "Consultar casqueamento bovino",
+    "mensagem": "Olá, Cascos WR! Gostaria de consultar casqueamento para bovinos. Posso informar a localização e o número de animais para saber como funciona o atendimento?"
+  },
+  {
     "slug": "cesar-taxista",
     "nome": "César Taxista",
     "categoria": "Transportes e entregas",

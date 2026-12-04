@@ -1,6 +1,6 @@
-# Cascos WR em /casqueamento
+# Cascos WR em /zap-pba/cascos-wr
 
-A landing da Cascos WR, empresa de podologia bovina de Piracanjuba, fica em `/casqueamento`. O operador pediu a página em 2026-12-04. A ficha do guia, `/zap-pba/cascos-wr`, e os atalhos `/cascoswr` e `/cascos-wr` respondem com 308 para a landing.
+A landing da Cascos WR, empresa de podologia bovina de Piracanjuba, fica em `/zap-pba/cascos-wr`, o mesmo endereço da antiga ficha do guia. O operador pediu a página em 2026-12-04, primeiro em `/casqueamento`, e no mesmo dia decidiu manter o endereço da ficha, que, segundo ele, já está na primeira página do Google. A página é uma rota fixa em `src/app/zap-pba/cascos-wr/`, como a do Wennder Trindade: por estar em `ROTAS_ESTATICAS`, a ficha sai da rota dinâmica `[slug]` e continua listada no guia. Os atalhos `/casqueamento`, `/cascos-wr` e `/cascoswr` respondem com 308 para a landing.
 
 ## Palavras-chave
 
@@ -42,4 +42,4 @@ O mapa posiciona a sede de cada município pelas coordenadas do IBGE, compiladas
 
 ## Imagens
 
-As fotos e o logo vêm do acervo tratado pelo Codex em `~/dev/codex/cascos-wr` (commit `1c45ac1`, cópia no Desktop do M5). Em `public/empresas/casqueamento/` ficam o logo em WebP (720 px) e em PNG (512 px, para o schema), as cinco fotos em WebP e o cartão `compartilhar.jpg` (1200 × 630), montado com Pillow e as fontes Barlow do portal. O cartão antigo `/marcas-zap/compartilhar/cascos-wr.jpg` foi retirado, e a URL dele aponta para o novo por rewrite.
+As fotos e o logo vêm do acervo tratado pelo Codex em `~/dev/codex/cascos-wr` (commit `1c45ac1`, cópia no Desktop do M5). Em `public/empresas/casqueamento/` ficam o logo em WebP (720 px) e em PNG (512 px, para o schema), e as cinco fotos em WebP. O cartão de compartilhamento (1200 × 630), montado com Pillow e as fontes Barlow do portal, substituiu o antigo da ficha em `public/marcas-zap/compartilhar/cascos-wr.jpg`, que o catálogo do guia exige; a landing o cita com `?v=2` para furar o cache das redes, como a página do Wennder.

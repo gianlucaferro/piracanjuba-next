@@ -14,15 +14,15 @@ import { formatarTelefoneBr, linkWhatsapp } from "@/lib/whatsapp";
 import s from "./pagina.module.css";
 
 const titulos = localFont({
-  src: "../impressao3d/fontes/barlow-condensed-bold.woff2",
+  src: "../../impressao3d/fontes/barlow-condensed-bold.woff2",
   weight: "700",
   display: "swap",
   variable: "--wr-titulo",
 });
 const texto = localFont({
   src: [
-    { path: "../superfrio-ar-condicionado/fontes/barlow-400.woff2", weight: "400" },
-    { path: "../superfrio-ar-condicionado/fontes/barlow-700.woff2", weight: "700" },
+    { path: "../../superfrio-ar-condicionado/fontes/barlow-400.woff2", weight: "400" },
+    { path: "../../superfrio-ar-condicionado/fontes/barlow-700.woff2", weight: "700" },
   ],
   display: "swap",
   variable: "--wr-texto",
@@ -32,7 +32,7 @@ const texto = localFont({
 // região, WhatsApp), perfil da empresa no Google (endereço, horário e coordenadas) e cadastro
 // do CNPJ. Fontes técnicas e lista de cidades documentadas em docs/cascos-wr.md.
 const portal = "https://piracanjuba.ai";
-const caminho = "/casqueamento";
+const caminho = "/zap-pba/cascos-wr";
 const url = portal + caminho;
 const imagens = "/empresas/casqueamento";
 const nome = "Cascos WR";
@@ -196,7 +196,7 @@ const perguntas = [
 ];
 
 const compartilhamento = {
-  url: portal + imagens + "/compartilhar.jpg", width: 1200, height: 630,
+  url: portal + "/marcas-zap/compartilhar/cascos-wr.jpg?v=2", width: 1200, height: 630,
   alt: "Logo da Cascos WR, casqueador trabalhando numa vaca no tronco e o texto Casqueamento bovino em Piracanjuba e região",
 };
 const base = pageMetadata({ title: titulo, description: descricao, path: caminho, image: compartilhamento.url, imageAlt: compartilhamento.alt });
@@ -271,7 +271,7 @@ const esquema = {
       })),
     },
     {
-      ...breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Zap PBA", path: "/zap-pba" }, { name: "Casqueamento bovino", path: caminho }]),
+      ...breadcrumbJsonLd([{ name: "Início", path: "/" }, { name: "Zap PBA", path: "/zap-pba" }, { name: "Cascos WR", path: caminho }]),
       "@id": url + "#navegacao",
     },
   ],
