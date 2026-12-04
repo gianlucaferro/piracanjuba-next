@@ -325,7 +325,10 @@ export default function DraBrunaRibeiro() {
                   alt="Dra. Bruna Ribeiro sorrindo, de blazer lilás, escovando os dentes de um ursinho de pelúcia" />
               </div>
               <Sparkles className={s.brilho} size={30} strokeWidth={1.4} aria-hidden="true" />
-              <figcaption><Dente className={s.denteLegenda} /> Atendimento particular · {formatarTelefoneBr(telefone)}</figcaption>
+              <figcaption>
+                <Dente className={s.denteLegenda} />
+                <span><span className={s.semQuebra}>Atendimento particular ·</span>{" "}<span className={s.semQuebra}>{formatarTelefoneBr(telefone)}</span></span>
+              </figcaption>
             </figure>
           </div>
         </div>
