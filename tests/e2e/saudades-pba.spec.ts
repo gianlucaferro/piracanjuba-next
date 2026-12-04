@@ -66,3 +66,17 @@ test("navegar para outra nota pelo hash remove somente o filtro incompatível", 
   await expect(busca).toHaveValue("");
   await expect(mes).toHaveValue(outroMes);
 });
+
+test("nota de outra fonte leva à publicação original, sem foto incorporada", async ({ page }) => {
+  const nota = NOTAS_DE_FALECIMENTO.find((item) => item.fonte);
+  const url = nota?.fonte?.url;
+  if (!nota || !url) throw new Error("O teste precisa de uma nota de outra fonte.");
+
+  const id = `#nota-${nota.publicacao}`;
+  await page.goto(`/saudades-pba${id}`);
+  const cartao = page.locator(id);
+  await expect(cartao.getByRole("heading", { name: nota.nome, exact: true })).toBeInViewport();
+  await expect(cartao.getByRole("button", { name: /foto/ })).toHaveCount(0);
+  await expect(cartao.locator("iframe")).toHaveCount(0);
+  await expect(cartao.getByRole("link", { name: /^Ver (no Facebook|a publicação original)/ })).toHaveAttribute("href", url);
+});

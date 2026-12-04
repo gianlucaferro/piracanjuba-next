@@ -7,7 +7,7 @@ const caminho = "/saudades-pba";
 
 export const metadata = pageMetadata({
   title: "Saudades PBA | Notas de falecimento de Piracanjuba",
-  description: "Consulte as notas de falecimento de Piracanjuba, com fotos, datas e informações de velório e sepultamento divulgadas pelas funerárias da cidade.",
+  description: "Consulte as notas de falecimento de Piracanjuba desde 2012, com datas e informações de velório e sepultamento divulgadas pelas funerárias, por páginas locais e pela imprensa.",
   path: caminho,
 });
 
@@ -24,6 +24,7 @@ export default function SaudadesPbaPage() {
         <h1 className="font-serif text-4xl tracking-tight md:text-5xl">Saudades PBA</h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">
           Notas de falecimento, locais e horários de despedida divulgados pelas funerárias da cidade.
+          As notas mais antigas vêm de páginas locais e da imprensa, sempre com o link da publicação original.
         </p>
         <a href={`mailto:${CONTESTACAO_EMAIL}?subject=Saudades%20PBA`}
           className="mt-4 inline-flex items-center gap-2 text-sm font-medium underline underline-offset-4">

@@ -21,10 +21,18 @@ function nomeCorresponde(nome: string, termos: string[]) {
   return termos.every((termo) => normalizado.includes(termo));
 }
 
+function rotuloDoLink(url: string) {
+  const { hostname } = new URL(url);
+  if (hostname.endsWith("instagram.com")) return "Ver no Instagram";
+  if (hostname.endsWith("facebook.com")) return "Ver no Facebook";
+  return "Ver a publicação original";
+}
+
 function CartaoDaNota({ nota, mostrarFoto }: { nota: NotaDeFalecimento; mostrarFoto: boolean }) {
   const [escolhaDaFoto, setEscolhaDaFoto] = useState<boolean | null>(null);
   const fotoAberta = escolhaDaFoto ?? mostrarFoto;
-  const origem = `https://www.instagram.com/p/${nota.publicacao}/`;
+  const instagram = `https://www.instagram.com/p/${nota.publicacao}/`;
+  const origem = nota.fonte?.url ?? instagram;
   const id = `nota-${nota.publicacao}`;
   const mensagem = `${nota.nome} | Saudades PBA\nhttps://piracanjuba.ai/saudades-pba#${id}`;
   const data = nota.falecimento ?? nota.publicadoEm;
@@ -48,7 +56,7 @@ function CartaoDaNota({ nota, mostrarFoto }: { nota: NotaDeFalecimento; mostrarF
             </button>
             {fotoAberta && (
               <div className="relative bg-white pb-[calc(135%+210px)]">
-                <iframe title={`Nota original com a foto de ${nota.nome}`} src={`${origem}embed/`}
+                <iframe title={`Nota original com a foto de ${nota.nome}`} src={`${instagram}embed/`}
                   loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" />
               </div>
             )}
@@ -62,10 +70,10 @@ function CartaoDaNota({ nota, mostrarFoto }: { nota: NotaDeFalecimento; mostrarF
             </dl>
           )}
           <p className="border-t pt-3 text-sm text-muted-foreground">
-            Nota da {nota.funeraria}.{" "}
+            {nota.funeraria ? `Nota da ${nota.funeraria}.` : `Fonte: ${nota.fonte?.nome}.`}{" "}
             <a href={origem} target="_blank" rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-foreground underline underline-offset-4">
-              Ver no Instagram <ExternalLink size={12} aria-hidden="true" />
+              {rotuloDoLink(origem)} <ExternalLink size={12} aria-hidden="true" />
             </a>
           </p>
           <a href={`https://wa.me/?text=${encodeURIComponent(mensagem)}`}
