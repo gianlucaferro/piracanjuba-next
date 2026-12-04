@@ -327,6 +327,11 @@ export const SECOES_LLMS: SecaoLlms[] = [
         descricao: "Dra. Bruna Ribeiro (CRO-GO 20054), odontopediatra com consultório no Jardim Goiás, em Piracanjuba. Atendimento particular de bebês, crianças e adolescentes de 0 a 16 anos, com foco em crianças autistas e atípicas: primeira consulta do bebê, cárie, frenectomia, trauma dental, ulectomia e dentes supranumerários. Segunda a sexta, das 8h às 18h, com agendamento pelo WhatsApp (64) 99271-1148.",
       },
       {
+        caminho: "/casqueamento",
+        titulo: "Casqueamento Bovino em Piracanjuba e Região | Cascos WR",
+        descricao: "Cascos WR, podologia bovina desde 2015 (CNPJ 44.515.491/0001-89), com base em Piracanjuba (GO). Casqueamento preventivo e cuidado de vacas que mancam, na fazenda e com o animal contido no tronco. Atende Piracanjuba, a zona rural e Trevo Floresta, além de Água Limpa, Bela Vista de Goiás, Caldas Novas, Cristianópolis, Hidrolândia, Mairipotaba, Morrinhos, Orizona, Pires do Rio, Pontalina, Professor Jamil, Rio Quente e Santa Cruz de Goiás. Intervalos de casqueamento, sinais de manqueira, laminite e dermatite com fontes do SENAR-PR e do Manual MSD de Veterinária. Segunda a sábado, das 7h às 17h, pelo WhatsApp (64) 99264-2081.",
+      },
+      {
         caminho: "/oticas-diego",
         titulo: "Óticas Diego em Piracanjuba",
         descricao: "Ótica e perfumaria na Rua Dom Pedro II, 491, no Centro de Piracanjuba. Armações, lentes de grau, óculos de sol, perfumes árabes, importados e nacionais, relógios Seculus e Mondaine e semijoias com garantia. Consulte o horário, o WhatsApp e a rota até a loja.",
