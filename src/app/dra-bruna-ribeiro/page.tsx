@@ -53,6 +53,8 @@ const whatsappTrauma = linkWhatsapp(telefone, "Olá, Dra. Bruna! Meu filho(a) ba
 const fontePrimeiraConsulta = "https://bvsms.saude.gov.br/bvs/publicacoes/saude_crianca_crescimento_desenvolvimento.pdf";
 const fonteAutismo = "https://bvsms.saude.gov.br/bvs/publicacoes/saude_bucal_sistema_unico_saude.pdf";
 const fonteGuiaDeficiencia = "https://bvsms.saude.gov.br/bvs/publicacoes/guia_atencao_saude_bucal_pessoa_deficiencia.pdf";
+// Lei nº 14.624, de 17 de julho de 2023 (cordão de girassol), conferida no Planalto em 2026-12-03.
+const leiGirassol = "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14624.htm";
 
 const titulo = "Dentista em Piracanjuba | Dra. Bruna Ribeiro, odontopediatra";
 const descricao = "Dentista em Piracanjuba para bebês, crianças e adolescentes até 16 anos. A Dra. Bruna Ribeiro, odontopediatra, acolhe crianças autistas e atípicas.";
@@ -188,14 +190,14 @@ const esquema = {
     {
       "@type": "WebPage", "@id": url + "#pagina", url, name: titulo, description: descricao,
       inLanguage: "pt-BR", isPartOf: { "@id": portal + "/#website" },
-      citation: [fontePrimeiraConsulta, fonteAutismo, fonteGuiaDeficiencia],
+      citation: [fontePrimeiraConsulta, fonteAutismo, fonteGuiaDeficiencia, leiGirassol],
       mainEntity: { "@id": url + "#consultorio" }, breadcrumb: { "@id": url + "#navegacao" },
     },
     {
       "@type": "Dentist", "@id": url + "#consultorio", name: "Dra. Bruna Ribeiro Odontopediatria",
       alternateName: [nome, "Bruna Ribeiro Odontopediatra"], url, mainEntityOfPage: { "@id": url + "#pagina" },
       description: descricao,
-      image: portal + imagens + "/retrato.webp", logo: portal + imagens + "/logo.svg",
+      image: portal + imagens + "/foto-bruna.webp", logo: portal + imagens + "/logo-vertical.svg",
       telephone: "+" + telefone, sameAs: [instagram], hasMap: mapa,
       medicalSpecialty: ["https://schema.org/Dentistry", "https://schema.org/Pediatric"],
       audience: { "@type": "PeopleAudience", suggestedMinAge: 0, suggestedMaxAge: 16 },
@@ -221,7 +223,7 @@ const esquema = {
       "@type": "Person", "@id": url + "#bruna", name: "Bruna Ribeiro", honorificPrefix: "Dra.",
       jobTitle: "Odontopediatra", worksFor: { "@id": url + "#consultorio" }, sameAs: [instagram],
       identifier: { "@type": "PropertyValue", propertyID: "CRO-GO", value: "20054" },
-      image: portal + imagens + "/retrato.webp",
+      image: portal + imagens + "/foto-bruna.webp",
     },
     {
       "@type": "FAQPage", "@id": url + "#perguntas", url,
@@ -237,7 +239,50 @@ const esquema = {
 };
 
 function Dente({ className, claro = false }: { className?: string; claro?: boolean }) {
-  return <Image src={imagens + (claro ? "/dente-claro.svg" : "/dente.svg")} width={689} height={770} alt="" className={className} unoptimized />;
+  return <Image src={imagens + (claro ? "/dente-claro.svg" : "/dente.svg")} width={355} height={371} alt="" className={className} unoptimized />;
+}
+
+const angulosPetalas = Array.from({ length: 14 }, (_, i) => (i * 360) / 14);
+
+// Flor desenhada à mão em SVG, no estilo do cordão de girassol das deficiências ocultas.
+function FormasGirassol() {
+  return (
+    <>
+      {angulosPetalas.map((angulo) => (
+        <ellipse key={"f" + angulo} cx="0" cy="-30" rx="8.5" ry="19" transform={`rotate(${angulo})`}
+          fill="#f2ae0c" stroke="#cf8600" strokeWidth="1.2" />
+      ))}
+      {angulosPetalas.map((angulo) => (
+        <ellipse key={"d" + angulo} cx="0" cy="-27" rx="7" ry="15" transform={`rotate(${angulo + 180 / 14})`}
+          fill="#ffcb2f" />
+      ))}
+      <circle r="18" fill="#6d3f1c" />
+      <circle r="12" fill="#8a5528" />
+      <circle r="5" fill="#5a3314" />
+    </>
+  );
+}
+
+function Girassol({ className, tamanho = 24 }: { className?: string; tamanho?: number }) {
+  return (
+    <svg className={className} width={tamanho} height={tamanho} viewBox="-50 -50 100 100" aria-hidden="true" focusable="false">
+      <FormasGirassol />
+    </svg>
+  );
+}
+
+function FitaGirassol() {
+  return (
+    <svg className={s.fita} aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="fita-girassol" width="64" height="48" patternUnits="userSpaceOnUse">
+          <rect width="64" height="48" fill="#11784a" />
+          <g transform="translate(32 24) scale(0.34)"><FormasGirassol /></g>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#fita-girassol)" />
+    </svg>
+  );
 }
 
 export default function DraBrunaRibeiro() {
@@ -255,7 +300,7 @@ export default function DraBrunaRibeiro() {
           </div>
           <div className={s.capaGrade}>
             <div className={s.abertura}>
-              <Image src={imagens + "/logo.svg"} width={2402} height={1438} alt="Dra. Bruna Ribeiro, cirurgiã-dentista"
+              <Image src={imagens + "/logo-horizontal.svg"} width={1671} height={478} alt="Dra. Bruna Ribeiro, cirurgiã-dentista"
                 className={s.logo} loading="eager" unoptimized />
               <p className={s.credencial}>Odontopediatra · {cro}</p>
               <h1>Dentista em Piracanjuba <span>para bebês, crianças e adolescentes</span></h1>
@@ -274,10 +319,10 @@ export default function DraBrunaRibeiro() {
               </ul>
             </div>
             <figure className={s.retrato}>
-              <div className={s.arco}>
-                <Image src={imagens + "/retrato.webp"} width={688} height={860} preload
-                  sizes="(max-width: 520px) 86vw, (max-width: 900px) 420px, 440px"
-                  alt="Dra. Bruna Ribeiro sorrindo, de blazer lilás, mostrando a escovação em um ursinho de pelúcia" />
+              <div className={s.moldura}>
+                <Image src={imagens + "/foto-bruna.webp"} width={1080} height={1350} preload
+                  sizes="(max-width: 520px) 86vw, (max-width: 900px) 420px, 460px"
+                  alt="Dra. Bruna Ribeiro sorrindo, de blazer lilás, escovando os dentes de um ursinho de pelúcia" />
               </div>
               <Sparkles className={s.brilho} size={30} strokeWidth={1.4} aria-hidden="true" />
               <figcaption><Dente className={s.denteLegenda} /> Atendimento particular · {formatarTelefoneBr(telefone)}</figcaption>
@@ -311,7 +356,7 @@ export default function DraBrunaRibeiro() {
       <section id="autismo" className={s.autismo} aria-labelledby="titulo-autismo">
         <div className={s.miolo + " " + s.autismoGrade}>
           <div>
-            <p className={s.antetituloClaro}><Infinito size={18} aria-hidden="true" /> Autismo e outras condições</p>
+            <p className={s.antetituloClaro}><Girassol tamanho={22} /> Autismo e outras condições</p>
             <h2 id="titulo-autismo">Dentista para crianças <em>autistas e atípicas</em></h2>
             <p>
               Para muitas crianças autistas ou com outras condições do neurodesenvolvimento, ir ao dentista exige mais do que técnica:
@@ -333,6 +378,24 @@ export default function DraBrunaRibeiro() {
             <div className={s.fontes}>
               <a href={fonteAutismo}>A saúde bucal no SUS, Ministério da Saúde (PDF) <ArrowUpRight size={14} aria-hidden="true" /></a>
               <a href={fonteGuiaDeficiencia}>Guia de saúde bucal da pessoa com deficiência (PDF) <ArrowUpRight size={14} aria-hidden="true" /></a>
+            </div>
+          </div>
+        </div>
+        <div className={s.miolo + " " + s.girassol}>
+          <FitaGirassol />
+          <div className={s.girassolConteudo}>
+            <Girassol className={s.girassolFlor} tamanho={84} />
+            <div>
+              <h3>Seu filho usa o cordão de girassol? Pode vir com ele.</h3>
+              <p>
+                O cordão com desenhos de girassóis é o símbolo nacional de identificação de pessoas com deficiências ocultas,
+                como o autismo. Na chegada ao consultório, ele já avisa à Dra. Bruna que a criança pode precisar de mais tempo,
+                de menos estímulos e de uma espera tranquila.
+              </p>
+              <p className={s.girassolNota}>
+                O uso é opcional: sem o cordão, a criança tem os mesmos direitos.{" "}
+                <a href={leiGirassol}>Lei nº 14.624, de 17 de julho de 2023 <ArrowUpRight size={14} aria-hidden="true" /></a>
+              </p>
             </div>
           </div>
         </div>
