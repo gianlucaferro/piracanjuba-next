@@ -22,6 +22,8 @@ test("a mensagem traz a saudação, o endereço da página e o convite para o no
 test("a saudação usa o nome curto da mensagem antiga e cai no nome quando não há um", () => {
   assert.equal(saudacaoDaEmpresa("Bem Baby", "Oi, Jessika! Encontrei a Bem Baby no guia."), "Jessika");
   assert.equal(saudacaoDaEmpresa("2A Sistema de Segurança", "Olá, 2A! Quero saber mais."), "2A");
+  assert.equal(saudacaoDaEmpresa("Dr. Arthur Dias Odontologia", "Olá, Dr. Arthur Dias! Gostaria de marcar."), "Dr. Arthur Dias");
+  assert.equal(saudacaoDaEmpresa("J.R Radiadores", "Olá, J.R Radiadores! Preciso de um orçamento."), "J.R Radiadores");
   assert.equal(saudacaoDaEmpresa("Cooperativa X", "Olá! Gostaria de conhecer a cooperativa."), "Cooperativa X");
   assert.equal(saudacaoDaEmpresa("Loja Y", "Olá, gostaria de saber o preço!"), "Loja Y");
   assert.equal(saudacaoDaEmpresa("  Loja Z ", undefined), "Loja Z");
@@ -35,5 +37,7 @@ test("toda ficha com telefone abre o WhatsApp com o endereço da própria págin
     assert.ok(mensagem.includes(`Vim pelo www.piracanjuba.ai${endereco}. Meu nome é `), ficha.slug);
     const saudacao = saudacaoDaEmpresa(ficha.nome, ficha.mensagem);
     assert.ok(saudacao.length > 0 && saudacao.length <= ficha.nome.length + 20, ficha.slug);
+    // Ponto só em título ("Dr.", "Dra.") ou sigla: frase inteira na saudação quebraria a mensagem.
+    if (saudacao.includes(".")) assert.match(saudacao, /^(?:Dra?\. \p{Lu}|\p{Lu}+\.\p{Lu})/u, ficha.slug);
   }
 });

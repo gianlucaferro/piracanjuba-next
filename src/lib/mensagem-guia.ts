@@ -18,9 +18,10 @@ export function caminhoCurtoDaPagina(caminho: string): string {
   return rebaixada ? "/" + rebaixada.curta : caminho;
 }
 
-// "Olá, Adelita! ..." ou "Oi, Jessika! ...": o nome com que a mensagem antiga da ficha já
-// cumprimentava a empresa, mais curto e natural que o nome completo do cadastro.
-const SAUDACAO = /^(?:Olá|Oi), ([\p{Lu}\d][^!?.,]*)!/u;
+// "Olá, Adelita! ..." ou "Oi, Dra. Sheyla! ...": o nome com que a mensagem antiga da ficha já
+// cumprimentava a empresa, mais curto e natural que o nome completo do cadastro. O ponto entra
+// por causa de "Dr.", "Dra." e siglas ("J.R Radiadores"); o "!" fecha a saudação.
+const SAUDACAO = /^(?:Olá|Oi), ([\p{Lu}\d][^!?,]*)!/u;
 
 export function saudacaoDaEmpresa(nome: string, mensagemAntiga?: string): string {
   return SAUDACAO.exec(mensagemAntiga ?? "")?.[1].trim() || nome.trim();

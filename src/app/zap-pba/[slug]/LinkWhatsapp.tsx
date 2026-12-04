@@ -11,8 +11,8 @@ type Props = {
   children: ReactNode;
 };
 
-// Soma o contato ao mesmo contador da lista /zap-pba (zap_establishments.click_count), para que
-// o admin mostre quantos clientes a ficha mandou à empresa. O cliente do Supabase só é baixado
+// Soma o clique ao mesmo contador da lista /zap-pba (zap_establishments.click_count), para que
+// o admin mostre quantos cliques no WhatsApp a empresa recebeu pelo guia. O cliente do Supabase só é baixado
 // no clique, para não pesar na ficha; o WhatsApp abre em outra aba, e a ficha continua aberta
 // até a contagem terminar.
 function contar(cadastro: string) {

@@ -16,7 +16,7 @@ Em 2026-11-26 o operador listou quem pagou a landing e mandou rebaixar todas as 
 
 1. **Demonstração:** landing completa, sem o selo "Página patrocinada" nem `rel="sponsored"`, com prazo combinado (ex.: 15 dias).
 2. **Recusa ou prazo vencido:** rebaixar para a ficha (abaixo), num PR só.
-3. **Depois de 60 a 90 dias:** nova abordagem com as impressões e os cliques da ficha no Search Console e com os contatos que a ficha mandou ao WhatsApp da empresa (`click_count` do cadastro no admin do guia).
+3. **Depois de 60 a 90 dias:** nova abordagem com as impressões e os cliques da ficha no Search Console e com os cliques no WhatsApp da empresa contados pelo guia (`click_count` do cadastro no admin). O contador soma os cliques da lista `/zap-pba` e da ficha, e um clique não garante que a mensagem foi enviada: apresentar como cliques, não como contatos confirmados.
 4. **Pedido de remoção:** seguir a seção "Atualização e retirada" de [previas-zap.md](previas-zap.md): 404, retirada do sitemap e do guia, IndexNow manual da URL retirada. Atender na hora e confirmar por escrito.
 
 **Nunca:** pôr anúncio de concorrente na ficha, redirecionar o tráfego da marca para outra empresa ou deixar a ficha com cara de página oficial.
