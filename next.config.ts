@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
       { source: "/zap-pba/box-87-auto-center", destination: "/box-87-auto-center", permanent: true },
       { source: "/box87", destination: "/box-87-auto-center", permanent: true },
       { source: "/zap-pba/dra-bruna-ribeiro", destination: "/dra-bruna-ribeiro", permanent: true },
+      { source: "/zap-pba/david-imoveis", destination: "/imobiliaria", permanent: true },
+      { source: "/david-imoveis", destination: "/imobiliaria", permanent: true },
+      { source: "/davidimoveis", destination: "/imobiliaria", permanent: true },
       { source: "/casqueamento", destination: "/zap-pba/cascos-wr", permanent: true },
       { source: "/cascoswr", destination: "/zap-pba/cascos-wr", permanent: true },
       { source: "/cascos-wr", destination: "/zap-pba/cascos-wr", permanent: true },
@@ -84,6 +87,9 @@ const nextConfig: NextConfig = {
     }, {
       source: "/marcas-zap/compartilhar/dra-bruna-ribeiro.jpg",
       destination: "/empresas/dra-bruna-ribeiro/compartilhar.jpg",
+    }, {
+      source: "/marcas-zap/compartilhar/david-imoveis.jpg",
+      destination: "/empresas/david-imoveis/compartilhar.jpg",
     }];
   },
 };
