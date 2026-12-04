@@ -37,7 +37,8 @@ export const SLUGS_PAGINAS_EMPRESARIAIS: readonly string[] = [
 // diferir do slug da ficha (/kamillamorranna -> kamilla-morranna). A URL curta exata serve
 // a ficha por rewrite no next.config.ts, sem 308, para não criar laço com o 308 antigo
 // /zap-pba/<slug> -> /<curta> guardado no navegador. As outras grafias (/MasterTechAutoCenter)
-// redirecionam para a ficha. Procedimento em docs/empresa-recusou-landing.md.
+// redirecionam para a ficha. A mensagem do WhatsApp da ficha leva a URL curta
+// (src/lib/mensagem-guia.ts). Procedimento em docs/empresa-recusou-landing.md.
 export const FICHAS_REBAIXADAS: readonly { slug: string; curta: string }[] = [
   { slug: "master-tech-auto-center", curta: "master-tech-auto-center" }, // recusou em 2026-11-26
   // Não pagaram a landing (lista de pagantes do operador em 2026-11-26).
@@ -46,8 +47,6 @@ export const FICHAS_REBAIXADAS: readonly { slug: string; curta: string }[] = [
   { slug: "kamilla-morranna", curta: "kamillamorranna" },
   { slug: "b10-auto-center", curta: "b10-auto-center" },
 ];
-
-export const SLUGS_FICHAS_REBAIXADAS: readonly string[] = FICHAS_REBAIXADAS.map(({ slug }) => slug);
 
 export type SlugEmpresa = (typeof SLUGS_EMPRESAS)[number];
 

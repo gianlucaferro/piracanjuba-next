@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { WHATSAPP_COMERCIAL } from "../../src/data/paginaEmpresa";
 import { FICHAS_REBAIXADAS } from "../../src/data/empresas-slugs";
 import { previaPorSlug, previas } from "../../src/data/previas-zap";
+import vinculos from "../../src/data/zap-pba-paginas.json";
+import { mensagemDoGuia } from "../../src/lib/mensagem-guia";
 import { formatarTelefoneBr } from "../../src/lib/whatsapp";
 
 test("a prévia encaminha o visitante à empresa e o proprietário ao portal", async ({ page }) => {
@@ -17,7 +19,9 @@ test("a prévia encaminha o visitante à empresa e o proprietário ao portal", a
   const contato = new URL((await consulta.getAttribute("href"))!);
   expect(contato.origin).toBe("https://wa.me");
   expect(contato.pathname).toBe("/" + ficha.telefones[0]);
-  expect(contato.searchParams.get("text")).toBe(ficha.mensagem);
+  expect(contato.searchParams.get("text")).toBe(mensagemDoGuia(ficha.nome, caminho, ficha.mensagem));
+  expect(contato.searchParams.get("text")).toContain(`Vim pelo www.piracanjuba.ai${caminho}. Meu nome é`);
+  await expect(consulta).toHaveAttribute("target", "_blank");
 
   const proprietario = artigo.getByRole("complementary", { name: "Esta empresa é sua?" });
   const personalizar = proprietario.getByRole("link", { name: "Quero personalizar a página" });
@@ -36,7 +40,7 @@ test("a prévia encaminha o visitante à empresa e o proprietário ao portal", a
   expect(oferta.href).not.toBe(suporte.href);
 });
 
-test("fichas rebaixadas respondem na URL curta sem laço, sem marca e com o WhatsApp sem link", async ({ page, request }, testInfo) => {
+test("fichas rebaixadas respondem na URL curta sem laço, sem marca e com a URL curta na mensagem do WhatsApp", async ({ page, request }, testInfo) => {
   // Procedimento em docs/empresa-recusou-landing.md: a URL curta serve a ficha por rewrite (200,
   // canonical na ficha); atalhos e outras grafias fazem 308 para a ficha.
   const atalhos: [string, string][] = [
@@ -67,16 +71,16 @@ test("fichas rebaixadas respondem na URL curta sem laço, sem marca e com o What
     await expect(page.getByRole("heading", { level: 1, name: dados.nome })).toBeVisible();
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://piracanjuba.ai" + ficha);
     await expect(page.locator(`img[src*="/empresas/${curta}/"], img[src*="/empresas/${slug}/"], img[src*="/marcas-zap/logos/"]`), slug).toHaveCount(0);
-    // WhatsApp só como número: o atalho de um toque é exclusivo das páginas contratadas.
+    // WhatsApp clicável, com a URL curta na mensagem (decisão do operador em 2026-12-04): o dono
+    // toca no endereço e cai na própria ficha.
     await expect(page.locator('a[href^="tel:"]'), slug).toHaveCount(0);
     for (const numero of dados.telefones) {
-      await expect(page.locator(`a[href*="wa.me/${numero}"]`), slug).toHaveCount(0);
-      await expect(page.locator("#contatos ~ dl"), slug).toContainText(formatarTelefoneBr(numero));
+      const contatos = page.locator(`#contatos ~ dl a[href*="wa.me/${numero}"]`);
+      await expect(contatos, slug).toContainText(formatarTelefoneBr(numero));
+      const texto = new URL((await contatos.getAttribute("href"))!).searchParams.get("text");
+      expect(texto, slug).toContain(`Vim pelo www.piracanjuba.ai/${curta}. Meu nome é`);
     }
-    if (dados.telefones.length > 0) {
-      await expect(page.getByText("WhatsApp " + formatarTelefoneBr(dados.telefones[0]), { exact: true })).toBeVisible();
-    }
-    await expect(page.locator('meta[name="format-detection"]')).toHaveAttribute("content", /telephone=no/);
+    await expect(page.locator('meta[name="format-detection"]')).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Quero personalizar a página/ })).toHaveAttribute("href", /wa\.me\//);
     if (slug === "master-tech-auto-center" || slug === "agro-franca") {
       await page.screenshot({ path: `artifacts/${slug}-ficha-${testInfo.project.name}.png`, fullPage: true });
@@ -93,6 +97,26 @@ test("ficha comum do guia continua com o WhatsApp clicável", async ({ page }) =
   await page.goto("/zap-pba/maxwel-cabeleireiro");
   await expect(page.locator('a[href*="wa.me/"]').first()).toBeVisible();
   await expect(page.locator('meta[name="format-detection"]')).toHaveCount(0);
+});
+
+test("o clique no WhatsApp da ficha soma no contador do cadastro do guia", async ({ page, context }) => {
+  // O WhatsApp abre em outra aba; nada sai para o wa.me durante o teste.
+  await context.route("https://wa.me/**", (route) => route.abort());
+  const pedidos: unknown[] = [];
+  await page.route("**/rest/v1/rpc/increment_click_count", async (route) => {
+    pedidos.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204, body: "" });
+  });
+  const caminho = "/zap-pba/maxwel-cabeleireiro";
+  const cadastro = Object.entries(vinculos as Record<string, string>).find(([, pagina]) => pagina === caminho)?.[0];
+  if (!cadastro) throw new Error("Maxwel Cabeleireiro saiu do mapa do guia");
+
+  await page.goto(caminho);
+  const aba = context.waitForEvent("page");
+  await page.locator('#contatos ~ dl a[href*="wa.me/"]').first().click();
+  await (await aba).close();
+  await expect.poll(() => pedidos.length).toBe(1);
+  expect(pedidos[0]).toEqual({ establishment_id: cadastro });
 });
 
 test("ficha tem no topo a faixa do proprietário com o WhatsApp do Gianluca", async ({ page }) => {

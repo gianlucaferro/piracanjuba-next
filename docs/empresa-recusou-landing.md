@@ -16,7 +16,7 @@ Em 2026-11-26 o operador listou quem pagou a landing e mandou rebaixar todas as 
 
 1. **Demonstração:** landing completa, sem o selo "Página patrocinada" nem `rel="sponsored"`, com prazo combinado (ex.: 15 dias).
 2. **Recusa ou prazo vencido:** rebaixar para a ficha (abaixo), num PR só.
-3. **Depois de 60 a 90 dias:** nova abordagem com as impressões e os cliques da ficha no Search Console.
+3. **Depois de 60 a 90 dias:** nova abordagem com as impressões e os cliques da ficha no Search Console e com os cliques no WhatsApp da empresa contados pelo guia (`click_count` do cadastro no admin). O contador soma os cliques da lista `/zap-pba` e da ficha, e um clique não garante que a mensagem foi enviada: apresentar como cliques, não como contatos confirmados.
 4. **Pedido de remoção:** seguir a seção "Atualização e retirada" de [previas-zap.md](previas-zap.md): 404, retirada do sitemap e do guia, IndexNow manual da URL retirada. Atender na hora e confirmar por escrito.
 
 **Nunca:** pôr anúncio de concorrente na ficha, redirecionar o tráfego da marca para outra empresa ou deixar a ficha com cara de página oficial.
@@ -30,13 +30,8 @@ Em 2026-11-26 o operador listou quem pagou a landing e mandou rebaixar todas as 
    - só dados públicos do negócio: nome, categoria, setor, telefone comercial, oferta, endereço, mapa, Instagram, site, resumo factual, atividade, `acao` e `mensagem`;
    - nada de celular pessoal nem nome do dono, salvo se o próprio negócio publicar.
 3. Apague o logo em `public/marcas-zap/logos/` se nenhuma outra ficha o usar.
-4. Acrescente `{ slug, curta }` a `FICHAS_REBAIXADAS` e tire a URL curta de `SLUGS_PAGINAS_EMPRESARIAIS`, ambos em `src/data/empresas-slugs.ts`. `slug` é o da ficha (`/zap-pba/<slug>`) e `curta` é o endereço da antiga landing na raiz, que pode ser diferente (`/kamillamorranna` serve `kamilla-morranna`). Assim o middleware leva as outras grafias (`/MasterTechAutoCenter`) à ficha, o `next.config.ts` cria o rewrite da URL curta e a ficha passa a mostrar o **WhatsApp só como número, sem link**, como se vê no item abaixo.
-   - **WhatsApp sem clique** (decisão do operador em 2026-11-26: "deixe apenas o número visível, mas sem opção de clicar para ir direto. Essa vai ser uma funcionalidade exclusiva de quem pagou pela landing page"). Para os slugs de `SLUGS_FICHAS_REBAIXADAS`, `src/app/zap-pba/[slug]/page.tsx` faz o seguinte, sem passo manual:
-     - tira o botão de WhatsApp do topo e mostra "WhatsApp (DD) XXXXX-XXXX" como texto;
-     - mostra o número da seção de contatos sem link;
-     - liga `formatDetection: { telephone: false }`, para o iPhone não transformar o número em link.
-
-     Continuam clicáveis "Como chegar", Instagram, site, "Quero personalizar a página" e "Solicitar ajuste ou remoção". O guia `/zap-pba`, a lista, **não muda**: lá o WhatsApp de todas as empresas continua clicável.
+4. Acrescente `{ slug, curta }` a `FICHAS_REBAIXADAS` e tire a URL curta de `SLUGS_PAGINAS_EMPRESARIAIS`, ambos em `src/data/empresas-slugs.ts`. `slug` é o da ficha (`/zap-pba/<slug>`) e `curta` é o endereço da antiga landing na raiz, que pode ser diferente (`/kamillamorranna` serve `kamilla-morranna`). Assim o middleware leva as outras grafias (`/MasterTechAutoCenter`) à ficha, o `next.config.ts` cria o rewrite da URL curta e a mensagem do WhatsApp da ficha passa a levar a URL curta, como se vê no item abaixo.
+   - **WhatsApp clicável, com o endereço da ficha na mensagem** (decisão do operador em 2026-12-04, que substitui a de 2026-11-26, quando o WhatsApp da ficha rebaixada ficava só como número). O cliente chega à empresa com "Olá, <empresa>! Vim pelo www.piracanjuba.ai/<curta>. Meu nome é "; o dono toca no endereço, cai na própria ficha e encontra a faixa do proprietário. A mensagem sai de `src/lib/mensagem-guia.ts`, sem passo manual, e vale para toda ficha do guia e para a lista `/zap-pba`. O clique soma no `click_count` do cadastro, o número que sustenta a nova abordagem.
 
      A ficha rebaixada também mostra no topo a faixa do proprietário, que vale para toda ficha do guia (ver [as prévias do Zap PBA](previas-zap.md)). Nada a fazer por empresa.
 5. URL curta e atalhos:
