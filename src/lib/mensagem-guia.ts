@@ -19,9 +19,11 @@ export function caminhoCurtoDaPagina(caminho: string): string {
 }
 
 // "Olá, Adelita! ..." ou "Oi, Dra. Sheyla! ...": o nome com que a mensagem antiga da ficha já
-// cumprimentava a empresa, mais curto e natural que o nome completo do cadastro. O ponto entra
-// por causa de "Dr.", "Dra." e siglas ("J.R Radiadores"); o "!" fecha a saudação.
-const SAUDACAO = /^(?:Olá|Oi), ([\p{Lu}\d][^!?,]*)!/u;
+// cumprimentava a empresa, mais curto e natural que o nome completo do cadastro. O ponto só
+// entra no título "Dr."/"Dra." ou colado a uma maiúscula, como nas siglas ("J.R Radiadores").
+// Ponto de fim de frase ("Olá, Dra. Sheyla. Quero marcar!") não casa, e vale o nome. O "!"
+// fecha a saudação.
+const SAUDACAO = /^(?:Olá|Oi), ((?:Dra?\. )?[\p{Lu}\d](?:[^!?,.]|\.(?=\p{Lu}))*)!/u;
 
 export function saudacaoDaEmpresa(nome: string, mensagemAntiga?: string): string {
   return SAUDACAO.exec(mensagemAntiga ?? "")?.[1].trim() || nome.trim();

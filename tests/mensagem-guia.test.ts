@@ -24,6 +24,9 @@ test("a saudação usa o nome curto da mensagem antiga e cai no nome quando não
   assert.equal(saudacaoDaEmpresa("2A Sistema de Segurança", "Olá, 2A! Quero saber mais."), "2A");
   assert.equal(saudacaoDaEmpresa("Dr. Arthur Dias Odontologia", "Olá, Dr. Arthur Dias! Gostaria de marcar."), "Dr. Arthur Dias");
   assert.equal(saudacaoDaEmpresa("J.R Radiadores", "Olá, J.R Radiadores! Preciso de um orçamento."), "J.R Radiadores");
+  // Ponto de fim de frase antes do "!": a frase não vira saudação.
+  assert.equal(saudacaoDaEmpresa("Dra. Sheyla Dib", "Olá, Dra. Sheyla. Quero marcar!"), "Dra. Sheyla Dib");
+  assert.equal(saudacaoDaEmpresa("Loja X", "Olá, Loja X. Vocês abrem amanhã!"), "Loja X");
   assert.equal(saudacaoDaEmpresa("Cooperativa X", "Olá! Gostaria de conhecer a cooperativa."), "Cooperativa X");
   assert.equal(saudacaoDaEmpresa("Loja Y", "Olá, gostaria de saber o preço!"), "Loja Y");
   assert.equal(saudacaoDaEmpresa("  Loja Z ", undefined), "Loja Z");
@@ -37,7 +40,7 @@ test("toda ficha com telefone abre o WhatsApp com o endereço da própria págin
     assert.ok(mensagem.includes(`Vim pelo www.piracanjuba.ai${endereco}. Meu nome é `), ficha.slug);
     const saudacao = saudacaoDaEmpresa(ficha.nome, ficha.mensagem);
     assert.ok(saudacao.length > 0 && saudacao.length <= ficha.nome.length + 20, ficha.slug);
-    // Ponto só em título ("Dr.", "Dra.") ou sigla: frase inteira na saudação quebraria a mensagem.
-    if (saudacao.includes(".")) assert.match(saudacao, /^(?:Dra?\. \p{Lu}|\p{Lu}+\.\p{Lu})/u, ficha.slug);
+    // Todo ponto da saudação é de título ("Dr.", "Dra.") ou de sigla: frase inteira quebraria a mensagem.
+    assert.doesNotMatch(saudacao.replace(/^Dra?\. /, ""), /\.(?!\p{Lu})/u, ficha.slug);
   }
 });
