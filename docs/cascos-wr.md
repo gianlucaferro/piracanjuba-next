@@ -36,7 +36,7 @@ O post do Instagram cita o "Método APIMA". A página não o menciona, porque a 
 
 Em 2026-12-04, o operador listou as cidades atendidas: Piracanjuba, a zona rural e Trevo Floresta, povoado de Piracanjuba, além de Bela Vista de Goiás, Morrinhos, Pontalina, Mairipotaba, Professor Jamil, Cristianópolis, Orizona, Caldas Novas, Rio Quente, Santa Cruz de Goiás, Pires do Rio, Hidrolândia e "Aguas Lindas". O primeiro pedido falava em 100 km, mas o operador esclareceu que era uma média e que valem as cidades citadas. A página não menciona raio em quilômetros.
 
-"Aguas Lindas" foi lida como Água Limpa, a 90 km, vizinha de Caldas Novas e Rio Quente. Águas Lindas de Goiás fica a 188 km, no entorno de Brasília. Confirmar com o operador.
+"Aguas Lindas" é Água Limpa, a 90 km, vizinha de Caldas Novas e Rio Quente, e não Águas Lindas de Goiás, a 188 km, no entorno de Brasília. O operador confirmou em 2026-12-04.
 
 O mapa posiciona a sede de cada município pelas coordenadas do IBGE, compiladas no repositório [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros).
 
