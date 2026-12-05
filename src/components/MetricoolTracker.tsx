@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { hostDeProducao } from "@/lib/analytics";
 
 const HASH = "8f7dc2a017d7b5479d123578d8ddb40c";
-const PRODUCTION_HOSTS = new Set(["piracanjuba.ai", "www.piracanjuba.ai"]);
 const PRIVATE_PATH = /^\/(?:admin|auth|login|api)(?:\/|$)/i;
 const PRIVATE_PARAMETER = /^(?:code|token|access_token|refresh_token|email|cpf|cnpj|password|senha|busca)$/i;
 
@@ -28,7 +28,7 @@ function isPublicUrl(value: string) {
 }
 
 function canTrack() {
-  return PRODUCTION_HOSTS.has(window.location.hostname)
+  return hostDeProducao(window.location.hostname)
     && isPublicUrl(window.location.href)
     && (!document.referrer || isPublicUrl(document.referrer));
 }
