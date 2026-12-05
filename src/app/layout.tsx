@@ -4,6 +4,7 @@ import Script from "next/script";
 import "./globals.css";
 import SiteLayout from "@/components/layout/SiteLayout";
 import MetricoolTracker from "@/components/MetricoolTracker";
+import { scriptGoogleAnalytics } from "@/lib/analytics";
 import { OG_IMAGEM_PADRAO, ROBOTS_INDEXAVEL, siteIdentityGraph } from "@/lib/seo";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -107,12 +108,9 @@ export default function RootLayout({
         <SiteLayout>{children}</SiteLayout>
         <MetricoolTracker />
 
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-Q51Q5C93RF"
-          strategy="afterInteractive"
-        />
+        {/* GA4 só em piracanjuba.ai e www: testes, next dev e prévias não viram audiência. */}
         <Script id="ga-init" strategy="afterInteractive">
-          {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-Q51Q5C93RF',{send_page_view:true});`}
+          {scriptGoogleAnalytics()}
         </Script>
       </body>
     </html>
