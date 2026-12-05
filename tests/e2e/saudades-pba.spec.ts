@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://www.instagram.com/**", (route) => route.fulfill({ body: "" }));
 });
 
-test("combina nome e mês e permite fechar a foto aberta antes da busca", async ({ page }) => {
+test("mostra todas as fotos abertas e combina nome e mês", async ({ page }) => {
   const id = `#nota-${semData.publicacao}`;
   await page.goto(`/saudades-pba${id}`);
 
@@ -24,16 +24,15 @@ test("combina nome e mês e permite fechar a foto aberta antes da busca", async 
   await expect(nota.getByRole("heading", { name: semData.nome, exact: true })).toBeInViewport();
   await expect(nota.locator("time")).toHaveAttribute("datetime", semData.publicadoEm);
   await expect(nota).toContainText("Nota publicada em");
-  await expect(page.locator("article iframe")).toHaveCount(6);
-  await nota.getByRole("button", { name: `Ver foto de ${semData.nome}` }).click();
+  const comFoto = NOTAS_DE_FALECIMENTO.filter((item) => item.incorporavel !== false).length;
+  await expect(page.locator("article iframe")).toHaveCount(comFoto);
+  await expect(page.getByRole("button", { name: /foto/ })).toHaveCount(0);
   await expect(nota.locator("iframe")).toHaveAttribute("src", `https://www.instagram.com/p/${semData.publicacao}/embed/`);
 
   const nomeSemAcento = semData.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   await busca.fill(nomeSemAcento);
   await expect(page.locator("ol article")).toHaveCount(1);
-  await nota.getByRole("button", { name: `Ocultar foto de ${semData.nome}` }).click();
-  await expect(nota.locator("iframe")).toHaveCount(0);
-  await expect(nota.getByRole("button", { name: `Ver foto de ${semData.nome}` })).toHaveAttribute("aria-expanded", "false");
+  await expect(nota.locator("iframe")).toHaveCount(1);
 
   await mes.selectOption(outroMes);
   await expect(nota).toHaveCount(0);

@@ -28,9 +28,7 @@ function rotuloDoLink(url: string) {
   return "Ver a publicação original";
 }
 
-function CartaoDaNota({ nota, mostrarFoto }: { nota: NotaDeFalecimento; mostrarFoto: boolean }) {
-  const [escolhaDaFoto, setEscolhaDaFoto] = useState<boolean | null>(null);
-  const fotoAberta = escolhaDaFoto ?? mostrarFoto;
+function CartaoDaNota({ nota }: { nota: NotaDeFalecimento }) {
   const instagram = `https://www.instagram.com/p/${nota.publicacao}/`;
   const origem = nota.fonte?.url ?? instagram;
   const id = `nota-${nota.publicacao}`;
@@ -47,20 +45,10 @@ function CartaoDaNota({ nota, mostrarFoto }: { nota: NotaDeFalecimento; mostrarF
           </p>
         </header>
         {nota.incorporavel !== false && (
-          <>
-            <button type="button" aria-expanded={fotoAberta}
-              aria-label={`${fotoAberta ? "Ocultar" : "Ver"} foto de ${nota.nome}`}
-              onClick={() => setEscolhaDaFoto(!fotoAberta)}
-              className="mx-4 mb-2 cursor-pointer text-sm font-medium underline underline-offset-4 sm:mx-5">
-              {fotoAberta ? "Ocultar foto" : "Ver foto da nota"}
-            </button>
-            {fotoAberta && (
-              <div className="relative bg-white pb-[calc(135%+210px)]">
-                <iframe title={`Nota original com a foto de ${nota.nome}`} src={`${instagram}embed/`}
-                  loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" />
-              </div>
-            )}
-          </>
+          <div className="relative bg-white pb-[calc(135%+210px)]">
+            <iframe title={`Nota original com a foto de ${nota.nome}`} src={`${instagram}embed/`}
+              loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" />
+          </div>
         )}
         <div className="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
           {(nota.velorio || nota.sepultamento) && (
@@ -138,7 +126,7 @@ export default function ArquivoDeNotas() {
         {resultado.length === 0 ? "Nenhuma nota encontrada." : `${resultado.length} ${resultado.length === 1 ? "nota" : "notas"}`}
       </p>
       <ol aria-label="Notas de falecimento" className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {resultado.map((nota, i) => <CartaoDaNota key={nota.publicacao} nota={nota} mostrarFoto={i < 6} />)}
+        {resultado.map((nota) => <CartaoDaNota key={nota.publicacao} nota={nota} />)}
       </ol>
     </>
   );
