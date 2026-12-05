@@ -2744,6 +2744,22 @@ export const NOTAS_DE_FALECIMENTO: readonly NotaDeFalecimento[] = [
     incorporavel: false,
   },
   {
+    publicacao: "web-ryan-kairo-da-silva-fonseca",
+    nome: "Ryan Kairo da Silva Fonseca",
+    falecimento: "2020-05-16",
+    publicadoEm: "2020-05-16",
+    fonte: { nome: "Zap Catalão", url: "https://zapcatalao.com.br/cinco-suspeitos-de-integrarem-faccao-criminosa-morrem-em-confronto-com-cpt-de-caldas-novas-e-bope-de-goiania-em-piracanjuba/" },
+    incorporavel: false,
+  },
+  {
+    publicacao: "web-adriano-da-silva-fonseca",
+    nome: "Adriano da Silva Fonseca",
+    falecimento: "2020-05-16",
+    publicadoEm: "2020-05-16",
+    fonte: { nome: "Zap Catalão", url: "https://zapcatalao.com.br/cinco-suspeitos-de-integrarem-faccao-criminosa-morrem-em-confronto-com-cpt-de-caldas-novas-e-bope-de-goiania-em-piracanjuba/" },
+    incorporavel: false,
+  },
+  {
     publicacao: "fb-1652870661436637",
     nome: "Dulce Dias Duarte França",
     falecimento: "2018-01-22",
