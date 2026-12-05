@@ -64,8 +64,17 @@ for (const spec of specs) {
     g.globalAlpha = 0.6; g.fillRect(55, 105, 607, 1); g.globalAlpha = 1;
     const palavras = spec.nome.split(" "); const MAX = 520;
     let linhas = null, tam = tamNome;
-    for (let n = 1; n <= 3 && !linhas; n++) {
-      tam = n === 3 ? tamNome * 58 / 62 : tamNome;
+    // As três primeiras tentativas são as de sempre. Nome que não cabe nelas (leva de 2026-12-04,
+    // com palavras longas e nomes de até 80 caracteres) desce de corpo, em 2 a 4 linhas, até caber;
+    // os que já cabiam não mudam.
+    const tentativas = [[1, 1], [2, 1], [3, 58 / 62]];
+    // Primeiro 2 ou 3 linhas até 60% do corpo; só depois 4 linhas, que em corpo grande encostariam no traço.
+    for (let f = 56 / 62; f >= 0.6; f -= 0.03) for (const n of [2, 3]) tentativas.push([n, f]);
+    for (let f = 0.6; f >= 0.3; f -= 0.03) for (const n of [3, 4]) tentativas.push([n, f]);
+    let escala = 1;
+    for (const [n, fator] of tentativas) {
+      if (linhas) break;
+      tam = tamNome * fator; escala = fator;
       const fonte = `${tam}px "DMS"`; let melhor = null;
       const cortes = (ini, resto) => resto === 1 ? [[palavras.slice(ini).join(" ")]] : palavras.slice(ini, -1).flatMap((_, k) => cortes(ini + k + 1, resto - 1).map((t) => [palavras.slice(ini, ini + k + 1).join(" "), ...t]));
       for (const opc of (n <= palavras.length ? cortes(0, n) : [])) {
@@ -77,8 +86,8 @@ for (const spec of specs) {
     }
     if (!linhas) throw new Error("nome não coube: " + spec.nome);
     const fonteNome = `${tam}px "DMS"`; g.font = fonteNome;
-    const cap = ink("H", fonteNome).asc; const passo = linhas.length === 3 ? 85 : 92;
-    const altura = cap + passo * (linhas.length - 1); const topo = Math.round((linhas.length === 3 ? 329.5 : 331.5) - altura / 2);
+    const cap = ink("H", fonteNome).asc; const passo = linhas.length >= 3 ? Math.round(85 * escala / (58 / 62)) : Math.round(92 * escala);
+    const altura = cap + passo * (linhas.length - 1); const topo = Math.round((linhas.length >= 3 ? 329.5 : 331.5) - altura / 2);
     linhas.forEach((l, i) => { const m = ink(l, fonteNome); g.fillText(l, 55 + m.left, topo + cap + passo * i); });
     g.fillRect(55, 508, 60, 3);
     const at = ink(spec.atividade, `${spec.pesoAtividade} ${tamAtiv}px "Plus Jakarta Sans"`);
