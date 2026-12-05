@@ -26,6 +26,12 @@ O modelo de ficha `/zap-pba/<slug>` exibe a faixa âmbar do proprietário entre 
 
 A versão anterior à auditoria comercial está no commit `45c8c4238ba204fd2a819377f493495241798078`, deploy Vercel `dpl_8mFnwD89AsdWpUnJEh3MVUa1G1ns`. Para reverter apenas a auditoria, reverta o merge correspondente no Git. Confira o diretório, o sitemap, o cartão de compartilhamento e os destinos dos links de uma ficha após a reversão.
 
+## Leva de 2026-12-04: fichas das empresas novas do Zap PBA
+
+O operador pediu, em 2026-12-04, a ficha simplificada para as 309 empresas gravadas no Zap PBA naquele dia sem página no portal. Os dados vêm só do que cada empresa publica no Google Maps (título, categoria, descrição, endereço e opções de atendimento) e no Instagram (bio). Os textos (`atividade`, `resumo`, `acao`, `mensagem`, `oferta`) foram redigidos por lote na Batch API da Anthropic (Opus 5.5, lote `msgbatch_01TzmrQTnJTuGcsy7HgtQAvX`, US$ 2,86) com regra de só afirmar o que os dados sustentam, sem horário, preço ou nota, e depois conferidos por script e à mão. Endereços e mapas que eram de outro negócio com o mesmo número ficaram de fora da ficha. Cada ficha está vinculada ao seu cadastro em `zap-pba-paginas.json`, então o clique no WhatsApp soma no `click_count`. Dossiês, textos brutos, ajustes manuais e o script de montagem ficam no M5 em `~/dev/claude-code/output/zap-pba-fichas-20261204/`.
+
+Rollback: reverter o merge do PR desta leva, que tira as fichas, os vínculos, os cartões e as fotos novas de uma vez. As URLs retiradas vão ao IndexNow pelo envio manual do workflow Production smoke, como na retirada de uma ficha.
+
 ## Fotografias de contexto
 
 Licença de uso das fotografias em [Pexels](https://www.pexels.com/license/).
@@ -155,3 +161,44 @@ Licença de uso das fotografias em [Pexels](https://www.pexels.com/license/).
 - [trabalho-em-vidro](https://www.pexels.com/photo/a-person-glass-cutting-7219193/)
 - [trator-azul](https://www.pexels.com/photo/aerial-photo-of-a-blue-new-holland-ford-8240-tractor-cutting-a-hedge-with-a-mcconnel-on-farm-in-uk-co-antrim-northern-ireland-30-10-22-14248085/)
 - [xicara-e-doce](https://www.pexels.com/photo/a-coffee-and-a-slice-of-cake-on-the-table-17671395/)
+
+## Fotografias geradas por IA
+
+As fotos de ramo abaixo foram geradas em 2026-12-04 com o modelo `gpt-image-2.6-sunburst` pela API da OpenAI (US$ 1,50 no lote), para ramos da leva de fichas daquele dia sem foto adequada no banco do Pexels. São naturezas-mortas sem pessoas, texto ou marca, conferidas uma a uma antes do uso. Pedidos e originais em PNG ficam no M5 em `~/dev/claude-code/output/zap-pba-fichas-20261204/`.
+
+- afiacao-de-laminas
+- agencia-de-publicidade
+- arranjo-de-flores-funebre
+- artes-marciais
+- bicicletaria
+- bronzeamento
+- caixa-de-presente
+- caminhao-de-mudanca
+- cigarro-de-palha
+- clube-de-tiro
+- colchoes
+- consultorio-oftalmologico
+- copos-personalizados
+- delivery-de-comida
+- energia-solar
+- estamparia-de-camisetas
+- estudio-de-tatuagem
+- ferramentas-eletricas
+- frios-e-embutidos
+- graos-de-cafe
+- guincho
+- loja-de-veiculos
+- luvas-de-luta
+- pamonhas
+- pesque-pague
+- polvilho
+- produtos-de-limpeza
+- projeto-arquitetonico
+- quarto-de-hotel
+- salao-de-cabeleireiro
+- serralheria
+- torresmo-crocante
+- utilidades-e-presentes
+- velas-aromaticas
+- vinhos-e-uvas
+- vistoria-veicular
