@@ -32,6 +32,10 @@ O operador pediu, em 2026-12-04, a ficha simplificada para as 309 empresas grava
 
 Rollback: reverter o merge do PR desta leva, que tira as fichas, os vínculos, os cartões e as fotos novas de uma vez. As URLs retiradas vão ao IndexNow pelo envio manual do workflow Production smoke, como na retirada de uma ficha.
 
+## Segunda leva de 2026-12-04: mais 72 fichas
+
+Na noite de 2026-12-04 o operador aprovou e gravou mais 72 empresas no Zap PBA (lista, motivos das 66 recusadas e rollback do insert no M5 em `~/dev/claude-code/output/zap-pba-prospeccao-20261204/`). Elas receberam a mesma ficha simplificada, montada do mesmo jeito: dados públicos do Instagram (nome, bio, site) e trechos do Google, textos redigidos no lote `msgbatch_01HkhfiA67eRsavKXnsgwFVi` (Opus 5.5, US$ 0,67) e conferidos por script e à mão. O endereço só entra quando a própria bio o publica. Dossiês, textos e o script de montagem ficam em `~/dev/claude-code/output/zap-pba-fichas-leva2-20261204/`. O rollback é o mesmo da primeira leva: reverter o merge do PR desta leva e mandar as URLs retiradas ao IndexNow.
+
 ## Fotografias de contexto
 
 Licença de uso das fotografias em [Pexels](https://www.pexels.com/license/).
@@ -164,12 +168,13 @@ Licença de uso das fotografias em [Pexels](https://www.pexels.com/license/).
 
 ## Fotografias geradas por IA
 
-As fotos de ramo abaixo foram geradas em 2026-12-04 com o modelo `gpt-image-2.6-sunburst` pela API da OpenAI (US$ 1,50 no lote), para ramos da leva de fichas daquele dia sem foto adequada no banco do Pexels. São naturezas-mortas sem pessoas, texto ou marca, conferidas uma a uma antes do uso. Pedidos e originais em PNG ficam no M5 em `~/dev/claude-code/output/zap-pba-fichas-20261204/`.
+As fotos de ramo abaixo foram geradas em 2026-12-04 com o modelo `gpt-image-2.6-sunburst` pela API da OpenAI (US$ 1,50 no lote), para ramos da leva de fichas daquele dia sem foto adequada no banco do Pexels. São naturezas-mortas sem pessoas, texto ou marca, conferidas uma a uma antes do uso. Pedidos e originais em PNG ficam no M5 em `~/dev/claude-code/output/zap-pba-fichas-20261204/`. A segunda leva acrescentou `autoescola` e `terapia-capilar`, geradas do mesmo jeito (US$ 0,08), com originais em `~/dev/claude-code/output/zap-pba-fichas-leva2-20261204/imagens/`.
 
 - afiacao-de-laminas
 - agencia-de-publicidade
 - arranjo-de-flores-funebre
 - artes-marciais
+- autoescola
 - bicicletaria
 - bronzeamento
 - caixa-de-presente
@@ -197,6 +202,7 @@ As fotos de ramo abaixo foram geradas em 2026-12-04 com o modelo `gpt-image-2.6-
 - quarto-de-hotel
 - salao-de-cabeleireiro
 - serralheria
+- terapia-capilar
 - torresmo-crocante
 - utilidades-e-presentes
 - velas-aromaticas

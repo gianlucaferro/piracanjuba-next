@@ -516,6 +516,26 @@
     "mensagem": "Olá, Aline Vanessa! Gostaria de agendar um serviço. Posso informar qual procedimento quero e consultar os horários disponíveis?"
   },
   {
+    "slug": "aline-zunduri-tricologia",
+    "nome": "Aline Zunduri Tricologia",
+    "categoria": "Beleza e Estética",
+    "setor": "Beleza e Estética",
+    "telefones": [
+      "5564992123492"
+    ],
+    "oferta": [
+      "Tricologia clínica",
+      "Terapia capilar",
+      "Protocolos injetáveis"
+    ],
+    "instagram": "https://www.instagram.com/aline_zunduri/",
+    "foto": "/marcas-zap/setores/terapia-capilar.webp",
+    "resumo": "Aline Zunduri é estetocosmetóloga em Piracanjuba e atua com tricologia clínica, terapia capilar e protocolos injetáveis. Ao chamar, conte a queixa com o cabelo ou o couro cabeludo.",
+    "atividade": "Tricologia e terapia capilar",
+    "acao": "Consultar atendimento capilar",
+    "mensagem": "Olá, Aline! Gostaria de saber como funciona o atendimento de terapia capilar. Posso contar a minha queixa com o cabelo ou o couro cabeludo?"
+  },
+  {
     "slug": "aliny-machado-tattoo",
     "nome": "Aliny Machado Tattoo",
     "categoria": "Beleza e Estética",
@@ -689,6 +709,25 @@
     "mensagem": "Olá, Andreza! Gostaria de saber como funciona seu atendimento em nutrição em Piracanjuba. Quais são os horários disponíveis?"
   },
   {
+    "slug": "angular-imoveis",
+    "nome": "Angular Imóveis",
+    "categoria": "Imobiliário",
+    "setor": "Imobiliário",
+    "telefones": [
+      "5564992177435"
+    ],
+    "oferta": [
+      "Financiamento imobiliário",
+      "Minha Casa Minha Vida"
+    ],
+    "instagram": "https://www.instagram.com/angularimoveispiracanjuba/",
+    "foto": "/marcas-zap/setores/chaves-de-imovel.webp",
+    "resumo": "A Angular Imóveis atende em Piracanjuba com financiamento imobiliário e o programa Minha Casa Minha Vida. Ao consultar, conte o tipo de imóvel que procura e como pretende financiar.",
+    "atividade": "Imobiliária e financiamento",
+    "acao": "Falar com um corretor",
+    "mensagem": "Olá, Angular Imóveis! Gostaria de saber como funciona o financiamento de um imóvel pelo Minha Casa Minha Vida. Posso falar com um corretor?"
+  },
+  {
     "slug": "anielle-decoracoes-festas",
     "nome": "Anielle Decorações Festas",
     "categoria": "Móveis e Decoração",
@@ -744,6 +783,26 @@
     "atividade": "Brinquedos educativos",
     "acao": "Consultar brinquedos por idade",
     "mensagem": "Olá, Aprender e Brincar! Estou procurando um brinquedo educativo. Posso enviar a idade e os interesses da criança para conhecer as opções disponíveis?"
+  },
+  {
+    "slug": "ar-vip-climatizacao",
+    "nome": "AR VIP Climatização",
+    "categoria": "Serviços Gerais",
+    "setor": "Serviços Gerais",
+    "telefones": [
+      "5564992308884"
+    ],
+    "oferta": [
+      "Venda de ar-condicionado",
+      "Instalação",
+      "Manutenção"
+    ],
+    "instagram": "https://www.instagram.com/arvip_climatizacao/",
+    "foto": "/marcas-zap/setores/ar-condicionado-de-parede.webp",
+    "resumo": "A AR VIP Climatização vende, instala e faz manutenção de ar-condicionado residencial e comercial em Piracanjuba e região. Informe o tamanho do ambiente e o modelo do aparelho, se já tiver um.",
+    "atividade": "Ar-condicionado e climatização",
+    "acao": "Pedir orçamento de ar-condicionado",
+    "mensagem": "Olá, AR VIP! Gostaria de um orçamento para ar-condicionado. Posso informar o tamanho do ambiente e o serviço de que preciso?"
   },
   {
     "slug": "araguaia-produtos-agropecuarios",
@@ -1232,6 +1291,25 @@
     "mensagem": "Olá, Saulo! Encontrei a Avicultura Canário no guia de Piracanjuba. Posso perguntar sobre os itens disponíveis antes de ir até a Rua Professor Percival Rebelo?"
   },
   {
+    "slug": "b-car-estetica-automotiva",
+    "nome": "B.Car Estética Automotiva",
+    "categoria": "Automotivo",
+    "setor": "Automotivo",
+    "telefones": [
+      "5562992907019"
+    ],
+    "oferta": [
+      "Polimento automotivo",
+      "Lavagem automotiva"
+    ],
+    "instagram": "https://www.instagram.com/b.car_esteticaautomotiva/",
+    "foto": "/marcas-zap/setores/polimento-de-pintura.webp",
+    "resumo": "A B.Car Estética Automotiva faz polimento e lavagem automotiva em Piracanjuba. Ao consultar o serviço, informe o modelo do veículo e o tipo de cuidado que procura.",
+    "atividade": "Estética automotiva",
+    "acao": "Consultar polimento ou lavagem",
+    "mensagem": "Olá, B Car! Gostaria de saber sobre polimento e lavagem para o meu veículo. Posso informar o modelo e consultar um horário?"
+  },
+  {
     "slug": "b10-auto-center",
     "nome": "B10 Auto Center",
     "categoria": "Automotivo",
@@ -1440,6 +1518,46 @@
     "atividade": "Doces e conservas",
     "acao": "Consultar doces e conservas",
     "mensagem": "Olá, Barraca Raquel! Quais doces e conservas vocês têm disponíveis hoje?"
+  },
+  {
+    "slug": "barreto-grife",
+    "nome": "Barreto Grife",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564993082481"
+    ],
+    "oferta": [
+      "Streetwear masculino"
+    ],
+    "endereco": "Rua Lindolfo França, 342 - Setor Central, Piracanjuba - GO",
+    "instagram": "https://www.instagram.com/barreto_grife_/",
+    "foto": "/marcas-zap/setores/moda.webp",
+    "resumo": "A Barreto Grife é uma loja de streetwear masculino na Rua Lindolfo França, no Setor Central de Piracanjuba. Informe o tamanho e o tipo de peça para consultar as opções disponíveis.",
+    "atividade": "Streetwear masculino",
+    "acao": "Consultar peças por tamanho",
+    "mensagem": "Olá, Barreto Grife! Estou procurando roupas streetwear masculinas. Posso informar o tamanho e o tipo de peça para conhecer as opções disponíveis?"
+  },
+  {
+    "slug": "bastos-e-mota-advocacia",
+    "nome": "Bastos & Mota Advocacia",
+    "categoria": "Advogados",
+    "setor": "Advogados",
+    "telefones": [
+      "5564992217612"
+    ],
+    "oferta": [
+      "Direito cível",
+      "Direito criminal",
+      "Direito previdenciário",
+      "Conflitos familiares"
+    ],
+    "instagram": "https://www.instagram.com/bastosemota_advocacia/",
+    "foto": "/marcas-zap/setores/direito.webp",
+    "resumo": "O Bastos & Mota Advocacia atua nas áreas cível, criminal e previdenciária, incluindo a resolução e prevenção de conflitos familiares, em Piracanjuba e região. Ao fazer contato, descreva brevemente o caso.",
+    "atividade": "Escritório de advocacia",
+    "acao": "Consultar atendimento jurídico",
+    "mensagem": "Olá, Bastos & Mota! Gostaria de agendar um atendimento. Posso explicar brevemente o meu caso e a área envolvida?"
   },
   {
     "slug": "bazar-maju",
@@ -1775,6 +1893,26 @@
     "mensagem": "Olá, Bloomer! Tenho uma ideia para um presente personalizado. Posso enviar uma referência, a quantidade e a data para saber se vocês conseguem fazer?"
   },
   {
+    "slug": "bolos-da-lau",
+    "nome": "Bolos da Lau",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992227248"
+    ],
+    "oferta": [
+      "Bolos de aniversário",
+      "Bolos personalizados",
+      "Bolos caseiros"
+    ],
+    "instagram": "https://www.instagram.com/bolos_da_lau604/",
+    "foto": "/marcas-zap/setores/bolos-e-doces.webp",
+    "resumo": "A Bolos da Lau faz bolos de aniversário, personalizados e caseiros em Piracanjuba, somente sob encomenda. Ao encomendar, informe a data, o sabor desejado e o número de pessoas.",
+    "atividade": "Bolos sob encomenda",
+    "acao": "Encomendar um bolo",
+    "mensagem": "Olá, Bolos da Lau! Gostaria de encomendar um bolo. Posso informar a data, o sabor e o número de pessoas para saber como fazer o pedido?"
+  },
+  {
     "slug": "boquinha-ferragista",
     "nome": "Boquinha Ferragista",
     "categoria": "Materiais de Construção",
@@ -1857,6 +1995,24 @@
     "atividade": "Engenharia civil",
     "acao": "Consultar serviço de engenharia",
     "mensagem": "Olá, Brenda Gonçalves! Preciso de um serviço de engenharia civil. Posso explicar a obra ou o problema e enviar fotos para saber como você pode ajudar?"
+  },
+  {
+    "slug": "brilha-car",
+    "nome": "Brilha Car",
+    "categoria": "Automotivo",
+    "setor": "Automotivo",
+    "telefones": [
+      "5564992026332"
+    ],
+    "oferta": [
+      "Lavagem de carros"
+    ],
+    "instagram": "https://www.instagram.com/brilha__car_pba/",
+    "foto": "/marcas-zap/setores/lavagem-automotiva.webp",
+    "resumo": "O Brilha Car é um lava jato que atende em Piracanjuba. Para agendar a lavagem pelo WhatsApp, informe o modelo do veículo e o dia em que pretende levá-lo.",
+    "atividade": "Lava jato",
+    "acao": "Agendar uma lavagem",
+    "mensagem": "Olá, Brilha Car! Gostaria de agendar uma lavagem para o meu carro. Quais horários estão disponíveis?"
   },
   {
     "slug": "brooklyn-pasteis",
@@ -1977,6 +2133,22 @@
     "atividade": "Escritório de advocacia",
     "acao": "Agendar atendimento jurídico",
     "mensagem": "Olá, Camyla Moreira Advocacia! Gostaria de agendar um atendimento. Posso explicar brevemente o meu caso?"
+  },
+  {
+    "slug": "caprichosa-calcados",
+    "nome": "Caprichosa Calçados",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992480811"
+    ],
+    "endereco": "Praça Guarda Mor Pinheiro, 200 - Centro, Piracanjuba - GO",
+    "instagram": "https://www.instagram.com/capr.ichosacalcados/",
+    "foto": "/marcas-zap/setores/calcados.webp",
+    "resumo": "A Caprichosa Calçados é uma loja de calçados na Praça Guarda Mor Pinheiro, no Centro de Piracanjuba. Informe o número e o modelo que procura para consultar as opções disponíveis.",
+    "atividade": "Loja de calçados",
+    "acao": "Consultar calçados disponíveis",
+    "mensagem": "Olá, Caprichosa! Estou procurando um calçado. Posso informar o número e o modelo para saber o que vocês têm disponível?"
   },
   {
     "slug": "carol-reis",
@@ -2140,6 +2312,26 @@
     "mensagem": "Olá, Casa do Piso! Estou fazendo a cotação de uma obra. Posso enviar a lista com os materiais e as quantidades para consultar preços e disponibilidade?"
   },
   {
+    "slug": "casa-dos-frios-e-embalagens",
+    "nome": "Casa dos Frios e Embalagens",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992267372"
+    ],
+    "oferta": [
+      "Frios",
+      "Embalagens",
+      "Atacado e varejo"
+    ],
+    "instagram": "https://www.instagram.com/casadosfriospba/",
+    "foto": "/marcas-zap/setores/frios-e-embutidos.webp",
+    "resumo": "A Casa dos Frios e Embalagens vende frios e embalagens em Piracanjuba, com compras no atacado e no varejo. Ao consultar, informe os produtos e a quantidade de que precisa.",
+    "atividade": "Frios e embalagens",
+    "acao": "Consultar produtos",
+    "mensagem": "Olá, Casa dos Frios! Gostaria de consultar a disponibilidade de alguns produtos. Posso enviar a lista com as quantidades?"
+  },
+  {
     "slug": "casa-estrela-papelaria",
     "nome": "Casa Estrela Papelaria",
     "categoria": "Papelaria e Presentes",
@@ -2174,6 +2366,25 @@
     "atividade": "Casqueamento de bovinos",
     "acao": "Consultar casqueamento bovino",
     "mensagem": "Olá, Cascos WR! Gostaria de consultar casqueamento para bovinos. Posso informar a localização e o número de animais para saber como funciona o atendimento?"
+  },
+  {
+    "slug": "cebola-carreteiro",
+    "nome": "Cebola Carreteiro",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992714222"
+    ],
+    "oferta": [
+      "Arroz carreteiro feito no fogo",
+      "Buffet de eventos"
+    ],
+    "instagram": "https://www.instagram.com/cebolacarreteiro/",
+    "foto": "/marcas-zap/setores/comida-caseira.webp",
+    "resumo": "O Cebola Carreteiro prepara arroz carreteiro no fogo, ao vivo, em casamentos, aniversários, formaturas e eventos de empresas. Ao pedir orçamento, informe a data, o local e o número de convidados.",
+    "atividade": "Buffet de arroz carreteiro",
+    "acao": "Pedir orçamento para evento",
+    "mensagem": "Olá, Cebola Carreteiro! Gostaria de um orçamento de arroz carreteiro para um evento. Posso informar a data, o local e o número de convidados?"
   },
   {
     "slug": "center-digital",
@@ -2261,6 +2472,27 @@
     "foto": "/marcas-zap/setores/taxi.webp",
     "acao": "Consultar corrida para Goiânia",
     "mensagem": "Olá, César! Gostaria de consultar uma corrida entre Piracanjuba e Goiânia. Posso enviar a data e os locais de embarque e desembarque para saber valor e disponibilidade?"
+  },
+  {
+    "slug": "cfc-campos",
+    "nome": "CFC Campos",
+    "categoria": "Educação",
+    "setor": "Educação",
+    "telefones": [
+      "5564993160192"
+    ],
+    "oferta": [
+      "Primeira habilitação",
+      "Mudança de categoria C, D e E",
+      "Revalidação da CNH",
+      "CNH definitiva"
+    ],
+    "instagram": "https://www.instagram.com/cfccampospba/",
+    "foto": "/marcas-zap/setores/autoescola.webp",
+    "resumo": "O CFC Campos é uma autoescola em Piracanjuba para primeira habilitação e mudança de categoria para C, D e E. Informe no WhatsApp a categoria que pretende tirar.",
+    "atividade": "Autoescola",
+    "acao": "Consultar sobre habilitação",
+    "mensagem": "Olá, CFC Campos! Quero tirar minha habilitação. Quais são as etapas e os documentos necessários para começar?"
   },
   {
     "slug": "cia-da-limpeza",
@@ -2497,6 +2729,24 @@
     "mensagem": "Olá, Closet Outlet! Estou procurando roupa feminina. Posso informar o tamanho e o tipo de peça para conhecer as opções disponíveis?"
   },
   {
+    "slug": "closet-raquel-silva",
+    "nome": "Closet Raquel Silva",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992215492"
+    ],
+    "oferta": [
+      "Moda feminina"
+    ],
+    "instagram": "https://www.instagram.com/closet_raquelsilva/",
+    "foto": "/marcas-zap/setores/moda.webp",
+    "resumo": "A Closet Raquel Silva é uma loja de moda feminina em Piracanjuba, localizada ao lado da lotérica. Informe o tamanho e o tipo de peça que procura para consultar as opções disponíveis.",
+    "atividade": "Moda feminina",
+    "acao": "Consultar peças disponíveis",
+    "mensagem": "Olá, Closet Raquel Silva! Estou procurando uma peça de moda feminina. Posso informar o tamanho e o estilo para conhecer as opções disponíveis?"
+  },
+  {
     "slug": "clube-de-tiro-tactical-shooting",
     "nome": "Clube de tiro tactical shooting",
     "categoria": "Esportes",
@@ -2707,6 +2957,27 @@
     "atividade": "Informática",
     "acao": "Consultar a loja",
     "mensagem": "Olá, Conexão Informática! Gostaria de saber quais produtos e serviços de informática vocês oferecem. Posso informar o modelo do meu equipamento?"
+  },
+  {
+    "slug": "confeitaria-com-amor-carina",
+    "nome": "Confeitaria Com Amor, Carina",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5562999481562"
+    ],
+    "oferta": [
+      "Cone trufado",
+      "Bolo no pote",
+      "Pudim e mousse",
+      "Bombons e trufas"
+    ],
+    "instagram": "https://www.instagram.com/comamorcarina/",
+    "foto": "/marcas-zap/setores/bolos-e-doces.webp",
+    "resumo": "A Confeitaria Com Amor, Carina faz doces por encomenda em Piracanjuba, como cone trufado, bolo no pote, pudim, mousse, bombons e trufas. Ao encomendar, informe o doce, a quantidade e a data desejada.",
+    "atividade": "Confeitaria",
+    "acao": "Encomendar doces",
+    "mensagem": "Olá, Confeitaria Com Amor! Gostaria de encomendar doces. Quais sabores estão disponíveis e com quanto tempo de antecedência preciso pedir?"
   },
   {
     "slug": "confeitaria-mais-ki-sabor",
@@ -3276,6 +3547,42 @@
     "mensagem": "Oi, Vanessa! Gostaria de conhecer os doces da Doce Gourmet. Quais opções e valores estão disponíveis?"
   },
   {
+    "slug": "doce-sonho-pegue-e-monte",
+    "nome": "Doce Sonho Pegue e Monte",
+    "categoria": "Serviços Gerais",
+    "setor": "Serviços Gerais",
+    "telefones": [
+      "5562993232377"
+    ],
+    "instagram": "https://www.instagram.com/doce_sonho_pegue_monte/",
+    "foto": "/marcas-zap/setores/decoracao-de-festa.webp",
+    "resumo": "A Doce Sonho trabalha com decoração de festas no formato pegue e monte, em Piracanjuba. Ao pedir orçamento, informe a data da festa e o tema que deseja.",
+    "atividade": "Decoração pegue e monte",
+    "acao": "Pedir orçamento de decoração",
+    "mensagem": "Olá, Doce Sonho! Gostaria de um orçamento de decoração pegue e monte para uma festa. Posso informar a data e o tema desejado?"
+  },
+  {
+    "slug": "doces-iracemas",
+    "nome": "Doces Iracemas",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5571988632788"
+    ],
+    "oferta": [
+      "Doces caseiros",
+      "Compotas",
+      "Geleias",
+      "Conservas"
+    ],
+    "instagram": "https://www.instagram.com/docesiracemas/",
+    "foto": "/marcas-zap/setores/doce-caseiro.webp",
+    "resumo": "A Doces Iracemas produz doces caseiros feitos à mão em Piracanjuba, além de compotas, geleias e conservas, pensados também como lembrança da cidade. Informe a quantidade e se o pedido é para presente.",
+    "atividade": "Doces caseiros e compotas",
+    "acao": "Consultar doces disponíveis",
+    "mensagem": "Olá, Doces Iracemas! Quais doces, compotas e geleias estão disponíveis? Gostaria de montar um presente e posso informar a quantidade."
+  },
+  {
     "slug": "doces-sitio-wr",
     "nome": "Doces Sítio WR",
     "categoria": "Alimentação",
@@ -3399,6 +3706,25 @@
     "mensagem": "Olá, Dr. Brunno! Gostaria de saber como agendar um atendimento veterinário em Piracanjuba. Quais horários e locais estão disponíveis?"
   },
   {
+    "slug": "dr-constroi",
+    "nome": "Dr. Constrói",
+    "categoria": "Imobiliário",
+    "setor": "Imobiliário",
+    "telefones": [
+      "5562992527289"
+    ],
+    "oferta": [
+      "Construção de imóveis",
+      "Venda de imóveis"
+    ],
+    "instagram": "https://www.instagram.com/dr.constroi/",
+    "foto": "/marcas-zap/setores/chaves-de-imovel.webp",
+    "resumo": "O Dr. Constrói trabalha com construção e venda de imóveis em Piracanjuba. Ao fazer contato, informe o tipo de imóvel que procura, a região de interesse e a forma de pagamento pretendida.",
+    "atividade": "Construção e venda de imóveis",
+    "acao": "Consultar imóveis à venda",
+    "mensagem": "Olá, Dr. Constrói! Gostaria de conhecer os imóveis disponíveis para venda. Posso informar o tipo de imóvel e a região que procuro?"
+  },
+  {
     "slug": "dr-djorgenes-tiburcio-de-jesus-advogado-para-o-agronegocio",
     "nome": "Dr. Djorgenes Tiburcio de Jesus - Advogado para o Agronegócio",
     "categoria": "Advogados",
@@ -3419,6 +3745,27 @@
     "atividade": "Advocacia para o agronegócio",
     "acao": "Agendar consulta jurídica",
     "mensagem": "Olá, Dr. Djorgenes! Gostaria de agendar uma consulta sobre uma questão jurídica ligada à atividade rural. Como funciona o atendimento?"
+  },
+  {
+    "slug": "dr-gustavo-queiroz-facetas-em-resina",
+    "nome": "Dr. Gustavo Queiroz Facetas em Resina",
+    "categoria": "Saúde",
+    "setor": "Saúde",
+    "telefones": [
+      "5562986411403"
+    ],
+    "oferta": [
+      "Facetas em resina",
+      "Estética do sorriso",
+      "Reabilitação do sorriso",
+      "Clínica geral"
+    ],
+    "instagram": "https://www.instagram.com/drgustavo.rqueiroz/",
+    "foto": "/marcas-zap/setores/odontologia.webp",
+    "resumo": "O Dr. Gustavo Queiroz é cirurgião-dentista em Piracanjuba e atua com clínica geral, estética e reabilitação do sorriso, incluindo facetas em resina. A avaliação é agendada pelo WhatsApp.",
+    "atividade": "Odontologia estética",
+    "acao": "Agendar uma avaliação",
+    "mensagem": "Olá, Dr. Gustavo! Gostaria de agendar uma avaliação odontológica. Quais horários estão disponíveis?"
   },
   {
     "slug": "dr-jaime-junior",
@@ -3462,6 +3809,25 @@
     "atividade": "Odontologia",
     "acao": "Consultar horário com Dr. Pedro",
     "mensagem": "Olá, Dr. Pedro! Gostaria de consultar um horário para atendimento odontológico. Como funciona o agendamento em Piracanjuba?"
+  },
+  {
+    "slug": "dra-ana-carla-ribeiro-odontopediatria",
+    "nome": "Dra. Ana Carla Ribeiro Odontopediatria",
+    "categoria": "Saúde",
+    "setor": "Saúde",
+    "telefones": [
+      "5564992071149"
+    ],
+    "oferta": [
+      "Odontopediatria",
+      "Ortodontia"
+    ],
+    "instagram": "https://www.instagram.com/dra.anacarlaribeiro/",
+    "foto": "/marcas-zap/setores/odontologia.webp",
+    "resumo": "A Dra. Ana Carla Ribeiro trabalha com odontopediatria e ortodontia e atende em Piracanjuba, Goiânia e Cristianópolis. Ao agendar, informe a idade do paciente e o motivo da consulta.",
+    "atividade": "Odontopediatria e ortodontia",
+    "acao": "Agendar uma consulta",
+    "mensagem": "Olá, Dra. Ana Carla! Gostaria de agendar uma consulta em Piracanjuba. Posso informar a idade do paciente e o motivo da consulta?"
   },
   {
     "slug": "dra-canal-odontologia",
@@ -3603,6 +3969,21 @@
     "atividade": "Drogaria",
     "acao": "Consultar produto ou serviço",
     "mensagem": "Olá, Drogaria Central! Gostaria de verificar a disponibilidade de um produto ou serviço na unidade da Rua Dom Pedro II. Como posso consultar?"
+  },
+  {
+    "slug": "drogaria-do-povo",
+    "nome": "Drogaria do Povo",
+    "categoria": "Farmácia e Drogaria",
+    "setor": "Farmácia e Drogaria",
+    "telefones": [
+      "5564992180444"
+    ],
+    "instagram": "https://www.instagram.com/povo_drogaria/",
+    "foto": "/marcas-zap/setores/farmacia.webp",
+    "resumo": "A Drogaria do Povo é uma farmácia em Piracanjuba, acima do Posto Central de Saúde. Pelo WhatsApp, informe o nome e a dosagem do medicamento para consultar a disponibilidade.",
+    "atividade": "Farmácia e drogaria",
+    "acao": "Consultar um medicamento",
+    "mensagem": "Olá, Drogaria do Povo! Gostaria de saber se vocês têm um medicamento disponível. Posso informar o nome e a dosagem?"
   },
   {
     "slug": "drogaria-farmavidda",
@@ -3852,6 +4233,25 @@
     "foto": "/marcas-zap/setores/encomendas.webp",
     "acao": "Consultar uma encomenda",
     "mensagem": "Olá, Elenilton! Gostaria de uma informação sobre a entrega de uma encomenda em Piracanjuba. Que dados são necessários para consultar o atendimento?"
+  },
+  {
+    "slug": "eletro-car-auto-eletrica",
+    "nome": "Eletro Car Auto Elétrica",
+    "categoria": "Automotivo",
+    "setor": "Automotivo",
+    "telefones": [
+      "5564993264893"
+    ],
+    "oferta": [
+      "Auto elétrica",
+      "Aplicação de insulfilm"
+    ],
+    "instagram": "https://www.instagram.com/eletrocar_auto_eletrica_/",
+    "foto": "/marcas-zap/setores/bateria.webp",
+    "resumo": "A Eletro Car Auto Elétrica atende em Piracanjuba com serviços de auto elétrica e aplicação de insulfilm. Ao consultar, informe o modelo e o ano do veículo.",
+    "atividade": "Auto elétrica e insulfilm",
+    "acao": "Consultar serviço no veículo",
+    "mensagem": "Olá, Eletro Car! Gostaria de consultar um serviço de auto elétrica ou de insulfilm. Posso informar o modelo e o ano do veículo para saber como agendar?"
   },
   {
     "slug": "eletrolucc-montagens-eletricas-e-serralheria",
@@ -4310,6 +4710,26 @@
     "mensagem": "Olá, Estética Cássia! Gostaria de conhecer os serviços disponíveis e saber como agendar um horário."
   },
   {
+    "slug": "estilo-modas-tecidos-e-aviamentos",
+    "nome": "Estilo Modas Tecidos e Aviamentos",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992316052"
+    ],
+    "oferta": [
+      "Tecidos",
+      "Aviamentos"
+    ],
+    "endereco": "Rua Dom Pedro II, 790, Piracanjuba - GO",
+    "instagram": "https://www.instagram.com/estilomodaspba/",
+    "foto": "/marcas-zap/setores/costura-na-maquina.webp",
+    "resumo": "A Estilo Modas é uma loja de tecidos e aviamentos na Rua Dom Pedro II, em Piracanjuba. Ao consultar, informe o tipo de tecido, a cor e a metragem de que precisa.",
+    "atividade": "Tecidos e aviamentos",
+    "acao": "Consultar tecidos e aviamentos",
+    "mensagem": "Olá, Estilo Modas! Estou procurando tecidos e aviamentos. Posso informar o tipo de tecido, a cor e a metragem para saber o que está disponível?"
+  },
+  {
     "slug": "estoflex",
     "nome": "Estoflex",
     "categoria": "Móveis e Decoração",
@@ -4380,6 +4800,21 @@
     "mensagem": "Olá, Evolut! Encontrei seu contato no guia de Piracanjuba e gostaria de conhecer o atendimento comercial. Quais produtos ou serviços vocês oferecem?"
   },
   {
+    "slug": "exattus-contabilidade",
+    "nome": "Exattus Contabilidade",
+    "categoria": "Serviços Especializados",
+    "setor": "Serviços Especializados",
+    "telefones": [
+      "5564992213470"
+    ],
+    "instagram": "https://www.instagram.com/exattuscont/",
+    "foto": "/marcas-zap/setores/escritorio.webp",
+    "resumo": "A Exattus Contabilidade presta serviços contábeis para empresários em Piracanjuba. Ao entrar em contato, conte qual é o tipo de negócio e o serviço contábil de que precisa.",
+    "atividade": "Escritório de contabilidade",
+    "acao": "Consultar serviços contábeis",
+    "mensagem": "Olá, Exattus! Gostaria de conhecer os serviços contábeis para minha empresa. Posso explicar o tipo de negócio e o que preciso?"
+  },
+  {
     "slug": "excell-celulares",
     "nome": "Excell Celulares",
     "categoria": "Tecnologia",
@@ -4394,6 +4829,25 @@
     "atividade": "Celulares e informática",
     "acao": "Consultar celular ou item de informática",
     "mensagem": "Olá, Excell! Gostaria de consultar um celular ou item de informática. Como verifico os modelos e valores disponíveis na loja?"
+  },
+  {
+    "slug": "expresso-vidros-e-aluminios",
+    "nome": "Expresso Vidros e Alumínios",
+    "categoria": "Materiais de Construção",
+    "setor": "Materiais de Construção",
+    "telefones": [
+      "5564999196697"
+    ],
+    "oferta": [
+      "Portas",
+      "Janelas"
+    ],
+    "instagram": "https://www.instagram.com/expressovidros/",
+    "foto": "/marcas-zap/setores/trabalho-em-vidro.webp",
+    "resumo": "A Expresso Vidros e Alumínios atende em Piracanjuba com variedade de portas e janelas. Ao consultar, informe as medidas do vão e o tipo de peça que procura.",
+    "atividade": "Vidros e alumínios",
+    "acao": "Consultar portas e janelas",
+    "mensagem": "Olá, Expresso Vidros! Estou procurando uma porta ou janela. Posso enviar as medidas do vão para conhecer as opções disponíveis?"
   },
   {
     "slug": "fabi-bronze",
@@ -4414,6 +4868,22 @@
     "atividade": "Bronzeamento natural",
     "acao": "Agendar sessão de bronzeamento",
     "mensagem": "Olá, Fabi Bronze! Gostaria de fazer um bronzeamento natural. Quais datas e horários estão disponíveis na agenda?"
+  },
+  {
+    "slug": "faculdade-de-piracanjuba-fap",
+    "nome": "Faculdade de Piracanjuba (FAP)",
+    "categoria": "Educação",
+    "setor": "Educação",
+    "telefones": [
+      "5562992244058"
+    ],
+    "instagram": "https://www.instagram.com/faculdadefap/",
+    "site": "https://www.fapiracanjuba.edu.br",
+    "foto": "/marcas-zap/setores/escola.webp",
+    "resumo": "A Faculdade de Piracanjuba (FAP) é uma instituição de ensino superior em Piracanjuba. Pelo WhatsApp, você pode consultar os cursos oferecidos e as formas de ingresso.",
+    "atividade": "Faculdade",
+    "acao": "Consultar cursos e ingresso",
+    "mensagem": "Olá, FAP! Gostaria de saber quais cursos estão disponíveis e como funciona o processo de ingresso."
   },
   {
     "slug": "farmacia-bem-estar",
@@ -4575,6 +5045,26 @@
     "mensagem": "Olá, Ferragista Pouso Alto! Gostaria de consultar a disponibilidade de um material. Posso enviar a lista com as quantidades?"
   },
   {
+    "slug": "fina-flor-moda-feminina",
+    "nome": "Fina Flor Moda Feminina",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992168706"
+    ],
+    "oferta": [
+      "Moda feminina multimarcas",
+      "Tamanhos 36 ao 52",
+      "Envio de peças"
+    ],
+    "instagram": "https://www.instagram.com/finaflormodaf/",
+    "foto": "/marcas-zap/setores/moda.webp",
+    "resumo": "A Fina Flor é uma loja multimarcas de moda feminina em Piracanjuba, com peças do 36 ao 52, e também faz envios. Informe o tamanho e o tipo de peça que procura.",
+    "atividade": "Moda feminina multimarcas",
+    "acao": "Consultar peças por tamanho",
+    "mensagem": "Olá, Fina Flor! Estou procurando uma peça de roupa. Posso informar meu tamanho e o estilo que procuro para conhecer as opções disponíveis?"
+  },
+  {
     "slug": "fios-de-casa",
     "nome": "Fios de Casa",
     "categoria": "Móveis e Decoração",
@@ -4621,6 +5111,26 @@
     "mensagem": "Olá, Fisio Saude! Gostaria de agendar um atendimento. Posso explicar se procuro pilates, fisioterapia ou RPG para ver os horários disponíveis?"
   },
   {
+    "slug": "floradecor-festas",
+    "nome": "Flora'Decor Festas",
+    "categoria": "Serviços Gerais",
+    "setor": "Serviços Gerais",
+    "telefones": [
+      "5562993758962"
+    ],
+    "oferta": [
+      "Kits para festa",
+      "Decoração adulta",
+      "Decoração infantil"
+    ],
+    "instagram": "https://www.instagram.com/floradecor.marcelafestas/",
+    "foto": "/marcas-zap/setores/decoracao-de-festa.webp",
+    "resumo": "A Flora'Decor faz decoração de festas adultas e infantis e monta kits para festa em Piracanjuba. Ao pedir orçamento, informe a data, o tema e o tipo de festa.",
+    "atividade": "Decoração de festas",
+    "acao": "Pedir orçamento de decoração",
+    "mensagem": "Olá, Flora'Decor! Gostaria de um orçamento de decoração. Posso informar a data, o tema e o tipo de festa?"
+  },
+  {
     "slug": "foca-auto-mecanica",
     "nome": "Foca Auto Mecânica",
     "categoria": "Automotivo",
@@ -4662,6 +5172,26 @@
     "atividade": "Bolos",
     "acao": "Consultar um bolo com Cida",
     "mensagem": "Oi, Cida! Gostaria de consultar um bolo para uma ocasião. Quais sabores e tamanhos estão disponíveis e como faço para verificar uma data?"
+  },
+  {
+    "slug": "forty-agronegocios",
+    "nome": "Forty Agronegócios",
+    "categoria": "Agro",
+    "setor": "Agro",
+    "telefones": [
+      "5564999833349"
+    ],
+    "oferta": [
+      "Ferramentas",
+      "Produtos agrícolas",
+      "Medicamentos para animais"
+    ],
+    "instagram": "https://www.instagram.com/fortyagronegocios/",
+    "foto": "/marcas-zap/setores/agro.webp",
+    "resumo": "A Forty Agronegócios, em Piracanjuba, vende ferramentas, produtos agrícolas e medicamentos para animais. Ao consultar, informe o nome do produto e a quantidade de que precisa.",
+    "atividade": "Loja agropecuária",
+    "acao": "Consultar um produto",
+    "mensagem": "Olá, Forty! Gostaria de consultar a disponibilidade de um produto. Posso enviar o nome do item e a quantidade que procuro?"
   },
   {
     "slug": "fran-martins-fotografia",
@@ -5397,6 +5927,27 @@
     "mensagem": "Olá, Home Vet! Gostaria de agendar um atendimento a domicílio para meu pet. Posso informar a espécie e o que ele está apresentando?"
   },
   {
+    "slug": "hortifruti-dona-xica",
+    "nome": "Hortifruti Dona Xica",
+    "categoria": "Supermercados",
+    "setor": "Supermercados",
+    "telefones": [
+      "5564992819752"
+    ],
+    "oferta": [
+      "Frutas",
+      "Legumes",
+      "Especiarias e pimentas",
+      "Temperos verdes"
+    ],
+    "instagram": "https://www.instagram.com/hortifrutidonaxica/",
+    "foto": "/marcas-zap/setores/frutas-e-legumes.webp",
+    "resumo": "O Hortifruti Dona Xica vende frutas em Piracanjuba, além de especiarias, legumes e temperos como alho, cebola, batata, cenoura e cheiro-verde. Pelo WhatsApp, consulte o que está disponível no dia.",
+    "atividade": "Hortifrúti",
+    "acao": "Consultar frutas e legumes",
+    "mensagem": "Olá, Dona Xica! Quais frutas, legumes e temperos estão disponíveis hoje?"
+  },
+  {
     "slug": "hospital-sao-vicente-de-paulo-de-piracanjuba",
     "nome": "Hospital São Vicente de Paulo de Piracanjuba",
     "categoria": "Saúde",
@@ -5666,6 +6217,26 @@
     "mensagem": "Olá, Instituto Andreaza! Gostaria de agendar uma consulta oftalmológica. Quais são os horários disponíveis?"
   },
   {
+    "slug": "instituto-ressignificar",
+    "nome": "Instituto Ressignificar",
+    "categoria": "Saúde",
+    "setor": "Saúde",
+    "telefones": [
+      "5564992428429"
+    ],
+    "oferta": [
+      "Atendimento multiprofissional",
+      "Avaliação em neurodesenvolvimento",
+      "Aprendizagem"
+    ],
+    "instagram": "https://www.instagram.com/instituto_ressignificar/",
+    "foto": "/marcas-zap/setores/saude.webp",
+    "resumo": "O Instituto Ressignificar é uma clínica multiprofissional especializada em neurodesenvolvimento e aprendizagem, com atendimento em Piracanjuba e Bela Vista. Pelo WhatsApp, é possível agendar uma avaliação.",
+    "atividade": "Clínica multiprofissional",
+    "acao": "Agendar uma avaliação",
+    "mensagem": "Olá, Instituto Ressignificar! Gostaria de agendar uma avaliação em Piracanjuba. Como funciona o atendimento e quais horários estão disponíveis?"
+  },
+  {
     "slug": "intacta-ambientes-planejados",
     "nome": "Intacta Ambientes Planejados",
     "categoria": "Móveis e Decoração",
@@ -5853,6 +6424,21 @@
     "mensagem": "Olá, JB Bar! Quais lanches estão disponíveis hoje e como funciona a entrega?"
   },
   {
+    "slug": "je-lava-car",
+    "nome": "JE Lava Car",
+    "categoria": "Automotivo",
+    "setor": "Automotivo",
+    "telefones": [
+      "5564993422118"
+    ],
+    "instagram": "https://www.instagram.com/je_lava_car__/",
+    "foto": "/marcas-zap/setores/lavagem-automotiva.webp",
+    "resumo": "O JE Lava Car é um lava jato em Piracanjuba, em frente ao Lago Novo. Ao chamar no WhatsApp, informe o modelo do veículo e o tipo de lavagem que deseja.",
+    "atividade": "Lava jato",
+    "acao": "Agendar uma lavagem",
+    "mensagem": "Olá, JE Lava Car! Gostaria de lavar meu veículo. Posso informar o modelo e o tipo de lavagem para verificar um horário?"
+  },
+  {
     "slug": "jks-estofados",
     "nome": "Jks estofados",
     "categoria": "Móveis e Decoração",
@@ -5909,6 +6495,26 @@
     "atividade": "Engenharia civil",
     "acao": "Conversar com o engenheiro",
     "mensagem": "Olá, João! Gostaria de consultar um serviço de engenharia civil. Que informações sobre o imóvel e a etapa da obra ajudam na primeira conversa?"
+  },
+  {
+    "slug": "joao-marcos-vieira-psicologo",
+    "nome": "João Marcos Vieira Psicólogo",
+    "categoria": "Saúde",
+    "setor": "Saúde",
+    "telefones": [
+      "5562994458430"
+    ],
+    "oferta": [
+      "Psicoterapia",
+      "Avaliação neuropsicológica",
+      "Atendimento online"
+    ],
+    "instagram": "https://www.instagram.com/joaomarcosvieira.psi/",
+    "foto": "/marcas-zap/setores/poltronas-para-conversa.webp",
+    "resumo": "João Marcos Vieira é psicólogo e atua com psicoterapia e avaliação neuropsicológica, com atendimento presencial e online. No WhatsApp, diga se procura terapia ou avaliação.",
+    "atividade": "Psicologia e neuropsicologia",
+    "acao": "Agendar atendimento",
+    "mensagem": "Olá, João Marcos! Gostaria de saber como agendar um atendimento. É possível escolher entre presencial e online?"
   },
   {
     "slug": "joelinho-taxista",
@@ -6125,6 +6731,42 @@
     "mensagem": "Olá, Jujuba! Quero escolher uma roupa infantil ou juvenil. Como consulto os modelos disponíveis para a idade e o tamanho que procuro?"
   },
   {
+    "slug": "julia-costa-maquiadora",
+    "nome": "Júlia Costa Maquiadora",
+    "categoria": "Beleza e Estética",
+    "setor": "Beleza e Estética",
+    "telefones": [
+      "5564993289799"
+    ],
+    "oferta": [
+      "Maquiagem"
+    ],
+    "instagram": "https://www.instagram.com/byjuliacostaa/",
+    "foto": "/marcas-zap/setores/maquiagem.webp",
+    "resumo": "Júlia Costa é maquiadora em Piracanjuba e atende na Clínica Essência. Ao agendar pelo WhatsApp, informe a data, o horário desejado e a ocasião da maquiagem.",
+    "atividade": "Maquiagem",
+    "acao": "Agendar uma maquiagem",
+    "mensagem": "Olá, Júlia Costa! Gostaria de agendar uma maquiagem. Posso informar a data e a ocasião para verificar a disponibilidade?"
+  },
+  {
+    "slug": "julia-gomes-makeup",
+    "nome": "Júlia Gomes Makeup",
+    "categoria": "Beleza e Estética",
+    "setor": "Beleza e Estética",
+    "telefones": [
+      "5564993200581"
+    ],
+    "oferta": [
+      "Maquiagem profissional"
+    ],
+    "instagram": "https://www.instagram.com/studio_julia_makeup/",
+    "foto": "/marcas-zap/setores/maquiagem.webp",
+    "resumo": "Júlia Gomes Makeup faz maquiagem profissional em Piracanjuba. Ao consultar a agenda pelo WhatsApp, informe a data e o horário do evento e o tipo de maquiagem desejada.",
+    "atividade": "Maquiagem profissional",
+    "acao": "Consultar agenda de maquiagem",
+    "mensagem": "Olá, Júlia Gomes Makeup! Gostaria de agendar uma maquiagem. Posso informar a data e o horário do evento para saber se há disponibilidade?"
+  },
+  {
     "slug": "junior-cabeleireiros",
     "nome": "Junior cabeleireiros",
     "categoria": "Beleza e Estética",
@@ -6295,6 +6937,25 @@
     "mensagem": "Olá, Kênia Cris! Gostaria de conhecer os modelos de moda evangélica feminina disponíveis. Como consulto as peças para o meu tamanho e a ocasião que tenho em mente?"
   },
   {
+    "slug": "khadija-moda-feminina",
+    "nome": "Khadija Moda Feminina",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992430262"
+    ],
+    "oferta": [
+      "Moda feminina",
+      "Tamanhos do P ao plus size"
+    ],
+    "instagram": "https://www.instagram.com/khadijamodapiracanjuba/",
+    "foto": "/marcas-zap/setores/moda.webp",
+    "resumo": "A Khadija Moda Feminina trabalha com moda feminina para várias ocasiões, em tamanhos do P ao plus size, em Piracanjuba. Informe o tamanho e a ocasião para consultar as peças disponíveis.",
+    "atividade": "Moda feminina",
+    "acao": "Consultar peças por tamanho",
+    "mensagem": "Olá, Khadija! Estou procurando uma peça de roupa. Posso informar o tamanho e a ocasião para conhecer as opções disponíveis?"
+  },
+  {
     "slug": "kibarlana",
     "nome": "Kibarlana",
     "categoria": "Alimentação",
@@ -6455,6 +7116,24 @@
     "atividade": "Negócios imobiliários",
     "acao": "Consultar sobre um imóvel",
     "mensagem": "Olá, Laeste Negão! Tenho interesse em comprar ou vender um imóvel. Posso explicar o que procuro para conversarmos?"
+  },
+  {
+    "slug": "lafer-doces-personalizados",
+    "nome": "Lafer Doces Personalizados",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992543007"
+    ],
+    "oferta": [
+      "Doces personalizados para festas"
+    ],
+    "instagram": "https://www.instagram.com/karol.lafferdoces/",
+    "foto": "/marcas-zap/setores/bolos-e-doces.webp",
+    "resumo": "A Lafer Doces Personalizados faz doces personalizados para festas em Piracanjuba, sob encomenda. Ao encomendar, informe a data do evento, o tema da festa e a quantidade de doces.",
+    "atividade": "Doces personalizados",
+    "acao": "Encomendar doces para festa",
+    "mensagem": "Olá, Lafer Doces! Gostaria de encomendar doces personalizados para uma festa. Posso informar a data, o tema e a quantidade que preciso?"
   },
   {
     "slug": "lais-reis",
@@ -6648,6 +7327,24 @@
     "mensagem": "Olá, Leonardo! Preciso de um serviço de pintura. Como envio uma foto da superfície, as medidas aproximadas e o bairro para consultar o orçamento?"
   },
   {
+    "slug": "leticia-araujo-confeitaria",
+    "nome": "Letícia Araújo Confeitaria",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5562992836604"
+    ],
+    "oferta": [
+      "Bolos artesanais confeitados"
+    ],
+    "instagram": "https://www.instagram.com/leticiaaraujoconfeitaria_/",
+    "foto": "/marcas-zap/setores/bolos-e-doces.webp",
+    "resumo": "A Letícia Araújo Confeitaria faz bolos artesanais confeitados para diversas ocasiões em Piracanjuba. Ao encomendar, informe a data, o número de pessoas e o tema desejado.",
+    "atividade": "Confeitaria",
+    "acao": "Encomendar um bolo",
+    "mensagem": "Olá, Letícia Araújo Confeitaria! Gostaria de encomendar um bolo confeitado. Posso informar a data, o número de pessoas e o tema para conhecer as opções?"
+  },
+  {
     "slug": "lima-amil-imoveis",
     "nome": "Lima Amil Imóveis",
     "categoria": "Imobiliário",
@@ -6681,6 +7378,27 @@
     "atividade": "Joias e bijuterias",
     "acao": "Consultar joias e bijuterias",
     "mensagem": "Oi, Livian! Gostaria de conhecer as peças disponíveis e saber os preços."
+  },
+  {
+    "slug": "lj-lanches",
+    "nome": "LJ Lanches",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992374176"
+    ],
+    "oferta": [
+      "Sanduíches",
+      "Pizzas",
+      "Saladas",
+      "Sucos"
+    ],
+    "instagram": "https://www.instagram.com/ljlaanches/",
+    "foto": "/marcas-zap/setores/lanche-na-mesa.webp",
+    "resumo": "A LJ Lanches serve sanduíches, pizzas, saladas, cremes e sucos. Fica no Centro de Piracanjuba, em frente ao antigo Colégio Dom Emanuel. Pelo WhatsApp, é possível consultar o cardápio.",
+    "atividade": "Lanchonete e pizzaria",
+    "acao": "Fazer um pedido",
+    "mensagem": "Olá, LJ Lanches! Quais sanduíches e pizzas estão disponíveis no cardápio hoje?"
   },
   {
     "slug": "locacao-de-maquinas-pesadas",
@@ -6817,6 +7535,26 @@
     "atividade": "Loja de vestuário",
     "acao": "Consultar roupas na Tereza Rita",
     "mensagem": "Olá, Loja Tereza Rita! Gostaria de consultar uma peça de roupa. Como verifico os modelos e tamanhos disponíveis na loja?"
+  },
+  {
+    "slug": "loja-tititi-odete-moura",
+    "nome": "Loja Tititi (Odete Moura)",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992905699"
+    ],
+    "oferta": [
+      "Roupas adulto",
+      "Roupas infantis e infantojuvenis",
+      "Calçados"
+    ],
+    "instagram": "https://www.instagram.com/lojatititi/",
+    "foto": "/marcas-zap/setores/moda.webp",
+    "resumo": "A Loja Tititi vende roupas e calçados nas linhas adulto, infantil e infantojuvenil, em Piracanjuba. Informe o tamanho e o tipo de peça para consultar as opções disponíveis.",
+    "atividade": "Roupas e calçados",
+    "acao": "Consultar peças por tamanho",
+    "mensagem": "Olá, Loja Tititi! Estou procurando roupas ou calçados. Posso informar o tamanho e o tipo de peça para conhecer as opções disponíveis?"
   },
   {
     "slug": "loja-zema",
@@ -6974,6 +7712,45 @@
     "mensagem": "Olá, Lucas Arantes Arquitetura! Gostaria de conversar sobre um projeto. Posso contar o tipo de imóvel e o que pretendo fazer?"
   },
   {
+    "slug": "lucelia-lingerie-e-presentes",
+    "nome": "Lucélia Lingerie e Presentes",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992231960"
+    ],
+    "oferta": [
+      "Lingerie",
+      "Presentes",
+      "Entregas"
+    ],
+    "instagram": "https://www.instagram.com/lucelia_lingerie_presentes/",
+    "foto": "/marcas-zap/setores/moda.webp",
+    "resumo": "A Lucélia Lingerie e Presentes é uma loja online de lingerie e presentes em Piracanjuba, com entregas. Informe o tamanho e o tipo de peça para consultar as opções disponíveis.",
+    "atividade": "Lingerie e presentes",
+    "acao": "Consultar peças e presentes",
+    "mensagem": "Olá, Lucélia! Estou procurando lingerie ou um presente. Posso informar o tamanho e o tipo de peça para conhecer as opções disponíveis?"
+  },
+  {
+    "slug": "ludmilla-daher-fotografia",
+    "nome": "Ludmilla Daher Fotografia",
+    "categoria": "Serviços Especializados",
+    "setor": "Serviços Especializados",
+    "telefones": [
+      "5562982181319"
+    ],
+    "oferta": [
+      "Fotografia atemporal",
+      "Posicionamento de imagem profissional"
+    ],
+    "instagram": "https://www.instagram.com/luddaherfotografia/",
+    "foto": "/marcas-zap/setores/fotografia.webp",
+    "resumo": "A Ludmilla Daher Fotografia atende em Piracanjuba com fotografia atemporal e posicionamento de imagem profissional. Ao pedir orçamento, informe o tipo de sessão e a data desejada.",
+    "atividade": "Fotografia",
+    "acao": "Pedir orçamento de fotografia",
+    "mensagem": "Olá, Ludmilla Daher! Gostaria de um orçamento de fotografia. Posso informar o tipo de sessão e a data que tenho em mente?"
+  },
+  {
     "slug": "luiz-trindade-contabilidade",
     "nome": "Luiz Trindade Contabilidade",
     "categoria": "Serviços Especializados",
@@ -7081,6 +7858,27 @@
     "atividade": "Terraplanagem",
     "acao": "Pedir orçamento de terraplanagem",
     "mensagem": "Olá, Magno Mais Terra! Gostaria de um orçamento de terraplanagem. Posso enviar a localização e as medidas aproximadas do terreno?"
+  },
+  {
+    "slug": "magno-paes-e-doces",
+    "nome": "Magno Pães & Doces",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992746860"
+    ],
+    "oferta": [
+      "Pães",
+      "Doces",
+      "Restaurante",
+      "Lanchonete"
+    ],
+    "instagram": "https://www.instagram.com/magno_paes_e_doces/",
+    "foto": "/marcas-zap/setores/quitandas-na-cesta.webp",
+    "resumo": "A Magno Pães & Doces reúne panificadora, restaurante e lanchonete em Piracanjuba. Pelo WhatsApp, consulte os pães e doces disponíveis e as opções do restaurante.",
+    "atividade": "Panificadora e restaurante",
+    "acao": "Consultar pães e doces",
+    "mensagem": "Olá, Magno Pães & Doces! Quais pães e doces vocês têm disponíveis hoje?"
   },
   {
     "slug": "mais-delivery-piracanjuba",
@@ -7334,6 +8132,22 @@
     "mensagem": "Olá, Marka da Paz! Gostaria de conhecer as peças disponíveis. Como posso consultar os modelos e tamanhos que vocês oferecem?"
   },
   {
+    "slug": "marmitex-garcia",
+    "nome": "Marmitex Garcia",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992845318"
+    ],
+    "endereco": "Rua AS-1, Quadra 05, Lote 38, Casa 38 - Setor Aeroporto Sul, Piracanjuba - GO",
+    "instagram": "https://www.instagram.com/marmitex_garciaa/",
+    "foto": "/marcas-zap/setores/marmita-brasileira.webp",
+    "resumo": "A Marmitex Garcia prepara marmitas caseiras na Rua AS-1, no Setor Aeroporto Sul, em Piracanjuba. Ao pedir, consulte o cardápio do dia e informe quantas marmitas deseja.",
+    "atividade": "Marmitas caseiras",
+    "acao": "Pedir uma marmita",
+    "mensagem": "Olá, Marmitex Garcia! Qual é o cardápio de hoje e como faço para pedir uma marmita?"
+  },
+  {
     "slug": "marques-estetica-automotiva",
     "nome": "Marques Estética Automotiva",
     "categoria": "Lavagem e estética automotiva",
@@ -7521,6 +8335,25 @@
     "mensagem": "Olá, MF Baterias! Gostaria de saber qual bateria está disponível para meu veículo. Como envio o modelo e o ano para consultar as opções e os valores?"
   },
   {
+    "slug": "mil-moveis",
+    "nome": "Mil Móveis",
+    "categoria": "Móveis e Decoração",
+    "setor": "Móveis e Decoração",
+    "telefones": [
+      "5564992152027"
+    ],
+    "oferta": [
+      "Móveis",
+      "Eletrodomésticos"
+    ],
+    "instagram": "https://www.instagram.com/milmoveis_piracanjuba/",
+    "foto": "/marcas-zap/setores/poltronas-para-conversa.webp",
+    "resumo": "A Mil Móveis é uma loja de móveis e eletrodomésticos em Piracanjuba. Ao consultar um produto, informe o tipo de móvel ou aparelho e as medidas do espaço onde ele vai ficar.",
+    "atividade": "Móveis e eletrodomésticos",
+    "acao": "Consultar móveis e eletros",
+    "mensagem": "Olá, Mil Móveis! Estou procurando um móvel ou eletrodoméstico. Posso informar o que preciso e as medidas do espaço para conhecer as opções disponíveis?"
+  },
+  {
     "slug": "milky-moo",
     "nome": "Milky Moo",
     "categoria": "Alimentação",
@@ -7664,6 +8497,26 @@
     "atividade": "Açaí e sorvetes",
     "acao": "Consultar açaí e sorvetes",
     "mensagem": "Oi, Moranguinho! Quais são as opções de açaí e os sabores de sorvete disponíveis hoje? Gostaria de saber os tamanhos e valores."
+  },
+  {
+    "slug": "morena-canela",
+    "nome": "Morena Canela",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992932017"
+    ],
+    "oferta": [
+      "Moda fitness",
+      "Peças em macramé",
+      "Envio para todo o Brasil"
+    ],
+    "instagram": "https://www.instagram.com/morenacanela_pba/",
+    "foto": "/marcas-zap/setores/roupa-para-treino.webp",
+    "resumo": "A Morena Canela é uma loja de Piracanjuba que trabalha com moda fitness e peças em macramé, com envio para todo o Brasil. Ao consultar pelo WhatsApp, informe o tamanho e o tipo de peça que procura.",
+    "atividade": "Moda fitness e macramé",
+    "acao": "Consultar peças por tamanho",
+    "mensagem": "Olá, Morena Canela! Estou procurando roupas fitness. Posso informar o tamanho e o tipo de peça para conhecer as opções disponíveis?"
   },
   {
     "slug": "moto-caldas-honda",
@@ -7820,6 +8673,21 @@
     "mensagem": "Olá, Nadeide! Gostaria de saber quais serviços de unhas você faz e se há horário disponível nesta semana."
   },
   {
+    "slug": "nailza-bortoloti-confeitaria",
+    "nome": "Nailza Bortoloti Confeitaria",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564993469087"
+    ],
+    "instagram": "https://www.instagram.com/nailzabortoloti/",
+    "foto": "/marcas-zap/setores/bolos-e-doces.webp",
+    "resumo": "A Nailza Bortoloti Confeitaria recebe pedidos de confeitaria em Piracanjuba pelo WhatsApp, com opção de delivery. Ao fazer o pedido, informe a data e a quantidade de pessoas.",
+    "atividade": "Confeitaria",
+    "acao": "Fazer um pedido",
+    "mensagem": "Olá, Nailza Bortoloti! Gostaria de fazer um pedido de confeitaria. Posso informar a data e a quantidade de pessoas para conhecer as opções disponíveis?"
+  },
+  {
     "slug": "nanda-makes",
     "nome": "Nanda Makes",
     "categoria": "Maquiagem e beleza",
@@ -7848,6 +8716,25 @@
     "atividade": "Cosméticos",
     "acao": "Consultar cosméticos com Natália",
     "mensagem": "Oi, Natália! Gostaria de consultar um cosmético. Quais opções você tem para o produto que estou procurando e como posso saber o valor?"
+  },
+  {
+    "slug": "nathalia-manicure",
+    "nome": "Nathália Manicure",
+    "categoria": "Beleza e Estética",
+    "setor": "Beleza e Estética",
+    "telefones": [
+      "5564984514976"
+    ],
+    "oferta": [
+      "Manicure",
+      "Pedicure"
+    ],
+    "instagram": "https://www.instagram.com/nathalia_manicure0/",
+    "foto": "/marcas-zap/setores/manicure.webp",
+    "resumo": "Nathália atende como manicure e pedicure em Piracanjuba. Pelo WhatsApp, é possível consultar os serviços e agendar um horário, informando se deseja mãos, pés ou os dois.",
+    "atividade": "Manicure e pedicure",
+    "acao": "Agendar um horário",
+    "mensagem": "Olá, Nathália! Gostaria de agendar um horário para manicure e pedicure. Quais dias e horários estão disponíveis?"
   },
   {
     "slug": "natu-nana",
@@ -7963,6 +8850,24 @@
     "atividade": "Odontologia",
     "acao": "Consultar atendimento odontológico",
     "mensagem": "Olá, Dr. Niwmar! Gostaria de saber como agendar um atendimento odontológico. Quais são os horários e o local de consulta?"
+  },
+  {
+    "slug": "nodetalhe-ambientes-planejados",
+    "nome": "NoDetalhe Ambientes Planejados",
+    "categoria": "Móveis e Decoração",
+    "setor": "Móveis e Decoração",
+    "telefones": [
+      "5564992805932"
+    ],
+    "oferta": [
+      "Móveis planejados"
+    ],
+    "instagram": "https://www.instagram.com/nodetalhe_planejados/",
+    "foto": "/marcas-zap/setores/marcenaria-planejada.webp",
+    "resumo": "A NoDetalhe Ambientes Planejados trabalha com móveis planejados. Ao pedir orçamento, informe o ambiente, as medidas aproximadas e, se puder, envie fotos do espaço.",
+    "atividade": "Móveis planejados",
+    "acao": "Pedir orçamento de móveis",
+    "mensagem": "Olá, NoDetalhe! Gostaria de um orçamento de móveis planejados. Posso enviar as medidas e fotos do ambiente?"
   },
   {
     "slug": "norte-materiais-para-construcao",
@@ -8195,6 +9100,63 @@
     "mensagem": "Olá, Mais Visão! Estou procurando óculos. Posso enviar minha receita para conhecer as opções disponíveis?"
   },
   {
+    "slug": "oticas-vista",
+    "nome": "Óticas Vista",
+    "categoria": "Saúde",
+    "setor": "Saúde",
+    "telefones": [
+      "5564992477725"
+    ],
+    "endereco": "Rua Dr. Pedro Ludovico, 438 - Centro, Piracanjuba - GO",
+    "instagram": "https://www.instagram.com/oticasvistapiracanjuba/",
+    "foto": "/marcas-zap/setores/otica.webp",
+    "resumo": "A Óticas Vista é uma ótica na Rua Dr. Pedro Ludovico, no Centro de Piracanjuba. Ao entrar em contato, informe se já tem receita e o tipo de óculos que procura.",
+    "atividade": "Ótica",
+    "acao": "Consultar opções de óculos",
+    "mensagem": "Olá, Óticas Vista! Tenho uma receita de óculos. Posso enviar uma foto dela para conhecer as opções disponíveis?"
+  },
+  {
+    "slug": "ouro-salgados",
+    "nome": "Ouro Salgados",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992085045"
+    ],
+    "oferta": [
+      "Salgadinhos para festas",
+      "Salgados fritos e assados",
+      "Mini coxinhas",
+      "Mini churros"
+    ],
+    "instagram": "https://www.instagram.com/ourosalgados/",
+    "foto": "/marcas-zap/setores/salgados.webp",
+    "resumo": "A Ouro Salgados produz salgadinhos para festas, fritos e assados, além de mini coxinhas e mini churros. Ao encomendar, informe a data do evento e a quantidade desejada.",
+    "atividade": "Salgados para festas",
+    "acao": "Encomendar salgados",
+    "mensagem": "Olá, Ouro Salgados! Gostaria de encomendar salgadinhos para uma festa. Posso informar a data e a quantidade para conhecer as opções?"
+  },
+  {
+    "slug": "ovos-piracanjuba",
+    "nome": "Ovos Piracanjuba",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5562985361698"
+    ],
+    "oferta": [
+      "Ovos frescos",
+      "Ovos higienizados",
+      "Entrega em casa"
+    ],
+    "instagram": "https://www.instagram.com/ovospiracanjuba/",
+    "foto": "/marcas-zap/setores/avicultura.webp",
+    "resumo": "A Ovos Piracanjuba vende ovos frescos e higienizados, com entrega em casa. Ao fazer o pedido pelo WhatsApp, informe a quantidade desejada e o endereço de entrega.",
+    "atividade": "Venda de ovos",
+    "acao": "Fazer um pedido de ovos",
+    "mensagem": "Olá, Ovos Piracanjuba! Gostaria de pedir ovos com entrega em casa. Quais quantidades estão disponíveis e como funciona a entrega?"
+  },
+  {
     "slug": "palheiros-minotauro",
     "nome": "Palheiros Minotauro",
     "categoria": "Outros",
@@ -8380,6 +9342,26 @@
     "atividade": "Pastelaria",
     "acao": "Consultar recheios de pastel",
     "mensagem": "Oi, Edinho! Quais recheios de pastel estão disponíveis hoje e como faço um pedido?"
+  },
+  {
+    "slug": "pastelaria-cardoso",
+    "nome": "Pastelaria Cardoso",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564993058647"
+    ],
+    "oferta": [
+      "Pastéis",
+      "Marmitex",
+      "Prato feito"
+    ],
+    "instagram": "https://www.instagram.com/cardosoecia__/",
+    "foto": "/marcas-zap/setores/pastel-de-feira.webp",
+    "resumo": "A Pastelaria Cardoso atende em Piracanjuba com pastéis, marmitex e prato feito. Ao fazer o pedido pelo WhatsApp, diga os sabores de pastel ou a opção de refeição que deseja.",
+    "atividade": "Pastelaria e marmitex",
+    "acao": "Fazer um pedido",
+    "mensagem": "Olá, Pastelaria Cardoso! Quais são as opções de pastel e de marmitex disponíveis hoje?"
   },
   {
     "slug": "paulo-vitor-personal",
@@ -8799,6 +9781,27 @@
     "mensagem": "Olá, Pit Stop! Quero consultar cuidados estéticos para meu veículo. Como posso informar o modelo e o que preciso para conhecer os serviços e os valores?"
   },
   {
+    "slug": "pit-stop-lanchonete",
+    "nome": "Pit Stop Lanchonete",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564993284297"
+    ],
+    "oferta": [
+      "Hambúrgueres",
+      "Pastéis",
+      "Jantas",
+      "Caldos"
+    ],
+    "instagram": "https://www.instagram.com/pit_stop_llanches/",
+    "foto": "/marcas-zap/setores/lanche-na-mesa.webp",
+    "resumo": "A Pit Stop Lanchonete serve hambúrgueres, pastéis, jantas e caldos em Piracanjuba, com opção de delivery. No WhatsApp, informe o pedido e o endereço de entrega.",
+    "atividade": "Lanchonete",
+    "acao": "Fazer um pedido",
+    "mensagem": "Olá, Pit Stop! Quais lanches e caldos estão disponíveis hoje para delivery?"
+  },
+  {
     "slug": "pizzaria-do-jotta",
     "nome": "Pizzaria do Jotta",
     "categoria": "Alimentação",
@@ -8968,6 +9971,22 @@
     "atividade": "Escritório de advocacia",
     "acao": "Agendar atendimento jurídico",
     "mensagem": "Olá, Ponciano Advocacia! Gostaria de agendar um atendimento. Posso explicar brevemente o assunto do meu caso por aqui?"
+  },
+  {
+    "slug": "ponto-forte-veiculos",
+    "nome": "Ponto Forte Veículos",
+    "categoria": "Automotivo",
+    "setor": "Automotivo",
+    "telefones": [
+      "5564992038700"
+    ],
+    "endereco": "Rua Y6, Qd. 9, Lt. 01 - Setor Norte, Piracanjuba - GO",
+    "instagram": "https://www.instagram.com/veiculospontoforte/",
+    "foto": "/marcas-zap/setores/loja-de-veiculos.webp",
+    "resumo": "A Ponto Forte Veículos atende na Rua Y6, no Setor Norte, em Piracanjuba. Ao consultar um veículo, informe o modelo e o ano que procura.",
+    "atividade": "Loja de veículos",
+    "acao": "Consultar veículos disponíveis",
+    "mensagem": "Olá, Ponto Forte! Estou procurando um veículo. Posso informar o modelo e o ano que procuro para conhecer as opções disponíveis?"
   },
   {
     "slug": "pop-colchoes",
@@ -9341,6 +10360,27 @@
     "mensagem": "Olá, Real Supermercado! Gostaria de saber se um produto está disponível e como funciona a entrega."
   },
   {
+    "slug": "recanto-da-billa",
+    "nome": "Recanto da Billa",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992192233"
+    ],
+    "oferta": [
+      "Self-service no local",
+      "Marmitas",
+      "Comida caseira",
+      "Entrega para empresas"
+    ],
+    "instagram": "https://www.instagram.com/recanto_da_billa/",
+    "foto": "/marcas-zap/setores/comida-caseira.webp",
+    "resumo": "O Recanto da Billa serve comida caseira em self-service em Piracanjuba e prepara marmitas para entrega na cidade, na zona rural e para empresas. Ao pedir, informe a quantidade e o endereço de entrega.",
+    "atividade": "Comida caseira e marmitas",
+    "acao": "Pedir uma marmita",
+    "mensagem": "Olá, Recanto da Billa! Qual é o cardápio de hoje e como faço para pedir uma marmita com entrega?"
+  },
+  {
     "slug": "rede-da-construcao",
     "nome": "Rede da Construção",
     "categoria": "Materiais de Construção",
@@ -9356,6 +10396,21 @@
     "atividade": "Materiais de construção",
     "acao": "Cotar materiais na unidade",
     "mensagem": "Olá, Rede da Construção de Piracanjuba! Gostaria de cotar materiais para uma obra. Como envio minha lista com quantidades para consultar preços e disponibilidade?"
+  },
+  {
+    "slug": "rede-pop-pet-center",
+    "nome": "Rede Pop Pet Center",
+    "categoria": "Pet Shop",
+    "setor": "Pet Shop",
+    "telefones": [
+      "5564992701181"
+    ],
+    "instagram": "https://www.instagram.com/redepop.piracanjuba/",
+    "foto": "/marcas-zap/setores/pet.webp",
+    "resumo": "A Rede Pop Pet Center é um pet shop em Piracanjuba. Pelo WhatsApp, você pode consultar os produtos disponíveis. Informe a espécie e o porte do animal.",
+    "atividade": "Pet shop",
+    "acao": "Consultar produtos para pet",
+    "mensagem": "Olá, Rede Pop! Gostaria de saber quais produtos vocês têm para o meu pet. Posso informar a espécie e o porte do animal?"
   },
   {
     "slug": "rei-das-capinhas",
@@ -9513,6 +10568,26 @@
     "atividade": "Restaurante e espaço de festas",
     "acao": "Consultar cardápio ou evento",
     "mensagem": "Olá, Recanto do Lago! Gostaria de saber o que está sendo servido hoje e como funciona a reserva do espaço para festas."
+  },
+  {
+    "slug": "restaurante-no-grau",
+    "nome": "Restaurante No Grau",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564974008744"
+    ],
+    "oferta": [
+      "Almoço",
+      "Comida caseira",
+      "Entregas"
+    ],
+    "instagram": "https://www.instagram.com/no_grau_restaurantes/",
+    "foto": "/marcas-zap/setores/comida-caseira.webp",
+    "resumo": "O Restaurante No Grau serve almoço com comida caseira em Piracanjuba e faz entregas. Pelo WhatsApp, consulte o cardápio do dia e informe o endereço para a entrega.",
+    "atividade": "Restaurante de comida caseira",
+    "acao": "Consultar cardápio do almoço",
+    "mensagem": "Olá, No Grau! Qual é o cardápio do almoço de hoje? Vocês fazem entrega no meu endereço?"
   },
   {
     "slug": "restaurante-oasis",
@@ -9903,6 +10978,26 @@
     "mensagem": "Olá, Sabor & Prosa! Gostaria de saber quais refeições estão disponíveis hoje e como fazer meu pedido."
   },
   {
+    "slug": "saborelli",
+    "nome": "Saborelli",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992813431"
+    ],
+    "oferta": [
+      "Comida caseira",
+      "Marmitex",
+      "Delivery"
+    ],
+    "instagram": "https://www.instagram.com/saborellipba/",
+    "foto": "/marcas-zap/setores/marmita-brasileira.webp",
+    "resumo": "O Saborelli prepara comida caseira e marmitex para o almoço, com delivery em Piracanjuba. Ao pedir, informe o endereço de entrega e quantas marmitas deseja.",
+    "atividade": "Comida caseira e marmitex",
+    "acao": "Pedir marmitex",
+    "mensagem": "Olá, Saborelli! Qual é o cardápio de marmitex de hoje e como faço para pedir com entrega?"
+  },
+  {
     "slug": "sabores-da-terra-cachaparia-e-tapiocaria",
     "nome": "Sabores da Terra Cachaparia e Tapiocaria",
     "categoria": "Alimentação",
@@ -10156,6 +11251,22 @@
     "mensagem": "Olá, Selmos! Estou procurando um veículo usado. Posso informar o modelo e o ano que procuro para saber o que está disponível?"
   },
   {
+    "slug": "sem-sensura-modas",
+    "nome": "Sem Sensura Modas",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992321613"
+    ],
+    "endereco": "Avenida Dom Pedro II, 488 - Centro, Piracanjuba - GO",
+    "instagram": "https://www.instagram.com/semsensura_modas/",
+    "foto": "/marcas-zap/setores/moda.webp",
+    "resumo": "A Sem Sensura Modas é uma loja de moda na Avenida Dom Pedro II, no Centro de Piracanjuba. Informe o tamanho e o tipo de peça que procura para consultar as opções disponíveis.",
+    "atividade": "Loja de roupas",
+    "acao": "Consultar peças disponíveis",
+    "mensagem": "Olá, Sem Sensura Modas! Estou procurando uma peça de roupa. Posso informar o tamanho e o tipo de peça para conhecer as opções disponíveis?"
+  },
+  {
     "slug": "sementes-germine",
     "nome": "Sementes Germine",
     "categoria": "Agro",
@@ -10222,6 +11333,27 @@
     "atividade": "Loja de roupas",
     "acao": "Consultar peças disponíveis",
     "mensagem": "Olá, Sempre Chique! Estou procurando roupas. Posso informar o tamanho e o tipo de peça para conhecer as opções disponíveis?"
+  },
+  {
+    "slug": "sempre-odontologia",
+    "nome": "Sempre Odontologia",
+    "categoria": "Saúde",
+    "setor": "Saúde",
+    "telefones": [
+      "5564992964180"
+    ],
+    "oferta": [
+      "Ortodontia",
+      "Tratamento de canal",
+      "Clareamento dentário",
+      "Clínica geral"
+    ],
+    "instagram": "https://www.instagram.com/sempre_odontologia_/",
+    "foto": "/marcas-zap/setores/odontologia.webp",
+    "resumo": "A Sempre Odontologia atende em Piracanjuba com clínica geral, ortodontia, tratamento de canal e clareamento dentário. Ao consultar a agenda, informe o tratamento que procura.",
+    "atividade": "Clínica odontológica",
+    "acao": "Agendar uma avaliação",
+    "mensagem": "Olá, Sempre Odontologia! Gostaria de agendar uma avaliação. Quais horários estão disponíveis?"
   },
   {
     "slug": "sergi-morais-moda-masculina",
@@ -10405,6 +11537,25 @@
     "atividade": "Gastrobar",
     "acao": "Fazer um pedido",
     "mensagem": "Olá, Sombra da Mangueira! Quais opções de jantinha e porções estão disponíveis hoje? Vocês fazem entrega no meu endereço?"
+  },
+  {
+    "slug": "soneca-pijamas",
+    "nome": "Soneca Pijamas",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992395403"
+    ],
+    "oferta": [
+      "Pijamas",
+      "Pijamas infantis de algodão"
+    ],
+    "instagram": "https://www.instagram.com/son.ecapijama/",
+    "foto": "/marcas-zap/setores/roupas-infantis.webp",
+    "resumo": "A Soneca Pijamas vende no varejo pijamas de fabricação própria em Piracanjuba, incluindo modelos infantis em algodão. Informe o tamanho e a idade de quem vai usar para consultar as opções.",
+    "atividade": "Pijamas",
+    "acao": "Consultar pijamas disponíveis",
+    "mensagem": "Olá, Soneca Pijamas! Estou procurando um pijama. Posso informar o tamanho e para quem é para conhecer os modelos disponíveis?"
   },
   {
     "slug": "sorveteria-new-raffas",
@@ -11041,6 +12192,24 @@
     "mensagem": "Olá, Super Lanches! Gostaria de fazer um pedido para entrega. Podem me enviar o cardápio de lanches?"
   },
   {
+    "slug": "super-norte",
+    "nome": "Super Norte",
+    "categoria": "Supermercados",
+    "setor": "Supermercados",
+    "telefones": [
+      "5564974007400"
+    ],
+    "oferta": [
+      "Entrega de compras em casa"
+    ],
+    "instagram": "https://www.instagram.com/supermercadonorte_pba/",
+    "foto": "/marcas-zap/setores/mercado.webp",
+    "resumo": "O Super Norte é um supermercado em Piracanjuba que também entrega as compras em casa. Pelo WhatsApp, envie a lista de produtos e o endereço para a entrega.",
+    "atividade": "Supermercado",
+    "acao": "Fazer minhas compras",
+    "mensagem": "Olá, Super Norte! Posso enviar minha lista de compras para receber em casa? Como funciona a entrega?"
+  },
+  {
     "slug": "supermercado-brotas-smart",
     "nome": "Supermercado Brotas Smart",
     "categoria": "Supermercados",
@@ -11154,6 +12323,21 @@
     "atividade": "Bolos, quitandas e salgados",
     "acao": "Fazer um pedido",
     "mensagem": "Olá, Suzy Reis Caseirinhos! Quais bolos, quitandas e salgados estão disponíveis? Posso informar a quantidade e a data para fazer uma encomenda?"
+  },
+  {
+    "slug": "taina-rodrigues-acessorios",
+    "nome": "Tainá Rodrigues Acessórios",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564993142320"
+    ],
+    "instagram": "https://www.instagram.com/taina_rodrigues_acessorios/",
+    "foto": "/marcas-zap/setores/acessorios.webp",
+    "resumo": "A Tainá Rodrigues Acessórios é uma loja de acessórios com loja física em Piracanjuba e envio para todo o Brasil e o exterior. Pelo WhatsApp, você pode consultar as peças disponíveis.",
+    "atividade": "Loja de acessórios",
+    "acao": "Consultar acessórios disponíveis",
+    "mensagem": "Olá, Tainá Rodrigues Acessórios! Gostaria de conhecer os acessórios disponíveis. Vocês fazem envio para a minha cidade?"
   },
   {
     "slug": "tania-nascimento",
@@ -11317,6 +12501,65 @@
     "atividade": "Manicure e unhas em gel",
     "acao": "Consultar unhas em gel",
     "mensagem": "Olá, Thaís! Quero saber mais sobre as unhas em gel. Quais opções e horários você tem disponíveis?"
+  },
+  {
+    "slug": "thais-modas",
+    "nome": "Thaís Modas",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992635951"
+    ],
+    "oferta": [
+      "Roupas femininas",
+      "Envio para todo o Brasil"
+    ],
+    "endereco": "Rua Moacir Teles, 825 - Planalto, Piracanjuba - GO",
+    "instagram": "https://www.instagram.com/modafemininathais/",
+    "foto": "/marcas-zap/setores/moda.webp",
+    "resumo": "A Thaís Modas é uma loja de moda feminina na Rua Moacir Teles, no Planalto, em Piracanjuba, e também envia pedidos para todo o Brasil. Informe a peça e o tamanho que procura.",
+    "atividade": "Moda feminina",
+    "acao": "Consultar peças por tamanho",
+    "mensagem": "Olá, Thaís Modas! Estou procurando uma peça. Posso informar o tamanho e o modelo para conhecer as opções disponíveis?"
+  },
+  {
+    "slug": "thays-scarsi-arquiteta",
+    "nome": "Thays Scarsi Arquiteta",
+    "categoria": "Serviços Especializados",
+    "setor": "Serviços Especializados",
+    "telefones": [
+      "5562991330538"
+    ],
+    "oferta": [
+      "Projetos de arquitetura",
+      "Projetos de interiores"
+    ],
+    "instagram": "https://www.instagram.com/arquitetathaysscarsi/",
+    "foto": "/marcas-zap/setores/projeto-arquitetonico.webp",
+    "resumo": "Thays Scarsi é arquiteta em Piracanjuba e desenvolve projetos de arquitetura e de interiores, inclusive para lojas. Ao pedir orçamento, conte o tipo de imóvel e os ambientes que deseja projetar.",
+    "atividade": "Arquitetura e interiores",
+    "acao": "Pedir orçamento de projeto",
+    "mensagem": "Olá, Thays Scarsi! Gostaria de um orçamento para um projeto. Posso contar o tipo de imóvel e os ambientes que quero projetar?"
+  },
+  {
+    "slug": "the-best-car-wash",
+    "nome": "The Best Car Wash",
+    "categoria": "Automotivo",
+    "setor": "Automotivo",
+    "telefones": [
+      "5564993329242"
+    ],
+    "oferta": [
+      "Lavagens para o dia a dia",
+      "Lavagens detalhadas",
+      "Estética automotiva"
+    ],
+    "instagram": "https://www.instagram.com/thebestcarwash.go/",
+    "foto": "/marcas-zap/setores/lavagem-automotiva.webp",
+    "resumo": "O The Best Car Wash faz lavagem e estética automotiva em Piracanjuba, com lavagens para o dia a dia. Lavagens detalhadas e outros serviços são feitos sob agendamento. Informe o modelo do veículo ao consultar.",
+    "atividade": "Lavagem e estética automotiva",
+    "acao": "Agendar uma lavagem",
+    "mensagem": "Olá, The Best Car Wash! Gostaria de agendar uma lavagem. Posso informar o modelo do veículo e o tipo de lavagem que procuro?"
   },
   {
     "slug": "thiago-barber",
@@ -11556,6 +12799,26 @@
     "mensagem": "Olá, Tribo dos Assados! Gostaria de saber se tem frango assado hoje, qual é o valor e como faço para pedir."
   },
   {
+    "slug": "trilhas-da-amazonia-piracanjuba",
+    "nome": "Trilhas da Amazônia Piracanjuba",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992059222"
+    ],
+    "oferta": [
+      "Sorvetes",
+      "Picolés",
+      "Açaí"
+    ],
+    "instagram": "https://www.instagram.com/trilhasdaamazoniapba/",
+    "foto": "/marcas-zap/setores/sorvete.webp",
+    "resumo": "A Trilhas da Amazônia de Piracanjuba vende sorvetes, picolés e açaí. A loja não trabalha com entrega. Pelo WhatsApp, consulte os sabores disponíveis antes de ir.",
+    "atividade": "Sorveteria e açaí",
+    "acao": "Consultar sabores disponíveis",
+    "mensagem": "Olá, Trilhas da Amazônia! Quais sabores de sorvete, picolé e açaí estão disponíveis hoje?"
+  },
+  {
     "slug": "trindade-studio",
     "nome": "Trindade Studio",
     "categoria": "Esportes",
@@ -11702,6 +12965,26 @@
     "mensagem": "Olá, Univesty! Quero um orçamento para personalizar peças de roupa. Posso enviar a quantidade e a arte que tenho em mente?"
   },
   {
+    "slug": "unopar-piracanjuba",
+    "nome": "Unopar Piracanjuba",
+    "categoria": "Educação",
+    "setor": "Educação",
+    "telefones": [
+      "5564999264034"
+    ],
+    "oferta": [
+      "Graduação",
+      "Pós-graduação"
+    ],
+    "endereco": "Rua Prof. Manoel A de Souza, 681-587, Qd. K, Lt. 01, Piracanjuba - GO",
+    "instagram": "https://www.instagram.com/unoparpiracanjuba/",
+    "foto": "/marcas-zap/setores/escola.webp",
+    "resumo": "A Unopar Piracanjuba fica na Rua Prof. Manoel A de Souza, em Piracanjuba, e atende interessados em cursos de graduação e pós-graduação. Informe o curso de interesse ao consultar pelo WhatsApp.",
+    "atividade": "Ensino superior",
+    "acao": "Consultar cursos e inscrição",
+    "mensagem": "Olá, Unopar! Quais cursos de graduação e pós-graduação estão disponíveis e como faço a inscrição?"
+  },
+  {
     "slug": "valeria-cabeleireiros",
     "nome": "Valéria Cabeleireiros",
     "categoria": "Beleza e Estética",
@@ -11737,6 +13020,27 @@
     "atividade": "Engenharia e pré-moldados",
     "acao": "Pedir orçamento",
     "mensagem": "Olá, Vambastter! Gostaria de um orçamento de pré-moldados, lajes ou projeto estrutural. Posso enviar o tipo de obra e as medidas?"
+  },
+  {
+    "slug": "vida-e-saude-marmitas-saudaveis",
+    "nome": "Vida&Saúde Marmitas Saudáveis",
+    "categoria": "Alimentação",
+    "setor": "Alimentação",
+    "telefones": [
+      "5564992324112"
+    ],
+    "oferta": [
+      "Marmitas saudáveis congeladas",
+      "Marmita personalizada",
+      "Cardápio semanal",
+      "Entrega"
+    ],
+    "instagram": "https://www.instagram.com/edi_vidaesaude/",
+    "foto": "/marcas-zap/setores/marmita-brasileira.webp",
+    "resumo": "A Vida&Saúde prepara marmitas saudáveis congeladas em Piracanjuba, com cardápio novo toda semana e entrega. Ao encomendar, informe os pratos escolhidos e a quantidade de marmitas.",
+    "atividade": "Marmitas saudáveis congeladas",
+    "acao": "Encomendar marmitas",
+    "mensagem": "Olá, Vida&Saúde! Qual é o cardápio desta semana e como faço para encomendar as marmitas?"
   },
   {
     "slug": "vidracaria-icassatte",
@@ -11877,6 +13181,43 @@
     "acao": "Orçar cuidados para o carro",
     "mensagem": "Olá, VIP Car! Quero um orçamento de estética automotiva. Posso informar o modelo do carro e enviar uma foto da pintura?",
     "foto": "/marcas-zap/setores/polimento-de-pintura.webp"
+  },
+  {
+    "slug": "vitoria-campos-nail-designer",
+    "nome": "Vitória Campos Nail Designer",
+    "categoria": "Beleza e Estética",
+    "setor": "Beleza e Estética",
+    "telefones": [
+      "5564992310450"
+    ],
+    "oferta": [
+      "Nail art"
+    ],
+    "instagram": "https://www.instagram.com/vitoriasnailart_/",
+    "foto": "/marcas-zap/setores/manicure.webp",
+    "resumo": "Vitória Campos é nail designer em Piracanjuba e faz nail art em estilo maximalista. Pelo WhatsApp, consulte a agenda e envie uma foto de referência do desenho que deseja.",
+    "atividade": "Nail designer",
+    "acao": "Agendar horário",
+    "mensagem": "Olá, Vitória Campos! Gostaria de agendar um horário para fazer as unhas. Posso enviar uma foto de referência da nail art que quero?"
+  },
+  {
+    "slug": "vitoria-correia-psicologa",
+    "nome": "Vitória Correia Psicóloga",
+    "categoria": "Saúde",
+    "setor": "Saúde",
+    "telefones": [
+      "5562996614811"
+    ],
+    "oferta": [
+      "Psicoterapia on-line",
+      "Psicoterapia presencial"
+    ],
+    "instagram": "https://www.instagram.com/vitoriacorreiap/",
+    "foto": "/marcas-zap/setores/poltronas-para-conversa.webp",
+    "resumo": "Vitória Correia é psicóloga em Piracanjuba e oferece psicoterapia on-line e presencial, com atendimento no Hospital São Vicente. No WhatsApp, diga qual modalidade prefere.",
+    "atividade": "Psicologia e psicoterapia",
+    "acao": "Consultar horários de sessão",
+    "mensagem": "Olá, Vitória! Gostaria de saber como agendar uma sessão de psicoterapia. Há horários disponíveis para atendimento on-line ou presencial?"
   },
   {
     "slug": "viveiro-orquidario-damante",
@@ -12113,6 +13454,25 @@
     "atividade": "Autopeças",
     "acao": "Consultar uma autopeça",
     "mensagem": "Olá, Yara Auto Peças! Quero consultar o preço e a disponibilidade de uma peça. Posso enviar os dados do veículo e uma foto da referência?"
+  },
+  {
+    "slug": "ys-store",
+    "nome": "YS Store",
+    "categoria": "Moda e Vestuário",
+    "setor": "Moda e Vestuário",
+    "telefones": [
+      "5564992201075"
+    ],
+    "oferta": [
+      "Roupas femininas",
+      "Acessórios"
+    ],
+    "instagram": "https://www.instagram.com/useysstore__/",
+    "foto": "/marcas-zap/setores/moda.webp",
+    "resumo": "A YS Store é uma loja on-line de moda feminina em Piracanjuba, com roupas e acessórios. Informe o tamanho e o tipo de peça que procura para conhecer as opções disponíveis.",
+    "atividade": "Moda feminina",
+    "acao": "Consultar peças disponíveis",
+    "mensagem": "Olá, YS Store! Estou procurando roupas femininas. Posso informar meu tamanho e o tipo de peça para conhecer as opções disponíveis?"
   },
   {
     "slug": "zebrinha-pintor",
