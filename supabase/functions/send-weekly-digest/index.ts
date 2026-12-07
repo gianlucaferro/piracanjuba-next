@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { selectDigestRecipients } from "../_shared/weekly-digest-recipients.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -180,10 +181,10 @@ serve(async (req) => {
 </body>
 </html>`;
 
-    // Fetch verified subscribers
+    // Fetch active subscriptions; verification only breaks ties for duplicates.
     const { data: subscribers, error: subError } = await supabase
       .from("subscriptions")
-      .select("id, email")
+      .select("id, email, is_verified")
       .eq("is_paused", false);
 
     if (subError) throw subError;
@@ -195,12 +196,16 @@ serve(async (req) => {
       });
     }
 
-    console.log(`Sending digest to ${subscribers.length} subscriber(s)...`);
+    const recipients = selectDigestRecipients(subscribers);
+    const duplicateSubscriptions = subscribers.length - recipients.length;
+    console.log(
+      `Sending digest to ${recipients.length} unique recipient(s); ${duplicateSubscriptions} duplicate subscription(s) skipped.`,
+    );
 
     let sentCount = 0;
     let errorCount = 0;
 
-    for (const sub of subscribers) {
+    for (const sub of recipients) {
       try {
         const res = await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -249,6 +254,8 @@ serve(async (req) => {
       JSON.stringify({
         success: true,
         total_subscribers: subscribers.length,
+        unique_recipients: recipients.length,
+        duplicate_subscriptions: duplicateSubscriptions,
         sent: sentCount,
         errors: errorCount,
         novidades: totalNovidades,
