@@ -145,7 +145,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
                   rel="noopener noreferrer"
                   className="hover:text-primary underline-offset-2 hover:underline transition-colors"
                 >
-                  Site desenvolvido por Ferro Labs Tecnologia LTDA
+                  Desenvolvido por Ferro Labs Tecnologia
                 </a>
                 <span className="hidden md:inline"> · CNPJ 66.034.538/0001-25 - Todos os direitos reservados.</span>
               </p>
