@@ -38,11 +38,13 @@ export function artigosCitadosNaPergunta(pergunta: string): number[] {
   const texto = pergunta.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const qualificaTransitorias = /transitori|\badct\b/;
   // O número logo depois de "art." é sempre artigo ("art. 35 inciso II"). Na continuação
-  // da lista, só deixa de ser o ordinal seguido de parágrafo, inciso ou alínea
-  // ("art. 35, 2º parágrafo"); "arts. 35 e 36 inciso II" mantém o 36.
+  // da lista, deixa de ser o ordinal seguido de parágrafo, inciso ou alínea
+  // ("art. 35, 2º parágrafo") e o número seguido de "parágrafo" sem nada que o
+  // identifique ("art. 35, 2 parágrafo"). "arts. 35 e 36 inciso II" e "arts. 35 e 36
+  // parágrafo único" mantêm o 36.
   const sufixo = String.raw`(?:\s*[º°]|o(?![a-z])|\s*-\s*[a-z](?![a-z])|[a-z](?![a-z]))?`;
   const primeiro = String.raw`\d{1,3}(?!\d)${sufixo}`;
-  const seguinte = String.raw`\d{1,3}(?!\d)(?!(?:\s*[º°]|o)\s*(?:paragrafo|inciso|alinea))${sufixo}`;
+  const seguinte = String.raw`\d{1,3}(?!\d)(?!(?:\s*[º°]|o)\s*(?:paragrafo|inciso|alinea))(?!\s*paragrafo(?!\s*(?:unico|\d|§|primeiro|segundo|terceiro|quarto|quinto|sexto|setimo|oitavo|nono|decimo)))${sufixo}`;
   const mencoes = [...texto.matchAll(new RegExp(String.raw`\bart(?:igo)?s?\b\.?\s*(${primeiro}(?:\s*(?:,|;|\/|\be\b)\s*${seguinte})*)`, "g"))];
   if (!mencoes.length) return [];
 
