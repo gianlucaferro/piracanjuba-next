@@ -12,7 +12,7 @@ import {
   jsonError,
 } from "../_shared/ai.ts";
 import { buildBenefitContextRows } from "../_shared/beneficios-context.ts";
-import { rotuloArtigoLeiOrganica } from "../_shared/lei-organica.ts";
+import { artigosCitadosNaPergunta, linhasDosArtigosCitados, rotuloArtigoLeiOrganica } from "../_shared/lei-organica.ts";
 import { normalizeChatSources, recordPeriods, safeSourceUrl, streamWithSources, type ChatSource } from "../_shared/chatbot-sources.ts";
 
 // Chatbot público do Piracanjuba.ai.
@@ -40,7 +40,7 @@ type OfficialWorkContextRow = {
 };
 type Msg = { role: "user" | "assistant"; content: string };
 type AddSource = (source: ChatSource) => void;
-type DomainBlock = { source: ChatSource; keys: string[]; run: (sb: SB, addSource: AddSource) => Promise<string | null> };
+type DomainBlock = { source: ChatSource; keys: string[]; run: (sb: SB, addSource: AddSource, pergunta: string) => Promise<string | null> };
 
 const cur = (n: number | null | undefined): string =>
   n != null && !Number.isNaN(Number(n)) ? `R$ ${Number(n).toLocaleString("pt-BR")}` : "N/D";
@@ -447,7 +447,16 @@ const DOMAINS: DomainBlock[] = [
   {
     source: {"title": "Lei Orgânica", "url": "https://piracanjuba.ai/prefeitura/lei-organica", "period": null, "coverage": "Até 12 artigos consultados; não é o texto integral."},
     keys: ["lei organica", "organica"],
-    run: async (sb) => {
+    run: async (sb, addSource, pergunta) => {
+      // Artigo citado na pergunta ("art. 17-A", "artigo 35"): vai o texto dele, não a amostra dos primeiros.
+      const citados = artigosCitadosNaPergunta(pergunta);
+      if (citados.length) {
+        const { data, error } = await sb.from("lei_organica_artigos").select("titulo, artigo_numero, artigo_texto").in("artigo_numero", citados);
+        if (error) return null;
+        const rotulos = citados.map((n) => `Art. ${rotuloArtigoLeiOrganica(n)}`).join(", ");
+        addSource({"title": "Lei Orgânica", "url": "https://piracanjuba.ai/prefeitura/lei-organica", "period": null, "coverage": `Artigos citados na pergunta: ${rotulos}.`});
+        return fmtList("Lei Orgânica (artigos citados na pergunta)", linhasDosArtigosCitados(citados, data || []));
+      }
       const { data } = await sb.from("lei_organica_artigos").select("titulo, artigo_numero, resumo_ia, artigo_texto").order("ordem").limit(12);
       return fmtList("Lei Orgânica (artigos)", (data || []).map((a) => `- Art. ${rotuloArtigoLeiOrganica(a.artigo_numero)} (${a.titulo || ""}): ${trunc(a.resumo_ia || a.artigo_texto, 110)}`));
     },
@@ -657,7 +666,7 @@ async function buildContext(sb: SB, pergunta: string): Promise<{ text: string; s
   const matched = DOMAINS.filter((d) => d.keys.some((k) => q.includes(k))).slice(0, MAX_DOMAINS);
   const results = await Promise.all(matched.map(async (domain) => {
     const sources: ChatSource[] = [];
-    const text = await domain.run(sb, (source) => sources.push(source)).catch(() => null);
+    const text = await domain.run(sb, (source) => sources.push(source), pergunta).catch(() => null);
     if (!text || !/^[-] /m.test(text)) return { text, sources: [] };
     return { text, sources: sources.length ? sources : [domain.source] };
   }));
