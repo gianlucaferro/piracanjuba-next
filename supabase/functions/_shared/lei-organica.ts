@@ -37,8 +37,12 @@ export const LIMITE_TEXTO_ARTIGO_CHATBOT = 7000;
 export function artigosCitadosNaPergunta(pergunta: string): number[] {
   const texto = pergunta.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const qualificaTransitorias = /transitori|\badct\b/;
-  const item = String.raw`\d{1,3}(?!\d)(?!\s*[º°]?o?\s*(?:paragrafo|inciso|alinea))(?:\s*[º°]|o(?![a-z])|\s*-\s*[a-z](?![a-z])|[a-z](?![a-z]))?`;
-  const mencoes = [...texto.matchAll(new RegExp(String.raw`\bart(?:igo)?s?\b\.?\s*(${item}(?:\s*(?:,|;|\/|\be\b)\s*${item})*)`, "g"))];
+  // O número logo depois de "art." é sempre artigo ("art. 35 inciso II"); na continuação
+  // da lista, o seguido de parágrafo, inciso ou alínea não é ("art. 35, 2º parágrafo").
+  const sufixo = String.raw`(?:\s*[º°]|o(?![a-z])|\s*-\s*[a-z](?![a-z])|[a-z](?![a-z]))?`;
+  const primeiro = String.raw`\d{1,3}(?!\d)${sufixo}`;
+  const seguinte = String.raw`\d{1,3}(?!\d)(?!\s*[º°]?o?\s*(?:paragrafo|inciso|alinea))${sufixo}`;
+  const mencoes = [...texto.matchAll(new RegExp(String.raw`\bart(?:igo)?s?\b\.?\s*(${primeiro}(?:\s*(?:,|;|\/|\be\b)\s*${seguinte})*)`, "g"))];
   if (!mencoes.length) return [];
 
   // O trecho logo depois de cada citação, até a próxima, diz se ela é das Transitórias.
