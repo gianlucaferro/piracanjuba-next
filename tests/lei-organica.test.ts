@@ -48,6 +48,12 @@ test("o chatbot reconhece o artigo citado na pergunta, na numeração do banco",
     ["art. 17 e art. 2 das disposições transitórias", [17, 9002]],
     ["arts. 1, 2, 3, 4, 5 e 6", [1, 2, 3, 4]],
     ["art. 17-A e artigo 17-a", [1701]],
+    ["Compare o art. 35, 2º parágrafo, com os arts. 36, 37 e 38 da Lei Orgânica", [35, 36, 37, 38]],
+    ["art. 35, 2o paragrafo", [35]],
+    ["art. 5 da Lei Orgânica e art. 3 das Disposições Transitórias", [5, 9003]],
+    ["art. 3 das Disposições Transitórias e art. 5 da lei", [9003, 5]],
+    ["arts. 1 e 2 do ADCT", [9001, 9002]],
+    ["Nas Disposições Transitórias, o que dizem o art. 1 e o art. 2?", [9001, 9002]],
   ];
   for (const [pergunta, esperado] of casos) assert.deepEqual(artigosCitadosNaPergunta(pergunta), esperado, pergunta);
 });

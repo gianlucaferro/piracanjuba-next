@@ -31,15 +31,27 @@ const MAX_ARTIGOS_CITADOS = 4;
 export const LIMITE_TEXTO_ARTIGO_CHATBOT = 7000;
 
 // Artigos citados numa pergunta ("art. 17-A", "artigo 35", "arts. 1º e 2º"), já na
-// numeração do banco: 17-A vira 1701. Quando a pergunta fala das Disposições
-// Transitórias (ou do ADCT), o artigo n, de 1 a 16, vira 9000 + n.
+// numeração do banco: 17-A vira 1701. O artigo n, de 1 a 16, vira 9000 + n quando a
+// citação vem seguida das Disposições Transitórias (ou do ADCT), ou quando a pergunta
+// fala delas antes de todas as citações. Número de parágrafo, inciso ou alínea não conta.
 export function artigosCitadosNaPergunta(pergunta: string): number[] {
   const texto = pergunta.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  const transitorias = /transitori|\badct\b/.test(texto);
-  const item = String.raw`\d{1,3}(?!\d)(?:\s*[º°]|o(?![a-z])|\s*-\s*[a-z](?![a-z])|[a-z](?![a-z]))?`;
-  const mencoes = new RegExp(String.raw`\bart(?:igo)?s?\b\.?\s*(${item}(?:\s*(?:,|;|\/|\be\b)\s*${item})*)`, "g");
+  const qualificaTransitorias = /transitori|\badct\b/;
+  const item = String.raw`\d{1,3}(?!\d)(?!\s*[º°]?o?\s*(?:paragrafo|inciso|alinea))(?:\s*[º°]|o(?![a-z])|\s*-\s*[a-z](?![a-z])|[a-z](?![a-z]))?`;
+  const mencoes = [...texto.matchAll(new RegExp(String.raw`\bart(?:igo)?s?\b\.?\s*(${item}(?:\s*(?:,|;|\/|\be\b)\s*${item})*)`, "g"))];
+  if (!mencoes.length) return [];
+
+  // O trecho logo depois de cada citação, até a próxima, diz se ela é das Transitórias.
+  const fimDe = (m: RegExpMatchArray) => (m.index ?? 0) + m[0].length;
+  const transitoriaDepois = mencoes.map((m, i) => {
+    const ate = i + 1 < mencoes.length ? (mencoes[i + 1].index ?? texto.length) : texto.length;
+    return qualificaTransitorias.test(texto.slice(fimDe(m), Math.min(ate, fimDe(m) + 80)));
+  });
+  const transitoriaAntes = !transitoriaDepois.some(Boolean) && qualificaTransitorias.test(texto.slice(0, mencoes[0].index ?? 0));
+
   const numeros: number[] = [];
-  for (const mencao of texto.matchAll(mencoes)) {
+  mencoes.forEach((mencao, i) => {
+    const transitorias = transitoriaDepois[i] || transitoriaAntes;
     for (const parte of mencao[1].matchAll(/(\d{1,3})(?:\s*[º°]|o(?![a-z])|\s*-\s*([a-z])(?![a-z])|([a-z])(?![a-z]))?/g)) {
       const base = Number(parte[1]);
       const letra = parte[2] ?? parte[3];
@@ -53,7 +65,7 @@ export function artigosCitadosNaPergunta(pergunta: string): number[] {
       }
       if (base >= 1 && !numeros.includes(numero)) numeros.push(numero);
     }
-  }
+  });
   return numeros.slice(0, MAX_ARTIGOS_CITADOS);
 }
 
