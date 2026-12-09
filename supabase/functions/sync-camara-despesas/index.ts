@@ -1,4 +1,11 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  type DespesaCamaraExistente,
+  indexarDespesasCamara,
+  parseDespesasCamaraHtml,
+  planejarDespesasCamara,
+  ultimoDiaDoMes,
+} from "../_shared/camara-despesas.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,52 +17,27 @@ const corsHeaders = {
 // pra camara (404), mas a pagina /despesas/orgao serve a tabela (idorgao=3). Mesmas
 // colunas da prefeitura (Nr, Data, Credor, Valor, ...), porem sem <tbody> e com header.
 const BASE_URL = "https://camarapiracanjuba.centi.com.br";
+const FONTE_URL = `${BASE_URL}/despesas/orgao`;
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 const ORGAO = 3; // camara
+const COLUNAS_EXISTENTES = "id, descricao, credor, data_pagamento, valor, mes";
+const PAGINA = 1000; // limite do PostgREST
 
-function parseBRL(str: string): number | null {
-  if (!str || str.trim() === "") return null;
-  const n = parseFloat(str.replace(/\./g, "").replace(",", ".").trim());
-  return isNaN(n) ? null : n;
-}
-
-function parseDateBR(str: string): string | null {
-  const m = (str || "").match(/(\d{2})\/(\d{2})\/(\d{4})/);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
-}
-
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
-    .replace(/&amp;/g, "&");
-}
-
-interface Despesa {
-  nr: string | null;
-  data: string;
-  credor: string;
-  valor: number;
-}
-
-function parseDespesasHtml(html: string): Despesa[] {
-  const out: Despesa[] = [];
-  const rows = html.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || [];
-  for (const row of rows) {
-    const cells = [...row.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((m) =>
-      decodeEntities(m[1].replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim()
-    );
-    // Colunas: Nr | Data | Credor | Valor | Anulacao | Vlr Liquidado | Vlr Pago | Saldo
-    if (cells.length < 4) continue;
-    const data = parseDateBR(cells[1]);
-    const credor = cells[2];
-    const valor = parseBRL(cells[3]);
-    if (data && credor && credor.length > 2 && valor !== null && !/nenhum resultado/i.test(credor)) {
-      out.push({ nr: cells[0] || null, data, credor, valor });
-    }
+// O ano inteiro, em páginas: o empenho é único no ano e pode mudar de mês quando a Câmara corrige a data.
+async function carregarExistentes(sb: SupabaseClient, ano: number): Promise<DespesaCamaraExistente[]> {
+  const linhas: DespesaCamaraExistente[] = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await sb
+      .from("camara_despesas")
+      .select(COLUNAS_EXISTENTES)
+      .eq("ano", ano)
+      .order("id", { ascending: true })
+      .range(de, de + PAGINA - 1);
+    if (error) throw new Error(`existentes de ${ano}: ${error.message}`);
+    linhas.push(...((data ?? []) as DespesaCamaraExistente[]));
+    if (!data || data.length < PAGINA) return linhas;
   }
-  return out;
 }
 
 Deno.serve(async (req) => {
@@ -78,22 +60,33 @@ Deno.serve(async (req) => {
 
   const errors: string[] = [];
   let newCount = 0;
+  let updatedCount = 0;
 
   try {
     for (const ano of anos) {
+      let existentes: Map<string, DespesaCamaraExistente>;
+      try {
+        existentes = indexarDespesasCamara(await carregarExistentes(sb, ano));
+      } catch (e) {
+        // Sem saber o que já existe, gravar duplicaria o ano inteiro: pula o ano.
+        errors.push((e as Error).message?.slice(0, 160));
+        continue;
+      }
+
       const mesFim = ano < now.getFullYear() ? 12 : now.getMonth() + 1;
       for (let mes = 1; mes <= mesFim; mes++) {
         try {
-          const lastDay = new Date(ano, mes, 0).getDate();
+          const [, , ultimoDia] = ultimoDiaDoMes(ano, mes).split("-");
+          const mm = String(mes).padStart(2, "0");
           const reqBody = new URLSearchParams({
             idorgao: String(ORGAO),
-            datainicio: `01/${String(mes).padStart(2, "0")}/${ano}`,
-            datafim: `${lastDay}/${String(mes).padStart(2, "0")}/${ano}`,
+            datainicio: `01/${mm}/${ano}`,
+            datafim: `${ultimoDia}/${mm}/${ano}`,
             ano: String(ano),
             pagina: "1",
             itensporpagina: "500",
           });
-          const resp = await fetch(`${BASE_URL}/despesas/orgao`, {
+          const resp = await fetch(FONTE_URL, {
             method: "POST",
             headers: {
               "User-Agent": UA,
@@ -103,33 +96,40 @@ Deno.serve(async (req) => {
             body: reqBody.toString(),
           });
           if (!resp.ok) continue;
-          const scraped = parseDespesasHtml(await resp.text());
+          const scraped = parseDespesasCamaraHtml(await resp.text());
           if (!scraped.length) continue;
 
-          const mesStr = `${ano}-${String(mes).padStart(2, "0")}`;
-          const { data: existing } = await sb
-            .from("camara_despesas")
-            .select("credor, data_pagamento, valor")
-            .gte("data_pagamento", `${mesStr}-01`)
-            .lte("data_pagamento", `${mesStr}-31`);
-          const keys = new Set((existing || []).map((e: any) => `${e.credor}|${e.data_pagamento}|${e.valor}`));
+          const { inserir, corrigir } = planejarDespesasCamara(scraped, existentes, ano, mes, FONTE_URL);
 
-          const toInsert = scraped
-            .filter((d) => !keys.has(`${d.credor}|${d.data}|${d.valor}`))
-            .map((d) => ({
-              ano,
-              mes,
-              credor: d.credor,
-              data_pagamento: d.data,
-              valor: d.valor,
-              descricao: d.nr ? `Empenho ${d.nr}` : null,
-              fonte_url: `${BASE_URL}/despesas/orgao`,
-            }));
+          if (inserir.length) {
+            const { data: inseridas, error } = await sb
+              .from("camara_despesas")
+              .insert(inserir)
+              .select(COLUNAS_EXISTENTES);
+            if (error) {
+              errors.push(`${ano}/${mes}: ${error.message}`);
+            } else {
+              newCount += inserir.length;
+              for (const [chave, linha] of indexarDespesasCamara((inseridas ?? []) as DespesaCamaraExistente[])) {
+                existentes.set(chave, linha);
+              }
+            }
+          }
 
-          if (toInsert.length) {
-            const { error } = await sb.from("camara_despesas").insert(toInsert);
-            if (error) errors.push(`${ano}/${mes}: ${error.message}`);
-            else newCount += toInsert.length;
+          for (const c of corrigir) {
+            const { id, ...campos } = c;
+            const { error } = await sb
+              .from("camara_despesas")
+              .update({ ...campos, updated_at: new Date().toISOString() })
+              .eq("id", id);
+            if (error) {
+              errors.push(`${ano}/${mes} ${id}: ${error.message}`);
+              continue;
+            }
+            updatedCount++;
+            for (const [chave, linha] of existentes) {
+              if (linha.id === id) existentes.set(chave, { ...linha, ...campos });
+            }
           }
         } catch (e) {
           errors.push(`${ano}/${mes}: ${(e as Error).message?.slice(0, 120)}`);
@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const result = { new: newCount, anos, errors: errors.slice(0, 10) };
+    const result = { new: newCount, updated: updatedCount, anos, errors: errors.slice(0, 10) };
     if (logId) {
       await sb.from("sync_log").update({
         status: errors.length ? "partial" : "success",

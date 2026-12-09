@@ -276,7 +276,7 @@ export function resumirPagamentosPorAno(registros: RegistroPagamentoCamara[]): P
     }));
 }
 
-/** Só anos sem linhas repetidas entram no texto: com repetição, a soma da fonte não é confiável. */
+/** Só anos sem linhas repetidas entram no texto: com repetição, a soma não é confiável. */
 export function pagamentosConfiaveis(anos: PagamentosCamaraAno[]): PagamentosCamaraAno[] {
   return anos.filter((a) => a.pagamentos > 0 && a.repetidos === 0);
 }
