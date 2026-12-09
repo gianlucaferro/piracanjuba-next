@@ -110,7 +110,8 @@ export default function DespesasTab() {
       {!isLoading && (despesas || []).length > 0 && (
         <div className="stat-card">
           <p className="text-sm font-medium text-muted-foreground mb-2">Despesas por mês em {ano}</p>
-          <div className="flex items-end gap-1">
+          {/* As barras são só o desenho; os valores ficam na lista abaixo, que abre por toque e teclado. */}
+          <div className="flex items-end gap-1" aria-hidden="true">
             {monthlyData.map((m) => (
               <div key={m.mes} className="flex-1 flex flex-col items-center gap-1">
                 {/* O trilho tem altura fixa: sem ela a altura em porcentagem da barra virava 0 px. */}
@@ -124,6 +125,17 @@ export default function DespesasTab() {
               </div>
             ))}
           </div>
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer text-muted-foreground">Ver os valores de cada mês</summary>
+            <ul className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+              {monthlyData.map((m) => (
+                <li key={m.mes} className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">{m.mes}</span>
+                  <span className="tabular-nums text-foreground">{formatCurrency(m.valor)}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
       )}
 
