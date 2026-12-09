@@ -144,8 +144,8 @@ async function blocoLicitacoes(): Promise<ReactNode> {
 }
 
 async function blocoDespesas(): Promise<ReactNode> {
-  // Só anos fechados: o ano corrente de camara_despesas tem linhas repetidas na fonte
-  // (2026-11-19: 25.694 linhas, só 588 distintas), e a soma não é confiável.
+  // Só anos fechados: o ano corrente ainda recebe empenhos. Até 2026-12-08 ele também tinha linhas
+  // repetidas pelo sync-camara-despesas (não pela fonte); pagamentosConfiaveis segue barrando ano com repetição.
   const anoAtual = anoEmSaoPaulo();
   const [orcamento, resumoPagamentos] = await Promise.all([
     tentar("despesas-orcamento", () => fetchOrcamentoCamaraServidor()),
