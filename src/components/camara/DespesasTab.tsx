@@ -109,17 +109,33 @@ export default function DespesasTab() {
       {/* Monthly chart */}
       {!isLoading && (despesas || []).length > 0 && (
         <div className="stat-card">
-          <p className="text-sm font-medium text-muted-foreground mb-2">Despesas por mês — {ano}</p>
-          <div className="flex items-end gap-1 h-20">
+          <p className="text-sm font-medium text-muted-foreground mb-2">Despesas por mês em {ano}</p>
+          {/* As barras são só o desenho; os valores ficam na lista abaixo, que abre por toque e teclado. */}
+          <div className="flex items-end gap-1" aria-hidden="true">
             {monthlyData.map((m) => (
               <div key={m.mes} className="flex-1 flex flex-col items-center gap-1">
-                <div className="w-full bg-primary/20 rounded-t" style={{ height: `${Math.max(m.pct, 2)}%` }}>
-                  <div className="w-full h-full bg-primary rounded-t transition-all duration-500" style={{ height: `${m.pct}%` }} />
+                {/* O trilho tem altura fixa: sem ela a altura em porcentagem da barra virava 0 px. */}
+                <div className="flex h-16 w-full items-end rounded-t bg-primary/10" title={`${m.mes}: ${formatCurrency(m.valor)}`}>
+                  <div
+                    className="w-full rounded-t bg-primary transition-all duration-500"
+                    style={{ height: m.valor > 0 ? `${Math.max(m.pct, 2)}%` : "0%" }}
+                  />
                 </div>
                 <span className="text-xs text-muted-foreground">{m.mes}</span>
               </div>
             ))}
           </div>
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer text-muted-foreground">Ver os valores de cada mês</summary>
+            <ul className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+              {monthlyData.map((m) => (
+                <li key={m.mes} className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">{m.mes}</span>
+                  <span className="tabular-nums text-foreground">{formatCurrency(m.valor)}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
       )}
 
