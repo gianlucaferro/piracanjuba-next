@@ -109,12 +109,16 @@ export default function DespesasTab() {
       {/* Monthly chart */}
       {!isLoading && (despesas || []).length > 0 && (
         <div className="stat-card">
-          <p className="text-sm font-medium text-muted-foreground mb-2">Despesas por mês — {ano}</p>
-          <div className="flex items-end gap-1 h-20">
+          <p className="text-sm font-medium text-muted-foreground mb-2">Despesas por mês em {ano}</p>
+          <div className="flex items-end gap-1">
             {monthlyData.map((m) => (
               <div key={m.mes} className="flex-1 flex flex-col items-center gap-1">
-                <div className="w-full bg-primary/20 rounded-t" style={{ height: `${Math.max(m.pct, 2)}%` }}>
-                  <div className="w-full h-full bg-primary rounded-t transition-all duration-500" style={{ height: `${m.pct}%` }} />
+                {/* O trilho tem altura fixa: sem ela a altura em porcentagem da barra virava 0 px. */}
+                <div className="flex h-16 w-full items-end rounded-t bg-primary/10" title={`${m.mes}: ${formatCurrency(m.valor)}`}>
+                  <div
+                    className="w-full rounded-t bg-primary transition-all duration-500"
+                    style={{ height: m.valor > 0 ? `${Math.max(m.pct, 2)}%` : "0%" }}
+                  />
                 </div>
                 <span className="text-xs text-muted-foreground">{m.mes}</span>
               </div>
