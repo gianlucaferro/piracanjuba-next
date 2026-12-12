@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
       : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
     const aiKey = useOR ? Deno.env.get("OPENROUTER_API_KEY")! : lovableKey;
     const aiModel = useOR ? "google/gemini-2.5-flash-lite" : "gemini-2.5-flash";
-    const aiDelayMs = useClaude || useOR ? 300 : 4500;
+    const reservaDelayMs = useOR ? 300 : 4500; // o Gemini gratuito aceita ~13 pedidos por minuto
 
     // 1. Fetch contracts that haven't been analyzed yet (or all if force)
     const tableName = orgao === "camara" ? "camara_contratos" : "contratos";
@@ -346,7 +346,7 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
 
         // Delay entre chamadas. Gemini free ~13 req/min (4.5s); OpenRouter pago sem
         // limite apertado (300ms), pra fechar o backfill rapido.
-        await new Promise(r => setTimeout(r, aiDelayMs));
+        await new Promise(r => setTimeout(r, claude ? 300 : reservaDelayMs));
       } catch (e) {
         errors.push(`Contrato ${(contrato as any).numero}: ${(e as Error).message}`);
       }

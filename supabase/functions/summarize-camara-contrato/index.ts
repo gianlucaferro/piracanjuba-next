@@ -209,8 +209,12 @@ Responda em português, objetivo, máximo 4 frases, sem markdown. Não invente d
     }
 
     if (!resumo) {
-      const status = erro === 402 ? 402 : 429;
-      const msg = status === 402 ? "Créditos de IA esgotados." : "Limite de requisições excedido. Tente novamente em instantes.";
+      const status = erro === 402 || erro === 429 ? erro : 503;
+      const msg = status === 402
+        ? "Créditos de IA esgotados."
+        : status === 429
+        ? "Limite de requisições excedido. Tente novamente em instantes."
+        : "O serviço de IA está indisponível no momento. Tente novamente em instantes.";
       return new Response(JSON.stringify({ error: msg }), { status, headers: json });
     }
 

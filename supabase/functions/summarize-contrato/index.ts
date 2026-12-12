@@ -379,9 +379,11 @@ Deno.serve(async (req) => {
     let portalDetails = "";
     let pdfText: string | null = null;
     let pdfBase64: string | null = null;
+    let pdfUrls: string[] = [];
     if (contrato.fonte_url && String(contrato.fonte_url).includes("centi.com.br/contratos/contrato/")) {
-      const { details, pdfUrls } = await fetchContratoDetailPage(contrato.fonte_url);
-      portalDetails = details;
+      const pagina = await fetchContratoDetailPage(contrato.fonte_url);
+      portalDetails = pagina.details;
+      pdfUrls = pagina.pdfUrls;
       if (pdfUrls.length > 0) {
         // Com Claude ou OpenRouter, manda o PDF inteiro pro modelo (le o teor real, ate escaneado).
         // Sem eles, cai no extrator de texto simples (so PDF nativo).
@@ -427,8 +429,10 @@ Inclua no resumo uma seção "📋 Aditivos" com o total e o valor consolidado.`
 
     let extra = "";
     if (portalDetails) extra += `\n\nInformações do portal de transparência:\n${portalDetails}`;
-    if (pdfText) extra += `\n\nTexto extraído do PDF oficial:\n"""${pdfText}"""`;
-    if (pdfBase64) extra += `\n\nO PDF oficial assinado do contrato está ANEXADO a esta mensagem. Leia-o e baseie o resumo no teor real do documento (objeto detalhado, condições, prazos).`;
+    const trechoPdf = (texto: string) => `\n\nTexto extraído do PDF oficial:\n"""${texto}"""`;
+    const avisoAnexo = `\n\nO PDF oficial assinado do contrato está ANEXADO a esta mensagem. Leia-o e baseie o resumo no teor real do documento (objeto detalhado, condições, prazos).`;
+    if (pdfText) extra += trechoPdf(pdfText);
+    if (pdfBase64) extra += avisoAnexo;
 
     let outlierSection = "";
     if (is_outlier && outlier_context) {
@@ -473,7 +477,9 @@ Português objetivo, direto ao cidadão, SEM saudação/despedida e SEM markdown
     } else if (OPENROUTER_API_KEY) {
       r = await chamarOpenRouter(OPENROUTER_API_KEY, prompt, false);
     } else if (GEMINI_API_KEY) {
-      r = await gerarComFallback(GEMINI_API_KEY, prompt);
+      // O Gemini recebe só texto: no lugar do aviso de anexo entra o que der para extrair do PDF.
+      const texto = pdfBase64 ? await fetchAndExtractPdf(pdfUrls) : null;
+      r = await gerarComFallback(GEMINI_API_KEY, prompt.replace(avisoAnexo, () => texto ? trechoPdf(texto) : ""));
     } else {
       r = { ok: false, errorCode: "api_error", modeloTentado: CLAUDE_MODEL };
     }
