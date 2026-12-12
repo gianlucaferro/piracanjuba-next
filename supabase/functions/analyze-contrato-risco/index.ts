@@ -2,11 +2,34 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hasCronOrServiceRoleAuth } from "../_shared/service-role-auth.ts";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
 import { aiGuard } from "../_shared/ratelimit.ts";
+import { CLAUDE_MODEL, claudeText, hasClaude } from "../_shared/claude.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+// Formato da classificacao, igual nos dois provedores.
+const RISCO_SCHEMA = {
+  type: "object",
+  properties: {
+    risco_alto: {
+      type: "boolean",
+      description: "true se há alto risco de irregularidade baseado em múltiplos indicadores, false caso contrário",
+    },
+    score: {
+      type: "number",
+      description: "Score de risco de 0 a 100. 0-30 baixo, 31-60 médio, 61-100 alto. Use alto somente com evidências fortes.",
+    },
+    fatores: {
+      type: "array",
+      items: { type: "string" },
+      description: "Lista de fatores de risco identificados. Vazio se risco baixo.",
+    },
+  },
+  required: ["risco_alto", "score", "fatores"],
+  additionalProperties: false,
 };
 
 // Chave estavel de negocio do contrato (numero + vigencia_inicio + empresa), no
@@ -68,16 +91,16 @@ Deno.serve(async (req) => {
     // "desde" (ex "2021-01-01"): recorta a analise a contratos com vigencia_inicio >= desde.
     const desde = typeof body?.desde === "string" ? body.desde : null;
 
-    // Provider: por padrao usa OpenRouter quando ha OPENROUTER_API_KEY (saldo pago, sem
-    // rate limit, delay curto). body.provider="gemini" força o free tier. Reverter tudo
-    // pro Gemini free: remover o secret OPENROUTER_API_KEY.
+    // Provider: Claude; se ela falhar num contrato, OpenRouter (saldo pago, sem rate limit,
+    // delay curto) e, sem OPENROUTER_API_KEY, Gemini. body.provider="gemini" força o free tier.
+    const useClaude = body?.provider !== "gemini" && hasClaude();
     const useOR = body?.provider !== "gemini" && Deno.env.get("OPENROUTER_API_KEY");
     const aiUrl = useOR
       ? "https://openrouter.ai/api/v1/chat/completions"
       : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
     const aiKey = useOR ? Deno.env.get("OPENROUTER_API_KEY")! : lovableKey;
     const aiModel = useOR ? "google/gemini-2.5-flash-lite" : "gemini-2.5-flash";
-    const aiDelayMs = useOR ? 300 : 4500;
+    const aiDelayMs = useClaude || useOR ? 300 : 4500;
 
     // 1. Fetch contracts that haven't been analyzed yet (or all if force)
     const tableName = orgao === "camara" ? "camara_contratos" : "contratos";
@@ -118,7 +141,7 @@ Deno.serve(async (req) => {
     const toAnalyze = allContratos
       .filter((c: any) => !desde || (c.vigencia_inicio && c.vigencia_inicio >= desde))
       .filter((c: any) => !alreadyAnalyzed.has(chaveContrato(c.numero, c.vigencia_inicio, c.empresa)))
-      .slice(0, useOR ? Math.min(batchSize, 4) : batchSize); // cap no OpenRouter: tool calling ~8.5s/contrato, batch 4 cabe nos 150s da edge function
+      .slice(0, useClaude || useOR ? Math.min(batchSize, 4) : batchSize); // cap: OpenRouter leva ~8.5s/contrato, batch 4 cabe nos 150s da edge function
 
     if (toAnalyze.length === 0) {
       return new Response(
@@ -234,80 +257,68 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
           errors.push(guard.reason === "unavailable" ? "Quota de IA temporariamente indisponível." : "Limite de IA atingido.");
           break;
         }
-        const aiResponse = await fetch(aiUrl, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${aiKey}`,
-            "Content-Type": "application/json",
-            ...(useOR ? { "HTTP-Referer": "https://piracanjuba.ai", "X-Title": "Piracanjuba.ai" } : {}),
-          },
-          body: JSON.stringify({
-            model: aiModel,
-            max_tokens: 4_096,
-            messages: [
-              { role: "system", content: "Você é um analista de contratos públicos. Responda sempre usando a função fornecida." },
-              { role: "user", content: prompt },
-            ],
-            tools: [
-              {
-                type: "function",
-                function: {
-                  name: "classificar_risco",
-                  description: "Classifica o risco de irregularidade de um contrato público.",
-                  parameters: {
-                    type: "object",
-                    properties: {
-                      risco_alto: {
-                        type: "boolean",
-                        description: "true se há alto risco de irregularidade baseado em múltiplos indicadores, false caso contrário",
-                      },
-                      score: {
-                        type: "number",
-                        description: "Score de risco de 0 a 100. 0-30 baixo, 31-60 médio, 61-100 alto. Use alto somente com evidências fortes.",
-                      },
-                      fatores: {
-                        type: "array",
-                        items: { type: "string" },
-                        description: "Lista de fatores de risco identificados. Vazio se risco baixo.",
-                      },
-                    },
-                    required: ["risco_alto", "score", "fatores"],
-                    additionalProperties: false,
+        const claude = useClaude
+          ? await claudeText({ fn: "analyze-contrato-risco", prompt, schema: RISCO_SCHEMA, effort: "medium", timeoutMs: 25_000 })
+          : null;
+        let classificacao = claude;
+        if (!classificacao) {
+          const aiResponse = await fetch(aiUrl, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${aiKey}`,
+              "Content-Type": "application/json",
+              ...(useOR ? { "HTTP-Referer": "https://piracanjuba.ai", "X-Title": "Piracanjuba.ai" } : {}),
+            },
+            body: JSON.stringify({
+              model: aiModel,
+              max_tokens: 4_096,
+              messages: [
+                { role: "system", content: "Você é um analista de contratos públicos. Responda sempre usando a função fornecida." },
+                { role: "user", content: prompt },
+              ],
+              tools: [
+                {
+                  type: "function",
+                  function: {
+                    name: "classificar_risco",
+                    description: "Classifica o risco de irregularidade de um contrato público.",
+                    parameters: RISCO_SCHEMA,
                   },
                 },
-              },
-            ],
-            tool_choice: { type: "function", function: { name: "classificar_risco" } },
-            // Trava de custo: no OpenRouter, nao cai pra outro provider/modelo mais caro.
-            ...(useOR ? { provider: { allow_fallbacks: false } } : {}),
-          }),
-          signal: AbortSignal.timeout(60_000),
-        });
+              ],
+              tool_choice: { type: "function", function: { name: "classificar_risco" } },
+              // Trava de custo: no OpenRouter, nao cai pra outro provider/modelo mais caro.
+              ...(useOR ? { provider: { allow_fallbacks: false } } : {}),
+            }),
+            signal: AbortSignal.timeout(60_000),
+          });
 
-        if (!aiResponse.ok) {
-          const errText = await aiResponse.text();
-          if (aiResponse.status === 429) {
-            console.warn("Rate limited, stopping batch.");
-            errors.push("Rate limited pela API de IA. Tente novamente em alguns minutos.");
-            break;
+          if (!aiResponse.ok) {
+            const errText = await aiResponse.text();
+            if (aiResponse.status === 429) {
+              console.warn("Rate limited, stopping batch.");
+              errors.push("Rate limited pela API de IA. Tente novamente em alguns minutos.");
+              break;
+            }
+            if (aiResponse.status === 402) {
+              errors.push("Créditos de IA insuficientes.");
+              break;
+            }
+            errors.push(`AI error ${aiResponse.status}: ${errText.slice(0, 200)}`);
+            continue;
           }
-          if (aiResponse.status === 402) {
-            errors.push("Créditos de IA insuficientes.");
-            break;
+
+          const aiData = await aiResponse.json();
+          const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
+
+          if (!toolCall?.function?.arguments) {
+            errors.push(`No tool call for contrato ${(contrato as any).numero}`);
+            continue;
           }
-          errors.push(`AI error ${aiResponse.status}: ${errText.slice(0, 200)}`);
-          continue;
+          classificacao = toolCall.function.arguments as string;
         }
 
-        const aiData = await aiResponse.json();
-        const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
-
-        if (!toolCall?.function?.arguments) {
-          errors.push(`No tool call for contrato ${(contrato as any).numero}`);
-          continue;
-        }
-
-        const result = JSON.parse(toolCall.function.arguments);
+        const result = JSON.parse(classificacao);
         const riscoAlto = result.risco_alto === true && result.score >= 90;
 
         // Upsert result
@@ -322,7 +333,7 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
             risco_alto: riscoAlto,
             score: result.score || 0,
             fatores: result.fatores || [],
-            modelo_versao: "gemini-3-flash-v1",
+            modelo_versao: claude ? CLAUDE_MODEL : aiModel,
             analisado_em: new Date().toISOString(),
           }, { onConflict: "orgao,contrato_numero,contrato_vigencia_inicio,contrato_empresa" });
 

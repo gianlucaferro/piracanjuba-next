@@ -17,6 +17,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { CLAUDE_MODEL, claudeText, hasClaude } from "../_shared/claude.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -241,7 +242,7 @@ async function gerarComFallback(apiKey: string, prompt: string): Promise<GeminiR
   return ultimoErro!;
 }
 
-// ============== OPENROUTER (multimodal PDF, travado no modelo barato) ==============
+// ============== OPENROUTER (reserva da Claude: multimodal PDF, modelo barato travado) ==============
 
 const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
 const OR_MODELO = "google/gemini-2.5-flash-lite"; // unico, travado (sem fallback de modelo, sem auto-router)
@@ -367,7 +368,7 @@ Deno.serve(async (req) => {
 
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
-    if (!GEMINI_API_KEY && !OPENROUTER_API_KEY) {
+    if (!GEMINI_API_KEY && !OPENROUTER_API_KEY && !hasClaude()) {
       return new Response(
         JSON.stringify({ error: "Nenhuma chave de IA configurada", error_code: "config" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -382,9 +383,9 @@ Deno.serve(async (req) => {
       const { details, pdfUrls } = await fetchContratoDetailPage(contrato.fonte_url);
       portalDetails = details;
       if (pdfUrls.length > 0) {
-        // Com OpenRouter, manda o PDF inteiro pro modelo (le o teor real, ate escaneado).
-        // Sem OpenRouter, cai no extrator de texto simples (so PDF nativo).
-        if (OPENROUTER_API_KEY) pdfBase64 = await baixarPdfBase64(pdfUrls[0]);
+        // Com Claude ou OpenRouter, manda o PDF inteiro pro modelo (le o teor real, ate escaneado).
+        // Sem eles, cai no extrator de texto simples (so PDF nativo).
+        if (hasClaude() || OPENROUTER_API_KEY) pdfBase64 = await baixarPdfBase64(pdfUrls[0]);
         if (!pdfBase64) pdfText = await fetchAndExtractPdf(pdfUrls);
       }
     }
@@ -458,18 +459,23 @@ Português objetivo, direto ao cidadão, SEM saudação/despedida e SEM markdown
     if (!_guard.allowed) return guardBlockedResponse(_guard);
 
     // ===== 5) GERAR =====
-    // Prioriza OpenRouter (saldo pago, modelo travado). Com PDF -> multimodal, le o teor
-    // real do contrato (ate escaneado). Sem OpenRouter -> Gemini free (extrator de texto).
+    // Claude primeiro; se falhar, OpenRouter (modelo travado). Com PDF -> multimodal, le o teor
+    // real do contrato (ate escaneado). Sem os dois -> Gemini free (extrator de texto).
     let r: GeminiResult;
-    if (OPENROUTER_API_KEY && pdfBase64) {
+    const claude = await claudeText({ fn: "summarize-contrato", prompt, pdfBase64 });
+    if (claude) {
+      r = { ok: true, resumo: claude, modelo: CLAUDE_MODEL };
+    } else if (OPENROUTER_API_KEY && pdfBase64) {
       r = await chamarOpenRouter(OPENROUTER_API_KEY, [
         { type: "text", text: prompt },
         { type: "file", file: { filename: "contrato.pdf", file_data: "data:application/pdf;base64," + pdfBase64 } },
       ], true);
     } else if (OPENROUTER_API_KEY) {
       r = await chamarOpenRouter(OPENROUTER_API_KEY, prompt, false);
+    } else if (GEMINI_API_KEY) {
+      r = await gerarComFallback(GEMINI_API_KEY, prompt);
     } else {
-      r = await gerarComFallback(GEMINI_API_KEY!, prompt);
+      r = { ok: false, errorCode: "api_error", modeloTentado: CLAUDE_MODEL };
     }
     if (!r.ok) {
       const msgs: Record<string, string> = {

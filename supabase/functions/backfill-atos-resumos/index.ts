@@ -8,7 +8,7 @@ const corsHeaders = {
 
 // Pre-gera resumos de IA para atos da camara (default: Indicacoes, tipo 24) e guarda em
 // camara_atos.resumo_ia, pra UI mostrar o resumo direto no card sem o cidadao clicar.
-// Reutiliza summarize-generic (OpenRouter travado no modelo barato).
+// Reutiliza summarize-generic (Claude, com o OpenRouter de reserva).
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const json = { ...corsHeaders, "Content-Type": "application/json" };
