@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { CLAUDE_MODEL, claudeText } from "../_shared/claude.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -70,7 +71,7 @@ async function fetchPdfBase64(rawUrl: string): Promise<string | null> {
 const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
 const OR_MODELO = "google/gemini-2.5-flash-lite";
 
-// OpenRouter (provider padrao quando ha saldo): modelo unico travado, sem fallback de
+// OpenRouter (reserva da Claude): modelo unico travado, sem fallback de
 // provider/modelo, pra nao escalar custo. Mesmo formato OpenAI-compat (texto e file).
 async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<{ resumo: string } | { erro: number }> {
   const key = Deno.env.get("OPENROUTER_API_KEY")!;
@@ -109,7 +110,9 @@ async function resumirComPdf(
   apiKey: string,
   b64: string,
   prompt: string
-): Promise<{ resumo: string } | { erro: number }> {
+): Promise<{ resumo: string; modelo?: string } | { erro: number }> {
+  const claude = await claudeText({ fn: "summarize-generic", prompt, pdfBase64: b64 });
+  if (claude) return { resumo: claude, modelo: CLAUDE_MODEL };
   if (Deno.env.get("OPENROUTER_API_KEY")) {
     return chamarOpenRouter([
       { type: "text", text: prompt },
@@ -153,7 +156,9 @@ async function resumirComPdf(
 async function resumirComTexto(
   apiKey: string,
   prompt: string
-): Promise<{ resumo: string } | { erro: number }> {
+): Promise<{ resumo: string; modelo?: string } | { erro: number }> {
+  const claude = await claudeText({ fn: "summarize-generic", prompt, timeoutMs: 20_000 });
+  if (claude) return { resumo: claude, modelo: CLAUDE_MODEL };
   if (Deno.env.get("OPENROUTER_API_KEY")) {
     return chamarOpenRouter(prompt, false);
   }
@@ -243,18 +248,19 @@ Responda em português, de forma objetiva, em no máximo 4 frases. Não invente 
     if (!_g.allowed) return guardBlockedResponse(_g);
 
     let resumo = "";
+    let modelo: string | undefined;
     let erroQuota = 0;
     const b64 = documento_url ? await fetchPdfBase64(documento_url) : null;
 
     if (b64) {
       const r = await resumirComPdf(apiKey, b64, promptPdf);
-      if ("resumo" in r) resumo = r.resumo;
+      if ("resumo" in r) ({ resumo, modelo } = r);
       else if (r.erro === 429 || r.erro === 402) erroQuota = r.erro;
     }
 
     if (!resumo && !erroQuota) {
       const r = await resumirComTexto(apiKey, promptTexto);
-      if ("resumo" in r) resumo = r.resumo;
+      if ("resumo" in r) ({ resumo, modelo } = r);
       else erroQuota = r.erro;
     }
 
@@ -269,7 +275,7 @@ Responda em português, de forma objetiva, em no máximo 4 frases. Não invente 
       { onConflict: "contexto,chave,ano" }
     );
 
-    return new Response(JSON.stringify({ resumo, cached: false }), { headers: json });
+    return new Response(JSON.stringify({ resumo, modelo, cached: false }), { headers: json });
   } catch (e) {
     console.error("summarize-generic error:", e);
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), {

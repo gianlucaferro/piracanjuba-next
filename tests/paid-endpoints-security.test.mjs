@@ -7,13 +7,15 @@ import { test } from "node:test";
 
 const base = new URL("../supabase/functions/", import.meta.url);
 async function sandbox({ slug, client = {}, fetcher, env = {}, extra = {} } = {}) {
-  const calls = { client: 0, fetch: [], rpc: [] };
+  const calls = { client: 0, fetch: [], rpc: [], claude: 0 };
+  const claudeInesperada = async () => { calls.claude++; throw new Error("Claude inesperada no teste"); };
   const context = vm.createContext({
     console: { log() {}, warn() {}, error() {} }, Request, Response, Headers, URL,
     TextEncoder, TextDecoder, Uint8Array, AbortSignal, crypto: webcrypto,
     setTimeout: callback => { callback(); return 0; },
     corsHeaders: { "Access-Control-Allow-Origin": "*" },
     buildBenefitContextRows: () => [],
+    CLAUDE_MODEL: "claude-sonnet-5-5", hasClaude: () => true, claudeText: claudeInesperada, claudeChatStream: claudeInesperada,
     Deno: {
       env: { get: key => ({ SUPABASE_URL: "https://fixture.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture-service", CRON_SECRET: "fixture-cron", GEMINI_API_KEY: "fixture-ai", ...env })[key] },
       serve: handler => { context.handler = handler; },
@@ -189,8 +191,40 @@ test("análise administrativa sinaliza 503 sem pagar quando quota fica indispon�
   assert.equal(result.success, false);
   assert.equal(result.stopped_reason, "unavailable");
   assert.equal(result.analyzed, 0);
-  assert.equal(calls.fetch.length, 0);
+  assert.equal(calls.fetch.length + calls.claude, 0);
 });
+
+for (const [nome, claude, modelo, chamadasReserva] of [
+  ["Claude respondeu", JSON.stringify({ risco_alto: true, score: 95, fatores: ["Aditivos acima de 100%"] }), "claude-sonnet-5-5", 0],
+  ["Claude falhou e a reserva respondeu", null, "google/gemini-2.5-flash-lite", 1],
+]) {
+  test("análise administrativa: " + nome, async () => {
+    const gravados = [];
+    const client = {
+      rpc: async () => ({ data: { allowed: true }, error: null }),
+      from(table) {
+        const data = table === "contratos" ? [{ id: "fixture", numero: "1", vigencia_inicio: "2025-01-01", empresa: "Fixture", valor: 10 }] : [];
+        return { select() { return this; }, order() { return this; }, range() { return this; }, eq() { return this; },
+          upsert: async (linha) => { gravados.push(linha); return { error: null }; },
+          then(resolve, reject) { return Promise.resolve({ data, error: null }).then(resolve, reject); } };
+      },
+    };
+    const reserva = { risco_alto: true, score: 95, fatores: ["Aditivos acima de 100%"] };
+    const { context, calls } = await sandbox({
+      slug: "analyze-contrato-risco", client,
+      env: { OPENROUTER_API_KEY: "fixture-or" },
+      fetcher: () => Response.json({ choices: [{ message: { tool_calls: [{ function: { arguments: JSON.stringify(reserva) } }] } }] }),
+      extra: { claudeText: async () => claude },
+    });
+    const response = await context.handler(request({ desde: "2025-01-01" }, { "x-cron-secret": "fixture-cron" }));
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).flagged, 1);
+    assert.equal(calls.fetch.length, chamadasReserva);
+    assert.equal(gravados.length, 1);
+    assert.equal(gravados[0].modelo_versao, modelo);
+    assert.equal(gravados[0].risco_alto, true);
+  });
+}
 
 test("chatbot com quota indisponível não grava pergunta nem monta contexto", async () => {
   const reads = [];
@@ -206,5 +240,5 @@ test("chatbot com quota indisponível não grava pergunta nem monta contexto", a
   const response = await context.handler(request({ question: "Quais obras foram concluídas?" }));
   assert.equal(response.status, 503);
   assert.deepEqual(reads, ["chatbot_consultas"]);
-  assert.equal(calls.fetch.length, 0);
+  assert.equal(calls.fetch.length + calls.claude, 0);
 });

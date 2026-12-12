@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { claudeText, hasClaude } from "../_shared/claude.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,7 +44,7 @@ async function fetchPdfBase64(rawUrl: string): Promise<string | null> {
   }
 }
 
-// OpenRouter (provider padrao): modelo unico travado, sem fallback de provider/modelo.
+// OpenRouter (reserva da Claude): modelo unico travado, sem fallback de provider/modelo.
 async function chamarOpenRouter(orKey: string, content: unknown, multimodal: boolean): Promise<{ resumo: string } | { erro: number }> {
   try {
     const resp = await fetch(OR_URL, {
@@ -115,7 +116,7 @@ Deno.serve(async (req) => {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
-    if (!GEMINI_API_KEY && !OPENROUTER_API_KEY) {
+    if (!GEMINI_API_KEY && !OPENROUTER_API_KEY && !hasClaude()) {
       return new Response(JSON.stringify({ error: "Nenhuma chave de IA configurada" }), { status: 500, headers: json });
     }
 
@@ -176,15 +177,17 @@ ${metadados}
 
 Responda em português, objetivo, máximo 4 frases, sem markdown. Não invente dados.`;
 
-    // 1) Caminho rico: le o PDF do contrato via OpenRouter. 2) senao, metadados.
+    // 1) Caminho rico: le o PDF do contrato. 2) senao, metadados. Claude primeiro, OpenRouter de reserva.
     const _g = await aiGuard(supabase, req, "summarize-camara-contrato");
     if (!_g.allowed) return guardBlockedResponse(_g);
 
     let resumo = "";
     let erro = 0;
-    const b64 = OPENROUTER_API_KEY && contrato.documento_url ? await fetchPdfBase64(contrato.documento_url) : null;
+    const b64 = (hasClaude() || OPENROUTER_API_KEY) && contrato.documento_url ? await fetchPdfBase64(contrato.documento_url) : null;
 
-    if (OPENROUTER_API_KEY && b64) {
+    if (b64) resumo = (await claudeText({ fn: "summarize-camara-contrato", prompt: promptPdf, pdfBase64: b64 })) ?? "";
+
+    if (!resumo && OPENROUTER_API_KEY && b64) {
       const r = await chamarOpenRouter(OPENROUTER_API_KEY, [
         { type: "text", text: promptPdf },
         { type: "file", file: { filename: "contrato.pdf", file_data: "data:application/pdf;base64," + b64 } },
@@ -193,17 +196,25 @@ Responda em português, objetivo, máximo 4 frases, sem markdown. Não invente d
       else if (r.erro === 429 || r.erro === 402) erro = r.erro;
     }
 
+    if (!resumo && !erro) resumo = (await claudeText({ fn: "summarize-camara-contrato", prompt: promptTexto, timeoutMs: 20_000 })) ?? "";
+
     if (!resumo && !erro) {
       const r = OPENROUTER_API_KEY
         ? await chamarOpenRouter(OPENROUTER_API_KEY, promptTexto, false)
-        : await resumirGeminiTexto(GEMINI_API_KEY!, promptTexto);
+        : GEMINI_API_KEY
+        ? await resumirGeminiTexto(GEMINI_API_KEY, promptTexto)
+        : { erro: 503 };
       if ("resumo" in r) resumo = r.resumo;
       else erro = r.erro;
     }
 
     if (!resumo) {
-      const status = erro === 402 ? 402 : 429;
-      const msg = status === 402 ? "Créditos de IA esgotados." : "Limite de requisições excedido. Tente novamente em instantes.";
+      const status = erro === 402 || erro === 429 ? erro : 503;
+      const msg = status === 402
+        ? "Créditos de IA esgotados."
+        : status === 429
+        ? "Limite de requisições excedido. Tente novamente em instantes."
+        : "O serviço de IA está indisponível no momento. Tente novamente em instantes.";
       return new Response(JSON.stringify({ error: msg }), { status, headers: json });
     }
 

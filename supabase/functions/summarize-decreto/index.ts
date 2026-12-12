@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { claudeText } from "../_shared/claude.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -61,7 +62,7 @@ async function fetchPdfBase64(rawUrl: string): Promise<string | null> {
   }
 }
 
-// OpenRouter (provider padrao quando ha saldo): modelo unico travado, sem fallback de
+// OpenRouter (reserva da Claude): modelo unico travado, sem fallback de
 // provider/modelo, pra nao escalar custo. Mesmo formato OpenAI-compat (texto e file).
 const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
 const OR_MODELO = "google/gemini-2.5-flash-lite";
@@ -99,12 +100,14 @@ async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<
   }
 }
 
-// Resumo lendo o PDF (OpenRouter multimodal por padrao; Gemini nativo no fallback).
+// Resumo lendo o PDF (Claude; OpenRouter multimodal e Gemini nativo de reserva).
 async function resumirComPdf(
   apiKey: string,
   b64: string,
   prompt: string
 ): Promise<{ resumo: string } | { erro: number }> {
+  const claude = await claudeText({ fn: "summarize-decreto", prompt, pdfBase64: b64 });
+  if (claude) return { resumo: claude };
   if (Deno.env.get("OPENROUTER_API_KEY")) {
     return chamarOpenRouter([
       { type: "text", text: prompt },
@@ -150,6 +153,8 @@ async function resumirComTexto(
   apiKey: string,
   prompt: string
 ): Promise<{ resumo: string } | { erro: number }> {
+  const claude = await claudeText({ fn: "summarize-decreto", prompt, timeoutMs: 20_000 });
+  if (claude) return { resumo: claude };
   if (Deno.env.get("OPENROUTER_API_KEY")) {
     return chamarOpenRouter(prompt, false);
   }

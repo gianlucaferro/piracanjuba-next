@@ -13,6 +13,7 @@ import {
 } from "../_shared/ai.ts";
 import { buildBenefitContextRows } from "../_shared/beneficios-context.ts";
 import { artigosCitadosNaPergunta, linhasDosArtigosCitados, rotuloArtigoLeiOrganica } from "../_shared/lei-organica.ts";
+import { claudeChatStream } from "../_shared/claude.ts";
 import { normalizeChatSources, recordPeriods, safeSourceUrl, streamWithSources, type ChatSource } from "../_shared/chatbot-sources.ts";
 
 // Chatbot público do Piracanjuba.ai.
@@ -733,16 +734,19 @@ ${contexto}`;
       { role: "user" as const, content: pergunta },
     ];
 
+    const sseHeaders = { ...corsHeaders, "Content-Type": "text/event-stream" };
+    const claude = await claudeChatStream({ messages });
+    if (claude) return new Response(streamWithSources(claude, grounding.sources), { headers: sseHeaders });
 
-    // OpenRouter é o provider primário (Gemini direto satura no free-tier e devolve 429).
-    // O modelo barato fica travado dentro de openrouterChat, sem fallback para modelo caro.
+    // Reserva: OpenRouter (Gemini direto satura no free-tier e devolve 429), com o modelo
+    // barato travado dentro de openrouterChat.
     const resp = hasOpenRouter()
       ? await openrouterChat({ messages, temperature: 0.3, maxTokens: 4_096, stream: true })
       : await geminiChat({ model: MODELS.flashLite, messages, temperature: 0.3, maxTokens: 4_096, stream: true });
     if (!resp.ok) {
       return geminiErrorToResponse(new GeminiUpstreamError(resp.status, await resp.text()));
     }
-    return new Response(streamWithSources(resp.body, grounding.sources), { headers: { ...corsHeaders, "Content-Type": "text/event-stream" } });
+    return new Response(streamWithSources(resp.body, grounding.sources), { headers: sseHeaders });
   } catch (e) {
     return jsonError(e instanceof Error ? e.message : "Erro interno.", 500);
   }

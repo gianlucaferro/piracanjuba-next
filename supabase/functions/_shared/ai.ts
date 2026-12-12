@@ -87,9 +87,9 @@ export async function geminiChat(options: GeminiChatOptions): Promise<Response> 
   });
 }
 
-// --- OpenRouter (provider primário quando há OPENROUTER_API_KEY) ---
+// --- OpenRouter (reserva da Claude, que é o provedor principal desde 2026-12-12: claude.ts) ---
 // O chatbot foi migrado do Gemini direto porque a key do Gemini é free-tier e satura (429).
-// TRAVA DE CUSTO: modelo único mais barato + provider.allow_fallbacks:false, para NUNCA
+// TRAVA DE CUSTO DA RESERVA: modelo único mais barato + provider.allow_fallbacks:false, para NUNCA
 // escalar para um modelo/provider mais caro. Não aceita modelo por parâmetro de propósito.
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 export const OPENROUTER_MODEL = "google/gemini-2.5-flash-lite";

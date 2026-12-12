@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hasClaude } from "../_shared/claude.ts";
+import { lerPresenca } from "../_shared/presenca-folha.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,7 +11,7 @@ const corsHeaders = {
 // 2026-06: o portal SAPL (piracanjuba.go.leg.br WP API) saiu do ar. A Camara migrou
 // pro Centi. As listas de presenca ficam em /atosadministrativos/{10|11}, mas a
 // presenca POR VEREADOR esta dentro do PDF (lista escaneada). Lemos o PDF com IA
-// (OpenRouter gemini-2.5-flash-lite, ~US$0.0002/lista) pra extrair presentes/ausentes.
+// (Claude, ~US$0.013/lista) pra extrair presentes/ausentes.
 const CENTI_BASE = "https://camarapiracanjuba.centi.com.br/transparencia/atosadministrativos";
 const TIPOS: Record<number, string> = { 10: "ordinária", 11: "extraordinária" };
 const UA =
@@ -88,11 +90,14 @@ async function baixarPdfBase64(url: string): Promise<string | null> {
   }
 }
 
-// Le o PDF da lista e extrai {presentes, ausentes} via OpenRouter (gemini-2.5-flash-lite).
+// Le o PDF da lista e extrai {presentes, ausentes}. Com a Claude configurada, uma falha dela NAO
+// cai no OpenRouter: ele errou 4 de 7 folhas conferidas em 2026-12-12, e marcar ausente quem
+// assinou e pior que esperar a proxima rodada. Sem o segredo da Claude, segue o OpenRouter.
 async function extrairPresenca(
   b64: string,
-  key: string
+  key: string | undefined
 ): Promise<{ presentes: string[]; ausentes: string[] } | null> {
+  if (hasClaude()) return await lerPresenca(b64);
   const body = {
     model: "google/gemini-2.5-flash-lite",
     messages: [
@@ -153,7 +158,7 @@ Deno.serve(async (req) => {
   let registros = 0;
 
   try {
-    if (!orKey) throw new Error("OPENROUTER_API_KEY não configurada");
+    if (!orKey && !hasClaude()) throw new Error("Nenhuma chave de IA configurada");
 
     // vereadores pra casar nome -> id/nome canonico
     const { data: vereadores } = await sb.from("vereadores").select("id, nome");
