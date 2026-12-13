@@ -4,7 +4,6 @@ import {
   NOMES_PRESENCAS,
   parseListasPresenca,
   parsePedidoPresencas,
-  parseResultadoPresencas,
   type PresencaExistente,
   protegerPresencasConfirmadas,
   resolverVereadoresPresenca,
@@ -41,13 +40,13 @@ const html = (
 ) =>
   `<a href="https://camarapiracanjuba.centi.com.br/download/OUTRO.PDF">Menu</a><table><tbody><tr><td>${title}</td><td></td><td>${date}</td><td><a href="${url}">PDF</a></td></tr></tbody></table>`;
 const lista = parseListasPresenca(html())[0];
-const payload = (): {
-  sessao_data: string;
-  presencas: { nome: string; presente: boolean }[];
-} => ({
-  sessao_data: lista.data,
-  presencas: NOMES_PRESENCAS.map(([nome], i) => ({ nome, presente: i !== 2 })),
-});
+// Linhas como a leitura da folha devolve: todos presentes, menos o 3º vereador.
+const lidas = () =>
+  vereadores.map((v, i) => ({
+    vereador_id: v.id,
+    vereador_nome: v.nome,
+    presente: i !== 2,
+  }));
 function old(overrides: Partial<PresencaExistente> = {}): PresencaExistente {
   return {
     id: "existing-1",
@@ -115,64 +114,6 @@ Deno.test("exige PDF real e conserva HTTP para diagnóstico do arquivo específi
     "não é PDF",
   );
 });
-Deno.test("JSON inválido, lista vazia, incerteza e data diferente nunca viram presença presumida", async () => {
-  await rejects(
-    () => parseResultadoPresencas("não foi possível ler", lista, vereadores),
-    "JSON inválido",
-  );
-  await rejects(
-    () => parseResultadoPresencas("[]", lista, vereadores),
-    "lista completa",
-  );
-  const partial = payload();
-  partial.presencas.pop();
-  await rejects(
-    () => parseResultadoPresencas(JSON.stringify(partial), lista, vereadores),
-    "lista completa",
-  );
-  await rejects(
-    () =>
-      parseResultadoPresencas(
-        JSON.stringify({ ...payload(), sessao_data: "2026-08-25" }),
-        lista,
-        vereadores,
-      ),
-    "data da sessão",
-  );
-  const uncertain = payload() as {
-    sessao_data: string;
-    presencas: { nome: string; presente: boolean | null }[];
-  };
-  uncertain.presencas[0].presente = null;
-  await rejects(
-    () => parseResultadoPresencas(JSON.stringify(uncertain), lista, vereadores),
-    "incerta",
-  );
-});
-Deno.test("aceita evidência explícita com nomes canônicos, sem matching pelo primeiro nome", async () => {
-  const out = parseResultadoPresencas(
-    JSON.stringify(payload()),
-    lista,
-    vereadores,
-  );
-  equal(out[2], {
-    vereador_id: vereadores[2].id,
-    vereador_nome: "Reginaldo Silva",
-    presente: false,
-  });
-  const unknown = payload();
-  unknown.presencas[0].nome = "Fernando";
-  await rejects(
-    () => parseResultadoPresencas(JSON.stringify(unknown), lista, vereadores),
-    "desconhecido",
-  );
-  const duplicate = payload();
-  duplicate.presencas[1] = duplicate.presencas[0];
-  await rejects(
-    () => parseResultadoPresencas(JSON.stringify(duplicate), lista, vereadores),
-    "repetido",
-  );
-});
 Deno.test("aliases do cadastro devem ser unívocos e abranger todos os vereadores configurados", async () => {
   equal(vereadores.length, 11);
   await rejects(
@@ -208,11 +149,7 @@ Deno.test("presenças pendentes não comprovam leitura da lista e cobertura veri
   );
 });
 Deno.test("preserva confirmação humana e recusa colisão de título com outra data", async () => {
-  const rows = parseResultadoPresencas(
-    JSON.stringify(payload()),
-    lista,
-    vereadores,
-  );
+  const rows = lidas();
   const confirmed = [old({ status_verificacao: "confirmado" })];
   const out = protegerPresencasConfirmadas(lista, rows, confirmed, vereadores);
   equal(out.length, 10);
@@ -289,11 +226,7 @@ Deno.test("11 confirmações com URL nula ou antiga ficam resolvidas sem IA, mes
     })
   );
   equal(sessaoJaVerificada(lista, confirmed, vereadores), true);
-  const rows = parseResultadoPresencas(
-    JSON.stringify(payload()),
-    lista,
-    vereadores,
-  );
+  const rows = lidas();
   equal(protegerPresencasConfirmadas(lista, rows, confirmed, vereadores), []);
 });
 Deno.test("reutiliza os 11 IDs e nomes completos legados, sem criar 11 chaves parlamentares novas", async () => {
@@ -305,11 +238,7 @@ Deno.test("reutiliza os 11 IDs e nomes completos legados, sem criar 11 chaves pa
       status_verificacao: "pendente",
     })
   );
-  const rows = parseResultadoPresencas(
-    JSON.stringify(payload()),
-    lista,
-    vereadores,
-  );
+  const rows = lidas();
   const planned = protegerPresencasConfirmadas(lista, rows, legacy, vereadores);
   equal(planned.map((row) => row.id), legacy.map((row) => row.id));
   equal(

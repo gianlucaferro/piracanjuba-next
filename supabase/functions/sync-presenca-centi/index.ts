@@ -7,7 +7,6 @@ import {
   type ListaPresenca,
   parseListasPresenca,
   parsePedidoPresencas,
-  parseResultadoPresencas,
   type PresencaExistente,
   PRESENCAS_CENTI_URL,
   PRESENCAS_UA,
@@ -18,6 +17,8 @@ import {
   urlPresenca,
   type VereadorPresenca,
 } from "../_shared/presencas-centi.ts";
+import { hasClaude } from "../_shared/claude.ts";
+import { conferirFolha, lerPresenca, presencaPorVereador } from "../_shared/presenca-folha.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -27,55 +28,29 @@ const message = (error: unknown): string =>
   error && typeof error === "object" && "message" in error
     ? String(error.message)
     : String(error);
+// Lê a folha com a Claude, como a sync-presenca-sessoes. Até 2026-12-13 esta rotina usava o
+// gemini-2.5-flash: as leituras pelo Gemini, aqui e na sync-presenca-sessoes, erraram a presença
+// em 30 de 46 sessões conferidas nas folhas.
 async function analisarPdf(
   pdf: Uint8Array,
-  apiKey: string,
   lista: ListaPresenca,
   vereadores: VereadorPresenca[],
+  avisos: string[],
 ) {
-  if (!apiKey) {
-    throw new Error(
-      "GEMINI_API_KEY não configurada; nenhuma presença presumida",
-    );
+  const lida = await lerPresenca(encodeBase64(pdf), { fn: "sync-presenca-centi" });
+  if (!lida) {
+    throw new Error("Leitura da folha falhou ou veio incompleta; nenhuma presença presumida");
   }
-  const prompt =
-    `Analise exclusivamente a lista de presença anexada da Câmara Municipal de Piracanjuba. Extraia a data da sessão escrita no documento e a situação de cada vereador. Não use a data de publicação para inventar a data da sessão. Assinatura identificável comprova presença. Anotação explícita de ausência comprova ausência. Se estiver ilegível ou a evidência for insuficiente, use presente:null, nunca presuma presença. Não trate nomes apenas impressos como assinaturas. Os nomes esperados são: ${
-      vereadores.map((v) => v.nomeCompleto).join("; ")
-    }. Responda somente JSON: {"sessao_data":"YYYY-MM-DD","presencas":[{"nome":"nome completo","presente":true}]}, com todos os vereadores e sem outros nomes.`;
-  const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash",
-        messages: [{
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:application/pdf;base64,${encodeBase64(pdf)}`,
-              },
-            },
-          ],
-        }],
-        max_tokens: 2000,
-      }),
-      signal: AbortSignal.timeout(45_000),
-    },
-  );
-  if (!response.ok) throw new Error(`IA de presenças HTTP ${response.status}`);
-  const result = await response.json();
-  const content = result.choices?.[0]?.message?.content;
-  if (typeof content !== "string") {
-    throw new Error("IA de presenças não retornou conteúdo válido");
-  }
-  return parseResultadoPresencas(content, lista, vereadores);
+  const conferencia = conferirFolha(lida, lista.titulo, lista.data);
+  if (conferencia.erro) throw new Error(conferencia.erro);
+  if (conferencia.aviso) avisos.push(`${lista.titulo}: ${conferencia.aviso}`);
+  const porVereador = presencaPorVereador(lida, vereadores);
+  if ("erro" in porVereador) throw new Error(porVereador.erro);
+  return porVereador.linhas.map((linha) => ({
+    vereador_id: linha.id,
+    vereador_nome: linha.nome,
+    presente: linha.presente,
+  }));
 }
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -110,6 +85,7 @@ Deno.serve(async (req) => {
   let cursorLastAttempted: string | null = null;
   const started = Date.now();
   const errors: { titulo: string; pdf_url: string; error: string }[] = [];
+  const avisos: string[] = [];
   try {
     if (!dryRun) {
       const { data, error } = await sb.from("sync_log").insert({
@@ -168,10 +144,9 @@ Deno.serve(async (req) => {
     const pendentes = entries.filter((lista) =>
       !sessaoJaVerificada(lista, existing, vereadores)
     );
-    const apiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!dryRun && pendentes.length && !apiKey) {
+    if (!dryRun && pendentes.length && !hasClaude()) {
       throw new Error(
-        "GEMINI_API_KEY não configurada; nenhuma presença presumida",
+        "ANTHROPIC_API_KEY_VIAGGI não configurada; nenhuma presença presumida",
       );
     }
     const selected = selecionarLotePresencas(
@@ -227,7 +202,7 @@ Deno.serve(async (req) => {
           );
         }
         if (dryRun) continue;
-        const extraction = await analisarPdf(pdf, apiKey!, lista, vereadores);
+        const extraction = await analisarPdf(pdf, lista, vereadores, avisos);
         const writable = protegerPresencasConfirmadas(
           lista,
           extraction,
@@ -282,6 +257,7 @@ Deno.serve(async (req) => {
       confirmed_preserved: protectedCount,
       pdfs,
       errors,
+      avisos,
       duration_ms: Date.now() - started,
     };
     if (logId) {
