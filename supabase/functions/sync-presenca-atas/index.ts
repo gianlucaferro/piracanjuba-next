@@ -311,7 +311,7 @@ export function createPresencaAtasHandler(
               ? "confirmado"
               : "ia",
           }, {
-            onConflict: "sessao_titulo,vereador_nome",
+            onConflict: "sessao_titulo,sessao_data,vereador_nome",
             ignoreDuplicates: false,
           });
 
@@ -383,7 +383,7 @@ export function createPresencaAtasHandler(
               fonte_tipo: sessao.fonte_tipo || "ata",
               status_verificacao: "confirmado",
             }, {
-              onConflict: "sessao_titulo,vereador_nome",
+              onConflict: "sessao_titulo,sessao_data,vereador_nome",
               ignoreDuplicates: false,
             });
 

@@ -2,7 +2,7 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import type { claudeText } from "./claude.ts";
-import { casarVereador, enquadrarFolha, lerPresenca } from "./presenca-folha.ts";
+import { casarVereador, enquadrarFolha, lerPresenca, sessoesPendentes } from "./presenca-folha.ts";
 
 async function folha(largura: number, altura: number): Promise<string> {
   const pdf = await PDFDocument.create();
@@ -70,4 +70,27 @@ Deno.test("presença: sobrenome comum sozinho não casa com outro vereador", () 
 
 Deno.test("presença: nome que não é de vereador fica sem vínculo", () => {
   assertEquals(casarVereador("Eduardo (Presidente da Câmara)", cadastro), { id: null, nome: "Eduardo (Presidente da Câmara)" });
+});
+
+const listada = (titulo: string, data: string | null, documento_url: string | null = "https://x/lista.pdf") => ({
+  titulo,
+  data,
+  documento_url,
+});
+const EXTRA_NOV = "LISTA PRESENÇA 1ª SESSÃO EXTRAORDINÁRIA, REFERENTE AO MÊS DE NOVEMBRO";
+
+Deno.test("presença: sessão com o título de outro ano continua pendente", () => {
+  const gravadas = [{ sessao_titulo: EXTRA_NOV, sessao_data: "2025-11-24" }];
+  const pendentes = sessoesPendentes([listada(EXTRA_NOV, "2026-11-30"), listada(EXTRA_NOV, "2025-11-24")], gravadas);
+  assertEquals(pendentes.map((s) => s.data), ["2026-11-30"]);
+});
+
+Deno.test("presença: sessão sem data ou sem PDF não entra na fila", () => {
+  const pendentes = sessoesPendentes([listada(EXTRA_NOV, null), listada(EXTRA_NOV, "2026-11-30", null)], []);
+  assertEquals(pendentes, []);
+});
+
+Deno.test("presença: linha gravada sem data não marca sessão como lida", () => {
+  const pendentes = sessoesPendentes([listada(EXTRA_NOV, "2026-11-30")], [{ sessao_titulo: EXTRA_NOV, sessao_data: null }]);
+  assertEquals(pendentes.length, 1);
 });

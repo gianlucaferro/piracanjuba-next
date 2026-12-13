@@ -247,7 +247,7 @@ Deno.serve(async (req) => {
               fonte_tipo: "centi-ia",
               status_verificacao: "ia",
             })),
-            { onConflict: "sessao_titulo,vereador_nome" },
+            { onConflict: "sessao_titulo,sessao_data,vereador_nome" },
           );
           if (error) throw error;
           records += writable.length;
