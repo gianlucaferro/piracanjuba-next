@@ -1,6 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hasClaude } from "../_shared/claude.ts";
-import { casarVereador, lerPresenca, type VereadorCadastro } from "../_shared/presenca-folha.ts";
+import {
+  casarVereador,
+  lerPresenca,
+  type SessaoGravada,
+  sessoesPendentes,
+  type VereadorCadastro,
+} from "../_shared/presenca-folha.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -176,15 +182,29 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ja processadas: titulos que ja tem presenca por vereador real (ignora placeholders)
-    const { data: jaProc } = await sb
-      .from("presenca_sessoes")
-      .select("sessao_titulo")
-      .neq("vereador_nome", "SESSÃO")
-      .not("vereador_id", "is", null);
-    const processados = new Set((jaProc || []).map((r: any) => r.sessao_titulo));
+    // ja processadas: sessoes (titulo + data) que ja tem presenca por vereador real (ignora
+    // placeholders). A leitura vem paginada e para em erro: a API devolve no maximo 1000 linhas
+    // por pedido (em 2026-12-13 ja eram 1008), e uma leitura vazia ou cortada faria a rotina ler
+    // de novo, apagar e regravar sessoes ja conferidas.
+    const gravadas: SessaoGravada[] = [];
+    for (let de = 0; ; de += 1000) {
+      const { data, error } = await sb
+        .from("presenca_sessoes")
+        .select("id, sessao_titulo, sessao_data")
+        .neq("vereador_nome", "SESSÃO")
+        .not("vereador_id", "is", null)
+        .order("id")
+        .range(de, de + 999);
+      if (error) throw new Error(`leitura das presencas gravadas: ${error.message}`);
+      gravadas.push(...((data || []) as SessaoGravada[]));
+      if (!data || data.length < 1000) break;
+    }
 
-    const pendentes = sessoes.filter((s) => s.documento_url && !processados.has(s.titulo)).slice(0, batchSize);
+    for (const s of sessoes) {
+      if (s.documento_url && !s.data) errors.push(`sessao sem data: ${s.titulo.slice(0, 40)}`);
+    }
+    const todasPendentes = sessoesPendentes(sessoes, gravadas);
+    const pendentes = todasPendentes.slice(0, batchSize);
 
     for (const sessao of pendentes) {
       try {
@@ -221,8 +241,17 @@ Deno.serve(async (req) => {
         extr.ausentes.forEach((n) => add(n, false));
         const rows = [...rowsMap.values()];
 
-        // substitui as linhas dessa sessao (idempotente, limpa placeholder antigo)
-        await sb.from("presenca_sessoes").delete().eq("sessao_titulo", sessao.titulo);
+        // substitui as linhas dessa sessao (idempotente, limpa placeholder antigo). So as da
+        // mesma data: o mesmo titulo em outro ano e outra sessao.
+        const { error: apagar } = await sb
+          .from("presenca_sessoes")
+          .delete()
+          .eq("sessao_titulo", sessao.titulo)
+          .eq("sessao_data", sessao.data!);
+        if (apagar) {
+          errors.push(`delete ${sessao.titulo.slice(0, 30)}: ${apagar.message}`);
+          continue;
+        }
         const { error } = await sb.from("presenca_sessoes").insert(rows);
         if (error) {
           errors.push(`insert ${sessao.titulo.slice(0, 30)}: ${error.message}`);
@@ -238,7 +267,7 @@ Deno.serve(async (req) => {
 
     const result = {
       sessoes_encontradas: sessoes.length,
-      pendentes: sessoes.filter((s) => s.documento_url && !processados.has(s.titulo)).length,
+      pendentes: todasPendentes.length,
       sessoes_processadas: sessoesProcessadas,
       registros,
       errors: errors.slice(0, 10),

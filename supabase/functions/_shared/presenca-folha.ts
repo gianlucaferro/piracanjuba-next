@@ -98,3 +98,27 @@ export function casarVereador(lido: string, cadastro: VereadorCadastro[]): { id:
   });
   return vereador ? { id: vereador.id, nome: vereador.nome } : { id: null, nome: lido };
 }
+
+export interface SessaoListada {
+  titulo: string;
+  data: string | null;
+  documento_url: string | null;
+}
+
+export interface SessaoGravada {
+  sessao_titulo: string;
+  sessao_data: string | null;
+}
+
+// Uma sessão é o título e a data juntos. O título da Câmara não traz o ano ("1ª SESSÃO
+// EXTRAORDINÁRIA, REFERENTE AO MÊS DE NOVEMBRO" serve para 2025 e para 2026), e até 2026-12-13
+// a rotina olhava só o título: a extraordinária de 2026-11-30 nunca entrou, porque a de
+// 2025-11-24 tem o mesmo título. Sessão sem data fica de fora, porque não dá para separá-la.
+export const chaveSessao = (titulo: string, data: string) => `${data}|${titulo}`;
+
+export function sessoesPendentes<T extends SessaoListada>(sessoes: T[], gravadas: SessaoGravada[]): T[] {
+  const lidas = new Set(
+    gravadas.filter((g) => g.sessao_data).map((g) => chaveSessao(g.sessao_titulo, g.sessao_data!)),
+  );
+  return sessoes.filter((s) => s.documento_url && s.data && !lidas.has(chaveSessao(s.titulo, s.data)));
+}
