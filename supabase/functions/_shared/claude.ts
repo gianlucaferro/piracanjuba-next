@@ -37,14 +37,21 @@ interface ClaudeTextOptions {
   /** JSON Schema da resposta. Todo objeto precisa de `required` e `additionalProperties: false`. */
   schema?: Record<string, unknown>;
   effort?: "low" | "medium";
+  /** PDFs já conferidos, com a resposta certa, mostrados antes do pedido. */
+  exemplos?: Array<{ pdfBase64: string; resposta: string }>;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
 
+const pdf = (data: string) => ({
+  type: "document" as const,
+  source: { type: "base64" as const, media_type: "application/pdf" as const, data },
+});
+
 /** Texto da resposta (JSON quando há `schema`), ou null para seguir pela reserva. */
 export async function claudeText(options: ClaudeTextOptions): Promise<string | null> {
   if (!hasClaude()) return null;
-  const { fn, prompt, pdfBase64, schema, effort = "low", timeoutMs = 30_000, fetchImpl = fetch } = options;
+  const { fn, prompt, pdfBase64, schema, effort = "low", exemplos = [], timeoutMs = 30_000, fetchImpl = fetch } = options;
   const signal = AbortSignal.timeout(timeoutMs);
   try {
     const message = await createClient(fetchImpl).messages.create({
@@ -54,9 +61,12 @@ export async function claudeText(options: ClaudeTextOptions): Promise<string | n
       messages: [{
         role: "user",
         content: [
-          ...(pdfBase64
-            ? [{ type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: pdfBase64 } }]
-            : []),
+          ...exemplos.flatMap((exemplo, i) => [
+            pdf(exemplo.pdfBase64),
+            { type: "text" as const, text: `Exemplo ${i + 1}: documento já conferido a olho. Resposta certa:\n${exemplo.resposta}` },
+          ]),
+          ...(exemplos.length ? [{ type: "text" as const, text: "Agora o documento a ler:" }] : []),
+          ...(pdfBase64 ? [pdf(pdfBase64)] : []),
           { type: "text" as const, text: prompt },
         ],
       }],

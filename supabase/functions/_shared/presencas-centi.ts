@@ -137,53 +137,6 @@ export function resolverVereadoresPresenca(
   }
   return out;
 }
-export function parseResultadoPresencas(
-  content: string,
-  lista: ListaPresenca,
-  vereadores: VereadorPresenca[],
-) {
-  let data: unknown;
-  try {
-    data = JSON.parse(
-      content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""),
-    );
-  } catch {
-    throw new Error(
-      "IA de presenças retornou JSON inválido; nenhuma presença presumida",
-    );
-  }
-  if (
-    !data || typeof data !== "object" || !("sessao_data" in data) ||
-    data.sessao_data !== lista.data ||
-    !("presencas" in data) || !Array.isArray(data.presencas) ||
-    data.presencas.length !== vereadores.length
-  ) {
-    throw new Error(
-      "IA sem data da sessão compatível ou sem lista completa de vereadores",
-    );
-  }
-  const seen = new Set<string>();
-  return data.presencas.map((row: unknown) => {
-    if (
-      !row || typeof row !== "object" || !("nome" in row) ||
-      typeof row.nome !== "string" ||
-      !("presente" in row) || typeof row.presente !== "boolean"
-    ) throw new Error("Presença incerta ou inválida, revisão necessária");
-    const nome = normal(row.nome);
-    const matches = vereadores.filter((v) =>
-      normal(v.nomeCompleto) === nome || normal(v.nome) === nome
-    );
-    if (matches.length !== 1 || seen.has(matches[0].id)) {
-      throw new Error("IA retornou vereador desconhecido ou repetido");
-    }
-    seen.add(matches[0].id);
-    return {
-      vereador_id: matches[0].id,
-      vereador_nome: matches[0].nome,
-      presente: row.presente,
-    };
-  });
-}
 export async function baixarPdfPresenca(
   url: string,
   fetcher: typeof fetch = fetch,

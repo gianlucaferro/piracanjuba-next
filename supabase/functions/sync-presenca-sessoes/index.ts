@@ -1,8 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hasClaude } from "../_shared/claude.ts";
 import {
-  casarVereador,
+  conferirFolha,
   lerPresenca,
+  presencaPorVereador,
   type SessaoGravada,
   sessoesPendentes,
   type VereadorCadastro,
@@ -96,59 +97,10 @@ async function baixarPdfBase64(url: string): Promise<string | null> {
   }
 }
 
-// Le o PDF da lista e extrai {presentes, ausentes}. Com a Claude configurada, uma falha dela NAO
-// cai no OpenRouter: ele errou 4 de 7 folhas conferidas em 2026-12-12, e marcar ausente quem
-// assinou e pior que esperar a proxima rodada. Sem o segredo da Claude, segue o OpenRouter.
-async function extrairPresenca(
-  b64: string,
-  key: string | undefined
-): Promise<{ presentes: string[]; ausentes: string[] } | null> {
-  if (hasClaude()) return await lerPresenca(b64);
-  const body = {
-    model: "google/gemini-2.5-flash-lite",
-    messages: [
-      {
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: `Esta e uma lista de presenca de uma sessao da Camara Municipal de Piracanjuba (pode ser escaneada). Extraia em JSON valido, sem markdown: {"presentes":["nome completo"],"ausentes":["nome completo"]}. Classifique cada vereador por assinatura/presenca. Use os nomes completos como aparecem. Responda SOMENTE o JSON.`,
-          },
-          { type: "file", file: { filename: "presenca.pdf", file_data: "data:application/pdf;base64," + b64 } },
-        ],
-      },
-    ],
-    plugins: [{ id: "file-parser", pdf: { engine: "native" } }],
-    // Trava de custo: nao deixa o OpenRouter cair pra outro provider/modelo mais caro.
-    provider: { allow_fallbacks: false },
-  };
-  try {
-    const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://piracanjuba.ai",
-        "X-Title": "Piracanjuba.ai",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(90000),
-    });
-    if (!resp.ok) return null;
-    const d = await resp.json();
-    let txt = (d?.choices?.[0]?.message?.content || "").replace(/```json|```/g, "").trim();
-    const j = JSON.parse(txt);
-    return { presentes: Array.isArray(j.presentes) ? j.presentes : [], ausentes: Array.isArray(j.ausentes) ? j.ausentes : [] };
-  } catch (_e) {
-    return null;
-  }
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const orKey = Deno.env.get("OPENROUTER_API_KEY");
   const body = await req.json().catch(() => ({}));
   const batchSize = Math.min(Number(body?.batch_size) || 6, 15);
 
@@ -160,16 +112,20 @@ Deno.serve(async (req) => {
   const logId = log?.id;
 
   const errors: string[] = [];
+  const avisos: string[] = [];
   let sessoesProcessadas = 0;
   let registros = 0;
 
   try {
-    if (!orKey && !hasClaude()) throw new Error("Nenhuma chave de IA configurada");
+    // Sem a Claude nada é lido. A reserva no OpenRouter (Gemini) saiu em 2026-12-13: as leituras
+    // pelo Gemini, aqui e na sync-presenca-centi, erraram a presença em 30 de 46 sessões conferidas
+    // nas folhas.
+    if (!hasClaude()) throw new Error("ANTHROPIC_API_KEY_VIAGGI não configurada");
 
     // vereadores pra casar nome -> id/nome canonico
-    const { data: vereadores } = await sb.from("vereadores").select("id, nome");
-    const vlist = (vereadores || []) as VereadorCadastro[];
-    const matchVereador = (raw: string) => casarVereador(raw, vlist);
+    const { data: vereadores, error: erroVereadores } = await sb.from("vereadores").select("id, nome");
+    if (erroVereadores || !vereadores?.length) throw new Error("cadastro de vereadores indisponível");
+    const vlist = vereadores as VereadorCadastro[];
 
     // coleta sessoes do Centi (ordinarias + extraordinarias)
     let sessoes: Sessao[] = [];
@@ -213,33 +169,37 @@ Deno.serve(async (req) => {
           errors.push(`PDF nao baixou: ${sessao.titulo.slice(0, 40)}`);
           continue;
         }
-        const extr = await extrairPresenca(b64, orKey);
-        if (!extr || (!extr.presentes.length && !extr.ausentes.length)) {
+        // Falha ou leitura incompleta deixa a sessão pendente para a próxima rodada.
+        const lida = await lerPresenca(b64);
+        if (!lida) {
           errors.push(`IA sem dados: ${sessao.titulo.slice(0, 40)}`);
           continue;
         }
+        const conferencia = conferirFolha(lida, sessao.titulo, sessao.data!);
+        if (conferencia.erro) {
+          errors.push(`${sessao.titulo.slice(0, 40)}: ${conferencia.erro}`);
+          continue;
+        }
+        if (conferencia.aviso) avisos.push(`${sessao.titulo.slice(0, 40)}: ${conferencia.aviso}`);
+        const porVereador = presencaPorVereador(lida, vlist);
+        if ("erro" in porVereador) {
+          errors.push(`${sessao.titulo.slice(0, 40)}: ${porVereador.erro}`);
+          continue;
+        }
 
-        const ano = sessao.data ? parseInt(sessao.data.slice(0, 4)) : new Date().getFullYear();
-        const rowsMap = new Map<string, any>(); // dedup por vereador_nome
-        const add = (raw: string, presente: boolean) => {
-          const mv = matchVereador(raw);
-          if (rowsMap.has(mv.nome)) return;
-          rowsMap.set(mv.nome, {
-            sessao_titulo: sessao.titulo,
-            sessao_data: sessao.data,
-            tipo_sessao: sessao.tipo,
-            ano,
-            vereador_id: mv.id,
-            vereador_nome: mv.nome,
-            presente,
-            fonte_url: sessao.documento_url,
-            fonte_tipo: "centi-ia",
-            status_verificacao: "ia",
-          });
-        };
-        extr.presentes.forEach((n) => add(n, true));
-        extr.ausentes.forEach((n) => add(n, false));
-        const rows = [...rowsMap.values()];
+        const ano = parseInt(sessao.data!.slice(0, 4));
+        const rows = porVereador.linhas.map((linha) => ({
+          sessao_titulo: sessao.titulo,
+          sessao_data: sessao.data,
+          tipo_sessao: sessao.tipo,
+          ano,
+          vereador_id: linha.id,
+          vereador_nome: linha.nome,
+          presente: linha.presente,
+          fonte_url: sessao.documento_url,
+          fonte_tipo: "centi-ia",
+          status_verificacao: "ia",
+        }));
 
         // substitui as linhas dessa sessao (idempotente, limpa placeholder antigo). So as da
         // mesma data: o mesmo titulo em outro ano e outra sessao.
@@ -271,6 +231,7 @@ Deno.serve(async (req) => {
       sessoes_processadas: sessoesProcessadas,
       registros,
       errors: errors.slice(0, 10),
+      avisos,
     };
     if (logId) {
       await sb.from("sync_log").update({

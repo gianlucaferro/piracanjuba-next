@@ -64,6 +64,17 @@ Deno.test("texto: manda o PDF e o formato, sem parâmetros que o modelo recusa",
     for (const key of ["temperature", "top_p", "thinking", "tool_choice"]) assert(!(key in body), key);
   }));
 
+Deno.test("texto: exemplos conferidos vão antes do documento a ler", () =>
+  withKey(async () => {
+    const { calls, impl } = fakeFetch(() => message("{}"));
+    const exemplos = [{ pdfBase64: "QQ==", resposta: "{\"a\":1}" }, { pdfBase64: "Qg==", resposta: "{\"b\":2}" }];
+    await claudeText({ fn: "teste", prompt: "Leia", pdfBase64: "Qw==", exemplos, fetchImpl: impl });
+    const [{ content }] = calls[0].body.messages as Array<{ content: Array<{ type: string; text?: string; source?: { data: string } }> }>;
+    assertEquals(content.map((block) => block.source?.data ?? block.type), ["QQ==", "text", "Qg==", "text", "text", "Qw==", "text"]);
+    assert(content[1].text?.includes("{\"a\":1}"));
+    assertEquals(content.at(-1)?.text, "Leia");
+  }));
+
 for (
   const [name, respond] of [
     ["crédito esgotado", () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "x" } }, { status: 400 })],
