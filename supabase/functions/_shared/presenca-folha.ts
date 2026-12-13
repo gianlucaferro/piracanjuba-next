@@ -78,3 +78,23 @@ export async function lerPresenca(pdfBase64: string, ler: typeof claudeText = cl
   const nomes = (assinou: boolean) => linhas.filter((linha) => linha.assinou === assinou).map((linha) => linha.nome);
   return { presentes: nomes(true), ausentes: nomes(false) };
 }
+
+export interface VereadorCadastro {
+  id: string;
+  nome: string;
+}
+
+const semAcento = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+
+// Casa o nome lido na folha com o cadastro: bastam 2 palavras do nome cadastrado (com mais de 2
+// letras), comparadas sem acento. Até 2026-12-13 a comparação levava o acento em conta, e
+// "Marco Antonio Antunes da Cruz" não casava com "Marco Antônio": a linha ficava sem vereador_id
+// e sumia da página do vereador, que conta por id.
+export function casarVereador(lido: string, cadastro: VereadorCadastro[]): { id: string | null; nome: string } {
+  const texto = semAcento(lido);
+  const vereador = cadastro.find((v) => {
+    const palavras = semAcento(v.nome || "").split(/\s+/).filter((p) => p.length > 2);
+    return palavras.filter((p) => texto.includes(p)).length >= 2;
+  });
+  return vereador ? { id: vereador.id, nome: vereador.nome } : { id: null, nome: lido };
+}
