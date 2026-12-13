@@ -2,7 +2,7 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import type { claudeText } from "./claude.ts";
-import { enquadrarFolha, lerPresenca } from "./presenca-folha.ts";
+import { casarVereador, enquadrarFolha, lerPresenca } from "./presenca-folha.ts";
 
 async function folha(largura: number, altura: number): Promise<string> {
   const pdf = await PDFDocument.create();
@@ -48,4 +48,26 @@ Deno.test("presença: PDF ilegível para a biblioteca segue como veio", async ()
   }) as typeof claudeText;
   await lerPresenca("JVBERi0xLjQK", ler);
   assertEquals(enviado, "JVBERi0xLjQK");
+});
+
+// Cadastro como está no banco em 2026-12-13 (ids fictícios).
+const cadastro = [
+  "Adriana Dias", "Aparecida Cordeiro", "Douglas Miranda", "Edimar Lopes", "Fernando Silva", "Marco Antônio",
+  "Reginaldo Silva", "Sirley de Fatima", "Welton da Silva", "Wennder Trindade", "Yuri Santiago",
+].map((nome, i) => ({ id: `v${i + 1}`, nome }));
+
+Deno.test("presença: nome lido casa com o cadastro sem depender de acento", () => {
+  assertEquals(casarVereador("Marco Antonio Antunes da Cruz", cadastro), { id: "v6", nome: "Marco Antônio" });
+  assertEquals(casarVereador("Vereador Marco Antonio Antunes da Cruz", cadastro), { id: "v6", nome: "Marco Antônio" });
+  assertEquals(casarVereador("Sirley de Fátima Menezes Wehbe", cadastro), { id: "v8", nome: "Sirley de Fatima" });
+});
+
+Deno.test("presença: sobrenome comum sozinho não casa com outro vereador", () => {
+  assertEquals(casarVereador("Reginaldo Moreira da Silva", cadastro).id, "v7");
+  assertEquals(casarVereador("Douglas Miranda Silva", cadastro).id, "v3");
+  assertEquals(casarVereador("Fernando Abraão Magalhães Silva", cadastro).id, "v5");
+});
+
+Deno.test("presença: nome que não é de vereador fica sem vínculo", () => {
+  assertEquals(casarVereador("Eduardo (Presidente da Câmara)", cadastro), { id: null, nome: "Eduardo (Presidente da Câmara)" });
 });

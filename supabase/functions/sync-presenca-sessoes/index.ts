@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hasClaude } from "../_shared/claude.ts";
-import { lerPresenca } from "../_shared/presenca-folha.ts";
+import { casarVereador, lerPresenca, type VereadorCadastro } from "../_shared/presenca-folha.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -162,16 +162,8 @@ Deno.serve(async (req) => {
 
     // vereadores pra casar nome -> id/nome canonico
     const { data: vereadores } = await sb.from("vereadores").select("id, nome");
-    const vlist = (vereadores || []) as { id: string; nome: string }[];
-    const matchVereador = (raw: string): { id: string | null; nome: string } => {
-      const up = raw.toUpperCase();
-      const v = vlist.find((x) => {
-        const toks = (x.nome || "").toUpperCase().split(/\s+/).filter((t) => t.length > 2);
-        const hits = toks.filter((t) => up.includes(t)).length;
-        return hits >= 2; // pelo menos 2 tokens do nome batem
-      });
-      return v ? { id: v.id, nome: v.nome } : { id: null, nome: raw };
-    };
+    const vlist = (vereadores || []) as VereadorCadastro[];
+    const matchVereador = (raw: string) => casarVereador(raw, vlist);
 
     // coleta sessoes do Centi (ordinarias + extraordinarias)
     let sessoes: Sessao[] = [];
