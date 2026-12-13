@@ -134,10 +134,20 @@ Deno.test("presença: data da folha poucos dias diferente da do portal grava com
   assertEquals(typeof conferencia.aviso, "string");
 });
 
-Deno.test("presença: data distante ou ilegível não é gravada", () => {
+Deno.test("presença: data distante, incompleta, inexistente ou ilegível não é gravada", () => {
   const titulo = "3ª Sessão do Período Ordinário do mês de Setembro/2026";
-  assertEquals(typeof conferirFolha({ titulo, data: "2025-09-22" }, ORD_SET, "2026-09-22").erro, "string");
-  assertEquals(typeof conferirFolha({ titulo, data: "" }, ORD_SET, "2026-09-22").erro, "string");
+  for (const data of ["2025-09-22", "", "2026-09", "2026-09-31", "21/09/2026"]) {
+    assertEquals(typeof conferirFolha({ titulo, data }, ORD_SET, "2026-09-22").erro, "string", data);
+  }
+});
+
+Deno.test("presença: título sem tipo ou sem mês não é gravado", () => {
+  const semTipo = { titulo: "3ª Sessão do mês de Setembro/2026", data: "2026-09-22" };
+  assertEquals(typeof conferirFolha(semTipo, ORD_SET, "2026-09-22").erro, "string");
+  const semMes = { titulo: "3ª Sessão do Período Ordinário", data: "2026-09-22" };
+  assertEquals(typeof conferirFolha(semMes, ORD_SET, "2026-09-22").erro, "string");
+  const folha = { titulo: "3ª Sessão do Período Ordinário do mês de Setembro/2026", data: "2026-09-22" };
+  assertEquals(typeof conferirFolha(folha, "LISTA PRESENÇA 3ª SESSÃO ORDINÁRIA", "2026-09-22").erro, "string");
 });
 
 const lidaCom = (ausentes: string[], extras: string[] = []) => {

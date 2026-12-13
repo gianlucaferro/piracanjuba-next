@@ -188,9 +188,17 @@ function identificacao(titulo: string) {
   const texto = semAcento(titulo);
   return {
     numero: texto.match(/(\d+)\s*[ªºAO°]?\s*SESS/)?.[1] ?? null,
-    extraordinaria: /EXTRAORDIN/.test(texto),
+    // "ORDIN" casa com ORDINÁRIA (portal) e ORDINÁRIO (folha); título sem tipo fica sem tipo.
+    tipo: /EXTRAORDIN/.test(texto) ? "extraordinaria" : /ORDIN/.test(texto) ? "ordinaria" : null,
     mes: texto.match(/MES DE\s+([A-Z]+)/)?.[1] ?? null,
   };
+}
+
+/** Data AAAA-MM-DD que existe no calendário, em milissegundos UTC; null para o resto. */
+function dataValida(data: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return null;
+  const ms = Date.parse(`${data}T00:00:00Z`);
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== data ? null : ms;
 }
 
 // Folha e portal às vezes diferem em poucos dias: a 3ª ordinária de setembro de 2026 tem 21/09 na
@@ -212,12 +220,14 @@ export interface Conferencia {
 export function conferirFolha(lida: Pick<Presenca, "titulo" | "data">, titulo: string, data: string): Conferencia {
   const folha = identificacao(lida.titulo);
   const listada = identificacao(titulo);
-  const mesmoMes = !folha.mes || !listada.mes || folha.mes === listada.mes;
-  if (!folha.numero || folha.numero !== listada.numero || folha.extraordinaria !== listada.extraordinaria || !mesmoMes) {
-    return { erro: `folha de "${lida.titulo}" não confere com "${titulo}"` };
-  }
-  const dias = Math.abs(Date.parse(lida.data) - Date.parse(data)) / 86_400_000;
-  if (!(dias <= TOLERANCIA_DIAS)) return { erro: `folha datada de ${lida.data || "data ilegível"}, sessão listada em ${data}` };
+  // Número, tipo e mês precisam estar legíveis dos dois lados: nas 184 leituras de 2026-12-13 e
+  // nos títulos do portal gravados até então, os três sempre aparecem.
+  const confere = (["numero", "tipo", "mes"] as const).every((campo) => folha[campo] && folha[campo] === listada[campo]);
+  if (!confere) return { erro: `folha de "${lida.titulo}" não confere com "${titulo}"` };
+  const naFolha = dataValida(lida.data);
+  const noPortal = dataValida(data);
+  const dias = naFolha === null || noPortal === null ? Infinity : Math.abs(naFolha - noPortal) / 86_400_000;
+  if (dias > TOLERANCIA_DIAS) return { erro: `folha datada de ${lida.data || "data ilegível"}, sessão listada em ${data}` };
   return dias ? { aviso: `folha datada de ${lida.data}, sessão listada em ${data}` } : {};
 }
 
