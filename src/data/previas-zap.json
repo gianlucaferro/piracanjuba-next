@@ -5997,22 +5997,6 @@
     "mensagem": "Olá, Hotel Santa Marta! Gostaria de saber se há quartos disponíveis. Posso informar as datas de entrada e saída e o número de hóspedes?"
   },
   {
-    "slug": "hotel-via-sul",
-    "nome": "Hotel Via Sul",
-    "categoria": "Hospedagem e Turismo",
-    "setor": "Hospedagem e Turismo",
-    "telefones": [
-      "5564993054450"
-    ],
-    "endereco": "R. Piracanjuba - Centro, Piracanjuba - GO",
-    "mapa": "https://www.google.com/maps?cid=2137798020064022931",
-    "foto": "/marcas-zap/setores/quarto-de-hotel.webp",
-    "resumo": "O Hotel Via Sul oferece hospedagem na Rua Piracanjuba, no Centro de Piracanjuba. Ao consultar pelo WhatsApp, informe as datas de entrada e saída e o número de hóspedes.",
-    "atividade": "Hotel",
-    "acao": "Consultar disponibilidade de quarto",
-    "mensagem": "Olá, Hotel Via Sul! Gostaria de consultar a disponibilidade de quarto. Posso informar as datas de entrada e saída e o número de hóspedes?"
-  },
-  {
     "slug": "house-burguer",
     "nome": "House Burguer",
     "categoria": "Alimentação",
