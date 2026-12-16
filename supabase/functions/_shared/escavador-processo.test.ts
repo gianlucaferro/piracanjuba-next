@@ -62,9 +62,14 @@ Deno.test("encerrado exige arquivamento ou andamento final; a estimativa do Esca
   igual(situacao(inativo(null), [{ conteudo: "Transitado em Julgado em 10/09/2024" }]), "encerrado");
   igual(situacao(inativo(null), [mov("Desarquivamento"), mov("Definitivo", "Serventuário > Arquivamento > Definitivo")]), null);
   igual(situacao(inativo(null), [mov("Provisório", "Serventuário > Arquivamento > Provisório")]), null);
+  igual(situacao(inativo(null), [mov("Distribuição"), mov("Certidão de Arquivamento", "Serventuário > Arquivamento")]), null, "recomeçou em outra vara");
+  igual(situacao(inativo(null), [mov("Redistribuição"), mov("Definitivo", "Serventuário > Arquivamento > Definitivo")]), "encerrado");
   igual(situacao(inativo(true), [mov("Provisório", "Serventuário > Arquivamento > Provisório")]), null, "arquivo provisório");
   const ativo = proc(TJ, [fonte({ status_predito: "ATIVO", data_ultima_movimentacao: "2026-05-05" })]);
-  igual(situacao(ativo, [mov("Petição (Outras)")]), "ativo");
+  const hoje = new Date("2026-12-16T12:00:00Z");
+  igual(situacao(ativo, [mov("Petição (Outras)")], hoje), "ativo");
+  igual(situacao({ ...ativo, data_ultima_movimentacao: "2024-12-17" }, [], hoje), "ativo");
+  igual(situacao({ ...ativo, data_ultima_movimentacao: "2023-09-27" }, [], hoje), null, "parado há mais de dois anos");
   igual(situacao(ativo, [{ conteudo: "SENTENÇA ... HOMOLOGO a desistência e JULGO EXTINTO O PROCESSO, sem resolução de mérito" }]), null);
   igual(situacao(inativo(null), [{ conteudo: "ARQUIVOS DIGITAIS INDISPONÍVEIS" }, { conteudo: "Intime-se, sob pena de arquivamento" }]), null);
 });

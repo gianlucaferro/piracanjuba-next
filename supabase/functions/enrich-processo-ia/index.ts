@@ -122,6 +122,10 @@ REGRAS:
 - NÃO conclua o que o processo "significa" ou "indica" para a pessoa pública. Só relate fatos.
 - Em decisão judicial, distinga o que uma parte pediu ou alegou do que o juiz decidiu. O trecho depois de "[...]" costuma trazer a conclusão.
 - Nomes em iniciais ou abreviados (como "Gslg" ou "Mel") são pessoas: NÃO os cite nem os chame de empresa.
+- NÃO escreva "situação atual" nem "não confirmada": a página já mostra a situação ao lado do texto.
+- Em registro de candidatura e prestação de contas, o Ministério Público só fiscaliza: NÃO diga que ele iniciou o processo.
+- Em carta precatória, diga que é um pedido de outro juízo: o fim da carta não encerra o processo de origem.
+- NÃO cite doença, tratamento, procedimento médico nem outro dado de saúde.
 - Tom neutro: NÃO tranquilize nem aconselhe (nada de "não precisa se preocupar" ou "deve acompanhar").
 - NÃO escreva "[pessoa física]": diga "uma pessoa física", "o credor", "a parte autora".
 - NÃO use travessão.

@@ -180,6 +180,8 @@ function desfecho(movimentacoes: MovimentacaoEscavador[]): "fim" | "aberto" | nu
     const classe = simples(`${m.classificacao_predita?.hierarquia ?? ""} ${m.classificacao_predita?.nome ?? ""}`);
     const texto = simples(m.conteudo);
     if (/desarquiva|reativa|provisori/.test(classe) || /^(processo |autos )?(desarquivad|reativad|arquivad[oa]s? provisori)/.test(texto)) return "aberto";
+    // Nova distribuição depois do arquivo: o caso recomeçou em outra vara. "Redistribuição" é só troca interna.
+    if (simples(m.classificacao_predita?.nome) === "distribuicao") return "aberto";
     if (/arquivamento|baixa definitiva|transito em julgado/.test(classe)) return "fim";
     if (/^(processo |autos )?(arquivad[oa]s?|transitad[oa]s? em julgado|baixa definitiva|baixad[oa]s? definitiv)/.test(texto)) return "fim";
   }
@@ -194,10 +196,20 @@ const extinto = (movimentacoes: MovimentacaoEscavador[]) =>
 /**
  * Situação exibida. "INATIVO" é uma estimativa do Escavador e aparece até em processo com petição
  * recente: só o arquivamento no tribunal ou um andamento final permite dizer "encerrado".
+ * "ATIVO" também é estimativa: sem andamento há mais de dois anos, a situação fica sem confirmação.
  */
-export function situacao(proc: ProcessoEscavador, movimentacoes: MovimentacaoEscavador[] = []): "ativo" | "encerrado" | null {
+export function situacao(
+  proc: ProcessoEscavador,
+  movimentacoes: MovimentacaoEscavador[] = [],
+  hoje = new Date(),
+): "ativo" | "encerrado" | null {
   const predito = statusPredito(proc);
-  if (predito === "ATIVO") return extinto(movimentacoes) ? null : "ativo";
+  if (predito === "ATIVO") {
+    const limite = new Date(hoje);
+    limite.setUTCFullYear(limite.getUTCFullYear() - 2);
+    const parado = !!proc.data_ultima_movimentacao && proc.data_ultima_movimentacao.slice(0, 10) < limite.toISOString().slice(0, 10);
+    return parado || extinto(movimentacoes) ? null : "ativo";
+  }
   if (predito !== "INATIVO") return null;
   const fim = desfecho(movimentacoes);
   if (fim) return fim === "fim" ? "encerrado" : null;
