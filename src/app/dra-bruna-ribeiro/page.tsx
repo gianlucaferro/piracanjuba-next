@@ -3,7 +3,7 @@ import Image from "next/image";
 import localFont from "next/font/local";
 import Link from "next/link";
 import {
-  ArrowLeft, ArrowUpRight, Baby, Bandage, Clock, HeartHandshake, Infinity as Infinito, Layers, MapPin,
+  ArrowLeft, ArrowUpRight, Baby, Bandage, Clock, Globe, HeartHandshake, Infinity as Infinito, Layers, MapPin,
   MessageCircleHeart, Navigation, Plus, ShieldCheck, Smile, Sparkles, Sprout,
 } from "lucide-react";
 import BarraWhatsappEmpresa from "@/components/empresas/BarraWhatsappEmpresa";
@@ -37,6 +37,8 @@ const nome = "Dra. Bruna Ribeiro";
 const cro = "CRO-GO 20054";
 const telefone = "5564992711148";
 const instagram = "https://www.instagram.com/drabrunaribeiror/";
+// Site próprio da Dra. Bruna, no ar desde 2026-12-04.
+const site = "https://drabrunaribeiro.com/";
 const mapa = "https://www.google.com/maps?cid=13238616083425045618";
 const coordenadas = { latitude: -17.304544, longitude: -49.0349524 };
 const waze = `https://waze.com/ul?ll=${coordenadas.latitude},${coordenadas.longitude}&navigate=yes`;
@@ -198,7 +200,7 @@ const esquema = {
       alternateName: [nome, "Bruna Ribeiro Odontopediatra"], url, mainEntityOfPage: { "@id": url + "#pagina" },
       description: descricao,
       image: portal + imagens + "/foto-bruna.webp", logo: portal + imagens + "/logo-vertical.svg",
-      telephone: "+" + telefone, sameAs: [instagram], hasMap: mapa,
+      telephone: "+" + telefone, sameAs: [site, instagram], hasMap: mapa,
       medicalSpecialty: ["https://schema.org/Dentistry", "https://schema.org/Pediatric"],
       audience: { "@type": "PeopleAudience", suggestedMinAge: 0, suggestedMaxAge: 16 },
       address: {
@@ -221,7 +223,7 @@ const esquema = {
     },
     {
       "@type": "Person", "@id": url + "#bruna", name: "Bruna Ribeiro", honorificPrefix: "Dra.",
-      jobTitle: "Odontopediatra", worksFor: { "@id": url + "#consultorio" }, sameAs: [instagram],
+      jobTitle: "Odontopediatra", worksFor: { "@id": url + "#consultorio" }, sameAs: [site + "dra-bruna-ribeiro", instagram],
       identifier: { "@type": "PropertyValue", propertyID: "CRO-GO", value: "20054" },
       image: portal + imagens + "/foto-bruna.webp",
     },
@@ -474,6 +476,10 @@ export default function DraBrunaRibeiro() {
             <div>
               <dt><WhatsAppIcon fill="currentColor" /> WhatsApp</dt>
               <dd><a className={s.telefone} href={whatsapp}>{formatarTelefoneBr(telefone)} <ArrowUpRight size={18} aria-hidden="true" /></a></dd>
+            </div>
+            <div>
+              <dt><Globe size={17} aria-hidden="true" /> Site oficial</dt>
+              <dd><a className={s.link} href={site}>drabrunaribeiro.com <ArrowUpRight size={15} aria-hidden="true" /></a></dd>
             </div>
             <div>
               <dt><InstagramIcon width={17} height={17} /> Instagram</dt>
