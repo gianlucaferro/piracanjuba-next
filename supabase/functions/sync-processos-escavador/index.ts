@@ -4,11 +4,18 @@
 // Cron: dia 1 de jan/abr/jul/out as 04:00 BRT (trimestral)
 //
 // Endpoint: GET /api/v2/envolvido/processos?cpf_cnpj=XXX
-// Filtros LGPD aplicados (gravidade segredo de justica, vitima, familia):
-// idem ao que ja fazemos com BigData.
+// Papel, ramo, sigilo e vinculo com a pessoa: ver _shared/escavador-processo.ts.
+// Custo: 450 creditos (R$ 4,50) por pessoa consultada, mesmo sem resultado.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkCentiAuth } from "../_shared/centi-auth.ts";
+import {
+  colunasDoProcesso,
+  desdobramentosDeFamilia,
+  type ProcessoEscavador,
+  seriaVisivel,
+  vinculoForte,
+} from "../_shared/escavador-processo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,204 +24,26 @@ const corsHeaders = {
 
 const ESCAVADOR_BASE = "https://api.escavador.com/api/v2";
 
-type EscavadorProcesso = {
-  numero_cnj: string;
-  titulo_polo_ativo?: string;
-  titulo_polo_passivo?: string;
-  ano_inicio?: number;
-  data_inicio?: string;
-  data_ultima_movimentacao?: string;
-  estado_origem?: { nome: string; sigla: string };
-  unidade_origem?: {
-    nome?: string;
-    cidade?: string;
-    classificacao?: string;
-    tribunal_sigla?: string;
-  };
-  fontes?: Array<{
-    descricao?: string;
-    sigla?: string;
-    grau?: number;
-    capa?: {
-      classe?: string;
-      assunto?: string;
-      area?: string;
-      valor_causa?: { valor: number };
-    };
-  }>;
-  envolvidos?: Array<{
-    nome?: string;
-    cpf?: string;
-    cnpj?: string;
-    polo?: string;
-    tipo_pessoa?: string;
-  }>;
-  classe_atual?: string;
-  segredo_justica?: boolean;
-};
+type EscavadorResp = { items?: ProcessoEscavador[]; links?: { next?: string | null } };
 
-type EscavadorResp = {
-  envolvido_encontrado?: {
-    nome: string;
-    tipo_pessoa: string;
-    quantidade_processos: number;
-    cpfs_com_esse_nome: number;
-  };
-  items: EscavadorProcesso[];
-  links?: { next?: string };
-};
-
-// Mapeamento Escavador → nossos tipos
-function mapTipoCategoria(proc: EscavadorProcesso): string {
-  const fonte = proc.fontes?.[0]?.capa;
-  const area = (fonte?.area ?? "").toLowerCase();
-  const classe = (fonte?.classe ?? proc.classe_atual ?? "").toLowerCase();
-
-  if (area.includes("criminal") || classe.includes("penal") || classe.includes("criminal")) return "criminal";
-  if (area.includes("eleitoral") || classe.includes("eleitoral")) return "eleitoral";
-  if (area.includes("trabalho") || classe.includes("trabalh")) return "trabalhista";
-  if (area.includes("tribut") || classe.includes("tribut") || classe.includes("execução fiscal")) return "tributario";
-  if (area.includes("família") || area.includes("familia") || classe.includes("família") || classe.includes("alimento") || classe.includes("divorcio")) return "familia";
-  if (area.includes("administra")) return "administrativo";
-  if (area.includes("cível") || area.includes("civel") || classe.includes("cível") || classe.includes("civel")) return "civel";
-  return "outro";
-}
-
-type EscavadorEnvolvido = {
-  cpf?: string;
-  nome?: string;
-  polo?: string;
-  tipo?: string;
-  tipo_normalizado?: string;
-  advogados?: EscavadorEnvolvido[];
-  oabs?: Array<{ uf: string; tipo: string; numero: number }>;
-};
-
-/**
- * Detecta o papel da pessoa-alvo no processo:
- * - Retorna { polo, papel_advogado: true, oab? } se ela aparece SOMENTE como advogado
- * - Retorna { polo: 'autor|reu|...', papel_advogado: false } se ela aparece como parte
- *
- * Logica: pra cada fonte[].envolvidos[], procura o envolvido com CPF alvo.
- * Se em alguma fonte ele aparece como Parte (Autor/Réu/Interessado/Terceiro),
- * usa esse polo. Se aparece SO como Advogado em todas as fontes, marca
- * papel_advogado=TRUE.
- *
- * Tambem checa proc.tipos_envolvido_pesquisado[] (Escavador retorna pra cada
- * processo quais tipos a busca correspondeu, ex: [{polo:"ADVOGADO"}]).
- */
-function analisarPapel(proc: EscavadorProcesso, cpfTarget: string): {
-  polo: string;
-  papel_advogado: boolean;
-  oab_numero: string | null;
-} {
-  let foundAsParty = false;
-  let poloParty = "interessado";
-  let foundAsAdvogado = false;
-  let oabNumero: string | null = null;
-
-  // Percorrer fontes[]: cada fonte tem tipos_envolvido_pesquisado + envolvidos[]
-  const fontes = (proc as unknown as {
-    fontes?: Array<{
-      envolvidos?: EscavadorEnvolvido[];
-      tipos_envolvido_pesquisado?: Array<{ polo?: string; tipo_normalizado?: string }>;
-    }>;
-  }).fontes ?? [];
-
-  // (1) Caminho rapido: ler tipos_envolvido_pesquisado de cada fonte. Se TODAS
-  // marcam ADVOGADO, eh advogado puro — esse e o sinal OFICIAL do Escavador.
-  // Quando isso acontece, NAO procuramos mais em envolvidos[] (caminho 2),
-  // pra evitar que tipo vazio em algum item sobrescreva esse sinal correto.
-  const todasAsFontesAdvogado = fontes.length > 0 && fontes.every((f) => {
-    const tipos = f.tipos_envolvido_pesquisado ?? [];
-    return tipos.length > 0 && tipos.every((t) =>
-      t.polo === "ADVOGADO" || t.tipo_normalizado === "Advogado"
-    );
-  });
-  if (todasAsFontesAdvogado) {
-    // Ainda assim percorremos rapidamente envolvidos[] pra extrair OAB,
-    // mas SEM mexer em foundAsParty/poloParty.
-    let oab: { uf?: string; numero?: string } | undefined;
-    for (const f of fontes) {
-      for (const e of f.envolvidos ?? []) {
-        const eCpfLimpo = (e.cpf ?? "").replace(/\D/g, "");
-        if (eCpfLimpo === cpfTarget && e.oabs?.[0]) oab = e.oabs[0];
-        for (const adv of e.advogados ?? []) {
-          const aCpfLimpo = (adv.cpf ?? "").replace(/\D/g, "");
-          if (aCpfLimpo === cpfTarget && adv.oabs?.[0]) oab = adv.oabs[0];
-        }
-      }
-    }
-    return {
-      polo: "advogado",
-      papel_advogado: true,
-      oab_numero: oab ? `${oab.uf ?? ""} ${oab.numero ?? ""}`.trim() : null,
-    };
-  }
-
-  // (2) Percorrer envolvidos[] + advogados[] em busca de match por CPF
-  for (const f of fontes) {
-    for (const e of f.envolvidos ?? []) {
-      const eCpfLimpo = (e.cpf ?? "").replace(/\D/g, "");
-      // Match direto (envolvido em si)
-      if (eCpfLimpo === cpfTarget) {
-        const tipo = (e.tipo_normalizado ?? e.tipo ?? "").toLowerCase();
-        if (tipo === "advogado") {
-          foundAsAdvogado = true;
-          const oab = e.oabs?.[0];
-          if (oab) oabNumero = `${oab.uf} ${oab.numero}`;
-        } else {
-          foundAsParty = true;
-          const polo = (e.polo ?? "").toLowerCase();
-          if (polo.includes("ativo") || polo.includes("autor") || polo.includes("requerente") || tipo.includes("autor")) poloParty = "autor";
-          else if (polo.includes("passivo") || polo.includes("réu") || polo.includes("reu") || polo.includes("requerido") || tipo.includes("réu") || tipo.includes("reu")) poloParty = "reu";
-          else if (polo.includes("vítima") || polo.includes("vitima") || tipo.includes("vítima") || tipo.includes("vitima")) poloParty = "vitima";
-          else if (polo.includes("testemunha") || tipo.includes("testemunha")) poloParty = "testemunha";
-          else if (polo.includes("terceiro") || tipo.includes("terceiro")) poloParty = "terceiro";
-          else poloParty = "interessado";
-        }
-      }
-      // Match aninhado: envolvido.advogados[]
-      for (const adv of e.advogados ?? []) {
-        const aCpfLimpo = (adv.cpf ?? "").replace(/\D/g, "");
-        if (aCpfLimpo === cpfTarget) {
-          foundAsAdvogado = true;
-          const oab = adv.oabs?.[0];
-          if (oab) oabNumero = `${oab.uf} ${oab.numero}`;
-        }
-      }
-    }
-  }
-
-  if (foundAsParty) {
-    return { polo: poloParty, papel_advogado: false, oab_numero: oabNumero };
-  }
-  if (foundAsAdvogado) {
-    return { polo: "advogado", papel_advogado: true, oab_numero: oabNumero };
-  }
-  // Fallback: nao bateu nada, marca como interessado (raro)
-  return { polo: "interessado", papel_advogado: false, oab_numero: null };
-}
-
-async function fetchProcessosEscavador(token: string, cpf: string, maxPages = 10): Promise<EscavadorProcesso[]> {
-  const all: EscavadorProcesso[] = [];
-  let url: string | null = `${ESCAVADOR_BASE}/envolvido/processos?cpf_cnpj=${cpf}&limit=50`;
+async function fetchProcessosEscavador(token: string, cpf: string, maxPages = 10) {
+  const processos: ProcessoEscavador[] = [];
+  let creditos = 0;
+  let url: string | null = `${ESCAVADOR_BASE}/envolvido/processos?cpf_cnpj=${cpf}&limit=100`;
 
   for (let page = 0; page < maxPages && url; page++) {
-    const resp = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-      },
+    const resp: Response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
     });
     if (!resp.ok) {
-      throw new Error(`Escavador HTTP ${resp.status}: ${await resp.text().catch(() => "")}`);
+      throw new Error(`Escavador HTTP ${resp.status}: ${(await resp.text().catch(() => "")).slice(0, 300)}`);
     }
+    creditos += Number(resp.headers.get("creditos-utilizados") ?? 0) || 0;
     const data: EscavadorResp = await resp.json();
-    if (data.items?.length) all.push(...data.items);
+    processos.push(...(data.items ?? []));
     url = data.links?.next ?? null;
   }
-  return all;
+  return { processos, custoBrl: creditos / 100 };
 }
 
 Deno.serve(async (req) => {
@@ -279,67 +108,44 @@ Deno.serve(async (req) => {
     }
 
     try {
-      const processos = await fetchProcessosEscavador(ESCAVADOR_TOKEN, cpfDigits, 10);
+      const { processos, custoBrl } = await fetchProcessosEscavador(ESCAVADOR_TOKEN, cpfDigits);
+      const daFamilia = desdobramentosDeFamilia(processos, pessoa.nome);
       let novos = 0;
       let atualizados = 0;
       let filtrados = 0;
 
       for (const proc of processos) {
-        const tipoCategoria = mapTipoCategoria(proc);
-        const { polo, papel_advogado, oab_numero } = analisarPapel(proc, cpfDigits);
-        const segredo = Boolean(proc.segredo_justica);
-        const visivelEsperado =
-          !segredo &&
-          polo !== "vitima" &&
-          polo !== "testemunha" &&
-          tipoCategoria !== "familia" &&
-          !papel_advogado;
-        if (!visivelEsperado) filtrados++;
-
-        const dataDist = proc.data_inicio ?? null;
-        const dataMov = proc.data_ultima_movimentacao ?? null;
-        const fonte = proc.fontes?.[0];
-        const capa = fonte?.capa;
-        const numero = proc.numero_cnj;
-        if (!numero) continue;
+        // Vinculo so por homonimo no estado ou por advogado em comum nao prova que e a mesma pessoa.
+        if (!proc.numero_cnj || !vinculoForte(proc)) {
+          filtrados++;
+          continue;
+        }
+        const colunas = colunasDoProcesso(proc);
+        if (daFamilia.has(proc.numero_cnj)) colunas.tipo_categoria = "familia";
+        if (!seriaVisivel(colunas)) filtrados++;
 
         const payload = {
+          ...colunas,
           pessoa_publica_id: pessoa.id,
-          numero_processo: numero,
-          tribunal: proc.unidade_origem?.tribunal_sigla ?? null,
-          comarca: proc.unidade_origem?.cidade ?? null,
-          uf: proc.estado_origem?.sigla ?? null,
-          classe: capa?.classe ?? proc.classe_atual ?? null,
-          assunto: capa?.assunto ?? null,
-          tipo_categoria: tipoCategoria,
-          polo,
-          papel_advogado,
-          oab_numero,
-          data_distribuicao: dataDist,
-          data_ultima_movimentacao: dataMov,
-          status: "ativo",
-          objeto_resumo: capa?.assunto ?? null,
-          valor_causa: capa?.valor_causa?.valor ?? null,
-          segredo_justica: segredo,
           source: "escavador",
           raw_payload: proc as unknown as Record<string, unknown>,
           atualizado_em: new Date().toISOString(),
         };
 
-        const { data: existing } = await supabase
+        const { data: existing, error: buscaErr } = await supabase
           .from("processo_judicial")
           .select("id")
           .eq("pessoa_publica_id", pessoa.id)
-          .eq("numero_processo", numero)
+          .eq("numero_processo", proc.numero_cnj)
           .maybeSingle();
+        if (buscaErr) throw new Error(buscaErr.message);
 
-        if (existing) {
-          await supabase.from("processo_judicial").update(payload).eq("id", existing.id);
-          atualizados++;
-        } else {
-          await supabase.from("processo_judicial").insert(payload);
-          novos++;
-        }
+        const { error: gravaErr } = existing
+          ? await supabase.from("processo_judicial").update(payload).eq("id", existing.id)
+          : await supabase.from("processo_judicial").insert(payload);
+        if (gravaErr) throw new Error(`${proc.numero_cnj}: ${gravaErr.message}`);
+        if (existing) atualizados++;
+        else novos++;
       }
 
       summary.sucessos++;
@@ -362,7 +168,7 @@ Deno.serve(async (req) => {
         processos_novos: novos,
         processos_atualizados: atualizados,
         processos_filtrados: filtrados,
-        custo_brl: null, // Escavador tem plano ilimitado, nao cobra por consulta
+        custo_brl: custoBrl,
       });
     } catch (err) {
       summary.erros++;

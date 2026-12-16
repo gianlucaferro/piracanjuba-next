@@ -12,6 +12,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkCentiAuth } from "../_shared/centi-auth.ts";
+import { detectarSentenca, type ProcessoEscavador, statusPredito } from "../_shared/escavador-processo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,39 +37,15 @@ type Movimentacao = {
   };
 };
 
-const SENTENCA_KEYWORDS = [
-  "senten", "julg", "trans", "homolog", "extincao", "extinto",
-  "improcedente", "procedente", "absolv", "conden",
-];
-
-function detectarSentenca(movimentacoes: Movimentacao[]): { tem: boolean; resumo: string | null } {
-  for (const m of movimentacoes) {
-    const classif = (m.classificacao_predita?.hierarquia ?? "").toLowerCase();
-    const conteudo = (m.conteudo ?? "").toLowerCase();
-    if (classif.includes("sentença") || classif.includes("julgamento") ||
-        classif.includes("trânsito em julgado") || conteudo.includes("sentença")) {
-      const data = m.data ? new Date(m.data).toLocaleDateString("pt-BR") : "";
-      return {
-        tem: true,
-        resumo: `${data} — ${m.classificacao_predita?.nome ?? m.conteudo ?? "Sentença"}`,
-      };
-    }
-  }
-  return { tem: false, resumo: null };
-}
-
 async function fetchMovimentacoes(token: string, numeroCnj: string): Promise<Movimentacao[]> {
-  try {
-    const url = `${ESCAVADOR_BASE}/processos/numero_cnj/${encodeURIComponent(numeroCnj)}/movimentacoes?limit=50`;
-    const resp = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    });
-    if (!resp.ok) return [];
-    const data = await resp.json();
-    return (data.items ?? []) as Movimentacao[];
-  } catch {
-    return [];
-  }
+  const url = `${ESCAVADOR_BASE}/processos/numero_cnj/${encodeURIComponent(numeroCnj)}/movimentacoes?limit=50`;
+  const resp = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  // Falha não pode virar lista vazia: o processo apareceria sem sentença e com resumo sem andamentos.
+  if (!resp.ok) throw new Error(`Escavador HTTP ${resp.status} nas movimentações`);
+  const data = await resp.json();
+  return (data.items ?? []) as Movimentacao[];
 }
 
 type ProcessoComContexto = {
@@ -132,6 +109,12 @@ REGRAS:
 - NÃO especule. Use apenas dados acima.
 - NÃO use jargão jurídico desnecessário.
 - NÃO faça juízo de valor sobre culpa/inocência.
+- NÃO cite nomes de pessoas físicas além da pessoa pública: escreva "um ex-funcionário", "um consumidor", "o credor". Empresas, bancos e órgãos públicos podem ser citados.
+- Se a pessoa pública responde por ato do cargo (mandado de segurança contra o Município ou a prefeita, por exemplo), diga isso.
+- Se o processo não é criminal, escreva "responde à ação" ou "é parte na ação". NÃO use "acusado", "investigado" nem "culpado".
+- Se o polo for "autor", a pessoa pública está do lado que entrou com o pedido: NÃO escreva que ela responde ao processo.
+- Só afirme que houve sentença, condenação, absolvição ou acordo se isso estiver escrito nas movimentações.
+- NÃO use travessão.
 - Use voz ativa, frases curtas.
 - Termine sem reticências, sem "etc".`;
 }
@@ -254,12 +237,10 @@ Deno.serve(async (req) => {
       const { tem: temSentenca, resumo: sentencaResumo } = detectarSentenca(movimentacoes);
 
       // 3. Status_predito + última movimentação resumo
-      const raw = proc.raw_payload ?? {};
-      const fonteRaw = (raw as Record<string, unknown>).fontes as Array<Record<string, unknown>> | undefined;
-      const statusPredito = (fonteRaw?.[0]?.status_predito as string | null | undefined) ?? null;
+      const statusPreditoAtual = statusPredito((proc.raw_payload ?? {}) as unknown as ProcessoEscavador);
       const movRecente = movimentacoes[0];
       const movRecenteTxt = movRecente
-        ? `${new Date(movRecente.data).toLocaleDateString("pt-BR")} — ${movRecente.classificacao_predita?.nome ?? movRecente.tipo}`
+        ? `${new Date(movRecente.data).toLocaleDateString("pt-BR")}: ${movRecente.classificacao_predita?.nome ?? movRecente.tipo}`
         : null;
 
       // 4. Gerar resumo IA — com retry em modo compact se o prompt grande falhar
@@ -272,21 +253,23 @@ Deno.serve(async (req) => {
       }
 
       // 5. Salvar
-      await supabase
+      const { error: gravaErr } = await supabase
         .from("processo_judicial")
         .update({
-          status_predito: statusPredito,
+          status_predito: statusPreditoAtual,
           quantidade_movimentacoes: movimentacoes.length,
           data_ultima_movimentacao_full: proc.data_ultima_movimentacao,
           tem_sentenca: temSentenca,
           sentenca_resumo: sentencaResumo,
           movimentacao_recente: movRecenteTxt,
-          resumo_ia: resumo,
-          resumo_ia_modelo: resumo ? GEMINI_MODEL : null,
-          resumo_ia_gerado_em: resumo ? new Date().toISOString() : null,
+          // Sem resposta do modelo, mantém o resumo que já existia.
+          ...(resumo
+            ? { resumo_ia: resumo, resumo_ia_modelo: GEMINI_MODEL, resumo_ia_gerado_em: new Date().toISOString() }
+            : {}),
           atualizado_em: new Date().toISOString(),
         })
         .eq("id", proc.id);
+      if (gravaErr) throw new Error(gravaErr.message);
 
       enriquecidos++;
       detalhes.push({

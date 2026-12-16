@@ -78,6 +78,26 @@ export const fetchProcessosPorVereadorSlug = unstable_cache(
   { revalidate: 3600, tags: ["processos-publicos"] },
 );
 
+/** Processos visíveis da prefeita e do vice, já separados por pessoa (usa a mesma view pública). */
+export const fetchProcessosDoExecutivo = unstable_cache(
+  async (): Promise<ProcessoPublico[]> => {
+    const supabase = createPublicSupabaseClient();
+    const { data, error } = await supabase
+      .from("processo_publico")
+      .select("*")
+      .in("cargo_categoria", ["prefeito", "vice_prefeito"])
+      .order("data_ultima_movimentacao", { ascending: false, nullsFirst: false });
+
+    if (error) {
+      console.error("fetchProcessosDoExecutivo error:", error);
+      return [];
+    }
+    return (data ?? []) as ProcessoPublico[];
+  },
+  ["processos-executivo"],
+  { revalidate: 3600, tags: ["processos-publicos"] },
+);
+
 /**
  * Resumo agregado por pessoa pública (pra index /transparencia/processos-publicos).
  */
