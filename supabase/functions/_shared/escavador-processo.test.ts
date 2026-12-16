@@ -8,7 +8,9 @@ import {
   detectarSentenca,
   type FonteEscavador,
   type ProcessoEscavador,
+  ocultarParticulares,
   seriaVisivel,
+  situacao,
   statusPredito,
   vinculoForte,
 } from "./escavador-processo.ts";
@@ -45,6 +47,36 @@ Deno.test("registro mais recente do primeiro grau arquivado encerra o processo",
   igual(statusPredito(proc(TJ, [f("2020-07-28", "INATIVO", true), f("2020-07-08", "ATIVO", null)])), "INATIVO");
   igual(statusPredito(proc(TJ, [f("2025-12-19", "INATIVO", true), f("2026-10-29", "ATIVO", null)])), "ATIVO");
   igual(statusPredito(proc(TJ, [f("2026-02-23", "ATIVO", null), f("2026-09-15", "INATIVO", true, 2)])), "ATIVO");
+  igual(statusPredito(proc(TJ, [f("2026-09-15", "INATIVO", null), f("2025-02-23", "ATIVO", null)])), "INATIVO");
+});
+
+Deno.test("encerrado exige arquivamento ou andamento final; a estimativa do Escavador não basta", () => {
+  const inativo = (arquivado: boolean | null) =>
+    proc(TJ, [fonte({ arquivado, status_predito: "INATIVO", data_ultima_movimentacao: "2026-11-06" })]);
+  const mov = (nome: string, hierarquia = nome, conteudo = nome) => ({ data: "2026-11-06", conteudo, classificacao_predita: { nome, hierarquia } });
+  igual(situacao(inativo(true)), "encerrado");
+  igual(situacao(inativo(null)), null);
+  igual(situacao(inativo(null), [mov("Petição (Outras)")]), null);
+  igual(situacao(inativo(null), [mov("Certidão (Outras)"), mov("Definitivo", "Serventuário > Arquivamento > Definitivo")]), "encerrado");
+  igual(situacao(inativo(null), [{ conteudo: "Transitado em Julgado em 10/09/2024" }]), "encerrado");
+  igual(situacao(inativo(null), [mov("Desarquivamento"), mov("Definitivo", "Serventuário > Arquivamento > Definitivo")]), null);
+  igual(situacao(inativo(null), [mov("Provisório", "Serventuário > Arquivamento > Provisório")]), null);
+  igual(situacao(inativo(null), [{ conteudo: "ARQUIVOS DIGITAIS INDISPONÍVEIS" }, { conteudo: "Intime-se, sob pena de arquivamento" }]), null);
+});
+
+Deno.test("interessado com polo ativo ou passivo não é parte", () => {
+  for (const polo of ["ATIVO", "PASSIVO"]) {
+    igual(classificarPapel(proc(TJ, [fonte({ tipos_envolvido_pesquisado: [papel(polo, "Interessado")] })])).polo, "interessado", polo);
+  }
+});
+
+Deno.test("resumo não recebe nome de particulares, só o da pessoa pública e o de empresas", () => {
+  const p = proc(TJ, [fonte({ envolvidos: [
+    { nome: "Maria Souza", tipo_pessoa: "FISICA" }, { nome: "Maria Souza Lima", tipo_pessoa: "FISICA" },
+    { nome: "José Prefeito", tipo_pessoa: "FISICA" }, { nome: "Banco do Brasil", tipo_pessoa: "JURIDICA" },
+  ] })]);
+  igual(ocultarParticulares("MARIA SOUZA LIMA e Maria Souza x José Prefeito e Banco do Brasil", p, "José Prefeito"),
+    "[pessoa física] e [pessoa física] x José Prefeito e Banco do Brasil");
 });
 
 Deno.test("réu que recorre continua réu", () => {
@@ -113,12 +145,18 @@ Deno.test("desdobramento de ação de família sai junto, sem levar outros proce
     proc(numero(3), [fonte({ capa: { classe: "Monitória" }, tipos_envolvido_pesquisado: reu })], { titulo_polo_ativo: "Banco do Brasil S.A", titulo_polo_passivo: "José Souza" }),
   ];
   igual([...desdobramentosDeFamilia(lista, "José Souza")], [numero(2)]);
+  // Outra grafia do próprio nome na ação de família não pode arrastar os demais processos da pessoa.
+  const grafia = [
+    proc(numero(4), [fonte({ capa: { assunto: "Família" } })], { titulo_polo_ativo: "José Souza Silva", titulo_polo_passivo: "Maria das Dores Lima" }),
+    proc(numero(5), [fonte({ capa: { classe: "Monitória" } })], { titulo_polo_ativo: "Banco do Brasil S.A", titulo_polo_passivo: "José Souza Silva" }),
+  ];
+  igual([...desdobramentosDeFamilia(grafia, "José Souza")], []);
 });
 
-Deno.test("sigilo em qualquer fonte oculta e o status sai do status predito", () => {
+Deno.test("sigilo em qualquer fonte oculta o processo", () => {
   const base = { capa: { area: "Cível", classe: "1 - PROCESSO CÍVEL E DO TRABALHO -> Monitória" }, tipos_envolvido_pesquisado: [papel("PASSIVO", "Réu")] };
   const aberto = colunasDoProcesso(proc(TJ, [fonte({ ...base, status_predito: "INATIVO" })]));
-  igual([aberto.status, aberto.status_predito, aberto.classe, seriaVisivel(aberto)], ["encerrado", "INATIVO", "Monitória", true]);
+  igual([aberto.status, aberto.status_predito, aberto.classe, seriaVisivel(aberto)], [null, "INATIVO", "Monitória", true]);
   igual(seriaVisivel(colunasDoProcesso(proc(TJ, [fonte(base), fonte({ segredo_justica: true })]))), false);
 });
 

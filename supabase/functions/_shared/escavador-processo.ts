@@ -13,6 +13,7 @@ export type FonteEscavador = {
   status_predito?: string | null;
   match_documento_por?: string | null;
   tipos_envolvido_pesquisado?: PapelPesquisado[] | null;
+  envolvidos?: Envolvido[] | null;
   capa?: {
     classe?: string | null;
     assunto?: string | null;
@@ -35,6 +36,8 @@ export type ProcessoEscavador = {
   match_documento_por?: string | null;
   fontes?: FonteEscavador[] | null;
 };
+
+type Envolvido = { nome?: string | null; tipo_pessoa?: string | null };
 
 export type Polo = "autor" | "reu" | "interessado" | "terceiro" | "vitima" | "testemunha";
 export type TipoCategoria =
@@ -139,6 +142,9 @@ export function classificarPapel(proc: ProcessoEscavador): { polo: Polo; papel_a
     }
   }
 
+  // "Interessado" pode vir com polo ativo ou passivo, e nem por isso é parte.
+  if (validas.flatMap(papeis).some((t) => tipoDe(t) === "interessado")) return resposta("interessado");
+
   const polos = new Set(validas.flatMap(papeis).map((t) => simples(t.polo)));
   if (polos.size === 1 && polos.has("passivo")) return resposta("reu");
   if (polos.size === 1 && polos.has("ativo")) return resposta("autor");
@@ -148,17 +154,47 @@ export function classificarPapel(proc: ProcessoEscavador): { polo: Polo; papel_a
 /** O sigilo vem por fonte; basta uma fonte em segredo para o processo não aparecer. */
 export const emSegredo = (proc: ProcessoEscavador) => (proc.fontes ?? []).some((f) => f.segredo_justica === true);
 
-/**
- * Um processo pode ter dois registros no primeiro grau (troca de sistema ou de vara). Se o mais
- * recente está arquivado, o processo acabou, mesmo que o registro antigo ainda conste como ativo.
- */
-export function statusPredito(proc: ProcessoEscavador): "ATIVO" | "INATIVO" | null {
-  const primeiroGrau = (proc.fontes ?? [])
+/** Registros do tribunal no primeiro grau, do mais recente para o mais antigo. */
+const primeiroGrau = (proc: ProcessoEscavador) =>
+  (proc.fontes ?? [])
     .filter((f) => simples(f.tipo) === "tribunal" && f.grau === 1 && f.data_ultima_movimentacao)
     .sort((a, b) => b.data_ultima_movimentacao!.localeCompare(a.data_ultima_movimentacao!));
-  if (primeiroGrau[0]?.arquivado === true) return "INATIVO";
-  const s = (proc.fontes ?? []).map((f) => (f.status_predito ?? "").toUpperCase());
+
+/**
+ * Um processo pode ter dois registros no primeiro grau (troca de sistema ou de vara). Vale o mais
+ * recente: se ele está arquivado ou inativo, o registro antigo ainda "ativo" não conta.
+ */
+export function statusPredito(proc: ProcessoEscavador): "ATIVO" | "INATIVO" | null {
+  const recentes = primeiroGrau(proc);
+  if (recentes[0]?.arquivado === true) return "INATIVO";
+  const s = (recentes[0]?.status_predito ? [recentes[0]] : proc.fontes ?? []).map((f) => (f.status_predito ?? "").toUpperCase());
   return s.includes("ATIVO") ? "ATIVO" : s.includes("INATIVO") ? "INATIVO" : null;
+}
+
+/** Arquivamento, baixa ou trânsito em julgado entre os últimos andamentos, sem desarquivamento depois. */
+function terminou(movimentacoes: MovimentacaoEscavador[]): boolean {
+  for (const m of movimentacoes.slice(0, 8)) {
+    const classe = simples(`${m.classificacao_predita?.hierarquia ?? ""} ${m.classificacao_predita?.nome ?? ""}`);
+    const texto = simples(m.conteudo);
+    if (/desarquiva|reativa|provisori/.test(classe) || /^(processo |autos )?(desarquivad|reativad)/.test(texto)) return false;
+    if (/arquivamento|baixa definitiva|transito em julgado/.test(classe)) return true;
+    if (/^(processo |autos )?(arquivad[oa]s?|transitad[oa]s? em julgado|baixa definitiva|baixad[oa]s? definitiv)/.test(texto)) return true;
+  }
+  return false;
+}
+
+/**
+ * Situação exibida. "INATIVO" é uma estimativa do Escavador e aparece até em processo com petição
+ * recente: só o arquivamento no tribunal ou um andamento final permite dizer "encerrado".
+ */
+export function situacao(proc: ProcessoEscavador, movimentacoes: MovimentacaoEscavador[] = []): "ativo" | "encerrado" | null {
+  const predito = statusPredito(proc);
+  if (predito !== "INATIVO") return predito === "ATIVO" ? "ativo" : null;
+  const recentes = primeiroGrau(proc);
+  const arquivado = recentes.length > 0
+    ? recentes[0].arquivado === true
+    : (proc.fontes ?? []).some((f) => f.arquivado === true);
+  return arquivado || terminou(movimentacoes) ? "encerrado" : null;
 }
 
 const VINCULO_FORTE = new Set([
@@ -175,7 +211,6 @@ export function vinculoForte(proc: ProcessoEscavador): boolean {
 export function colunasDoProcesso(proc: ProcessoEscavador) {
   const fontes = ordenarFontes(proc);
   const capa = fontes.find((f) => f.capa?.classe)?.capa ?? fontes.find((f) => f.capa)?.capa ?? null;
-  const predito = statusPredito(proc);
   const assunto = capa?.assunto_principal_normalizado?.nome ?? primeiroAssunto(capa?.assunto);
   const valor = Number(capa?.valor_causa?.valor ?? NaN);
   return {
@@ -190,8 +225,8 @@ export function colunasDoProcesso(proc: ProcessoEscavador) {
     ...classificarPapel(proc),
     data_distribuicao: proc.data_inicio ?? null,
     data_ultima_movimentacao: proc.data_ultima_movimentacao ?? null,
-    status: predito === "ATIVO" ? "ativo" : predito === "INATIVO" ? "encerrado" : null,
-    status_predito: predito,
+    status: situacao(proc),
+    status_predito: statusPredito(proc),
     valor_causa: Number.isFinite(valor) ? valor : null,
     segredo_justica: emSegredo(proc),
   };
@@ -210,8 +245,9 @@ const nomeParte = (titulo: string | null | undefined) =>
  */
 export function desdobramentosDeFamilia(procs: ProcessoEscavador[], nomePessoa: string): Set<string> {
   const pessoa = nomeParte(nomePessoa);
+  const mesmoNome = (a: string, b: string) => a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
   const outraParte = (p: ProcessoEscavador) =>
-    [nomeParte(p.titulo_polo_ativo), nomeParte(p.titulo_polo_passivo)].filter((n) => n && n !== pessoa);
+    [nomeParte(p.titulo_polo_ativo), nomeParte(p.titulo_polo_passivo)].filter((n) => n && !mesmoNome(n, pessoa));
   const instituicao = /^(ministerio publico|estado|municipio|uniao|goias|promotor|defensoria|instituto|banco|justica)\b/;
   const familiares = procs
     .filter((p) => classificarCategoria(p) === "familia")
@@ -220,7 +256,7 @@ export function desdobramentosDeFamilia(procs: ProcessoEscavador[], nomePessoa: 
   return new Set(
     procs
       .filter((p) => classificarCategoria(p) !== "familia")
-      .filter((p) => outraParte(p).some((n) => familiares.some((f) => f === n || f.startsWith(`${n} `) || n.startsWith(`${f} `))))
+      .filter((p) => outraParte(p).some((n) => familiares.some((f) => mesmoNome(f, n))))
       .map((p) => p.numero_cnj),
   );
 }
@@ -251,4 +287,19 @@ export function detectarSentenca(movimentacoes: MovimentacaoEscavador[]): { tem:
     }
   }
   return { tem: false, resumo: null };
+}
+
+/** Troca o nome das outras pessoas físicas do processo, para o resumo público não citar particulares. */
+export function ocultarParticulares(texto: string, proc: ProcessoEscavador, nomePessoa: string): string {
+  const pessoa = simples(nomePessoa);
+  const nomes = new Set(
+    (proc.fontes ?? [])
+      .flatMap((f) => f.envolvidos ?? [])
+      .filter((e) => simples(e.tipo_pessoa) === "fisica")
+      .map((e) => (e.nome ?? "").trim())
+      .filter((n) => n.includes(" ") && !simples(n).startsWith(pessoa)),
+  );
+  return [...nomes]
+    .sort((a, b) => b.length - a.length)
+    .reduce((t, n) => t.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[pessoa física]"), texto);
 }

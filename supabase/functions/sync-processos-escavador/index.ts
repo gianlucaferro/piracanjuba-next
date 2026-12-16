@@ -118,6 +118,15 @@ Deno.serve(async (req) => {
         // Vinculo so por homonimo no estado ou por advogado em comum nao prova que e a mesma pessoa.
         if (!proc.numero_cnj || !vinculoForte(proc)) {
           filtrados++;
+          // Se uma coleta antiga já tinha gravado o processo, ele sai da exibição.
+          if (proc.numero_cnj) {
+            const { error: ocultaErr } = await supabase
+              .from("processo_judicial")
+              .update({ polo: "interessado" })
+              .eq("pessoa_publica_id", pessoa.id)
+              .eq("numero_processo", proc.numero_cnj);
+            if (ocultaErr) throw new Error(`${proc.numero_cnj}: ${ocultaErr.message}`);
+          }
           continue;
         }
         const colunas = colunasDoProcesso(proc);

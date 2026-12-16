@@ -111,14 +111,11 @@ function trimSentencaResumo(s: string | null): string | null {
   return (lastPeriod > 100 ? slice.slice(0, lastPeriod + 1) : slice) + "…";
 }
 
+/** "Encerrado" só aparece com arquivamento confirmado; a estimativa do Escavador não basta. */
 function statusLabel(p: ProcessoPublico): { texto: string; cor: string } {
-  // Prefere status_predito da Escavador. Cai pro nosso status genérico.
-  const sp = (p.status_predito ?? "").toUpperCase();
-  if (sp === "ATIVO") return { texto: "Ativo", cor: "bg-amber-500/15 text-amber-700" };
-  if (sp === "INATIVO") return { texto: "Encerrado", cor: "bg-emerald-500/15 text-emerald-700" };
   if (p.status === "ativo") return { texto: "Ativo", cor: "bg-amber-500/15 text-amber-700" };
   if (p.status) return { texto: STATUS_LABEL[p.status] ?? p.status, cor: "bg-emerald-500/15 text-emerald-700" };
-  return { texto: "Sem status", cor: "bg-muted text-muted-foreground" };
+  return { texto: "Situação não confirmada", cor: "bg-muted text-muted-foreground" };
 }
 
 export default function ProcessosPanel({
@@ -126,9 +123,7 @@ export default function ProcessosPanel({
   nomePessoa,
   ultimaAtualizacao,
 }: Props) {
-  const totalAtivos = processos.filter(
-    (p) => (p.status_predito ?? "").toUpperCase() === "ATIVO" || p.status === "ativo",
-  ).length;
+  const totalAtivos = processos.filter((p) => p.status === "ativo").length;
   const totalCriminais = processos.filter((p) => p.tipo_categoria === "criminal").length;
   const totalComSentenca = processos.filter((p) => p.tem_sentenca).length;
   const stats = agregarPorTipo(processos);

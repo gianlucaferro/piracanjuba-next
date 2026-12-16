@@ -49,11 +49,17 @@ export default async function ProcessosExecutivoPage() {
             <h2 className="text-lg font-semibold text-foreground">
               {rotulo}: {pessoa.nome}
             </h2>
-            <ProcessosPanel
-              processos={processos.filter((p) => p.pessoa_id === pessoa.id)}
-              nomePessoa={pessoa.nome_publico || pessoa.nome}
-              ultimaAtualizacao={pessoa.ultima_atualizacao}
-            />
+            {processos ? (
+              <ProcessosPanel
+                processos={processos.filter((p) => p.pessoa_id === pessoa.id)}
+                nomePessoa={pessoa.nome_publico || pessoa.nome}
+                ultimaAtualizacao={pessoa.ultima_atualizacao}
+              />
+            ) : (
+              <p className="stat-card text-sm text-muted-foreground">
+                Não foi possível carregar os processos agora. Tente de novo mais tarde.
+              </p>
+            )}
           </section>
         );
       })}
