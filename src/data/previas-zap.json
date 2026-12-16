@@ -2113,28 +2113,6 @@
     "mensagem": "Olá, Caminho da Sorte! Gostaria de confirmar o horário da lotérica e se posso realizar um serviço aí antes de ir à unidade."
   },
   {
-    "slug": "camyla-moreira-advocacia-e-consultoria-juridica",
-    "nome": "Camyla Moreira Advocacia e consultoria jurídica",
-    "categoria": "Advogados",
-    "setor": "Advogados",
-    "telefones": [
-      "5564992569654"
-    ],
-    "oferta": [
-      "Direito Criminal",
-      "Direito de Família e Sucessões",
-      "Direito Previdenciário (INSS)",
-      "Direito do Passageiro Aéreo"
-    ],
-    "endereco": "R. C, Piracanjuba - GO",
-    "mapa": "https://www.google.com/maps?cid=2229687217339238841",
-    "foto": "/marcas-zap/setores/direito.webp",
-    "resumo": "A Camyla Moreira Advocacia atua em direito criminal, de família, previdenciário e do passageiro aéreo, na Rua C, em Piracanjuba. Ao fazer contato, conte brevemente o assunto do caso.",
-    "atividade": "Escritório de advocacia",
-    "acao": "Agendar atendimento jurídico",
-    "mensagem": "Olá, Camyla Moreira Advocacia! Gostaria de agendar um atendimento. Posso explicar brevemente o meu caso?"
-  },
-  {
     "slug": "caprichosa-calcados",
     "nome": "Caprichosa Calçados",
     "categoria": "Moda e Vestuário",

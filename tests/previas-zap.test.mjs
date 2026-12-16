@@ -36,3 +36,21 @@ test("mídia de cada prévia e cartão de WhatsApp estão publicados no próprio
     }
   }
 });
+
+// Quem pediu para sair não pode voltar num lote novo de fichas, nem com outro slug
+// ou outro cadastro: o telefone também conta. Para readmitir uma empresa que pediu
+// para voltar, retire a entrada dela da lista.
+test("empresa que pediu a retirada não volta ao guia", () => {
+  const retiradas = JSON.parse(readFileSync(new URL("../scripts/zap-pba/empresas-retiradas.json", import.meta.url), "utf8"));
+  const vinculos = Object.entries(JSON.parse(readFileSync(new URL("../src/data/zap-pba-paginas.json", import.meta.url), "utf8")));
+  const linha = (telefone) => telefone.replace(/\D/g, "").slice(-11);
+  assert.ok(retiradas.length > 0);
+  for (const { slug, cadastros, telefones, retiradaEm } of retiradas) {
+    assert.match(retiradaEm, /^\d{4}-\d{2}-\d{2}$/);
+    const linhas = new Set(telefones.map(linha));
+    const ficha = catalog.find((item) => item.slug === slug || item.telefones.some((telefone) => linhas.has(linha(telefone))));
+    assert.equal(ficha, undefined, slug + " voltou ao catálogo");
+    const vinculo = vinculos.find(([id, pagina]) => cadastros.includes(id) || pagina === "/zap-pba/" + slug);
+    assert.equal(vinculo, undefined, slug + " voltou aos vínculos do guia");
+  }
+});
