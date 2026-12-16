@@ -124,7 +124,10 @@ export default function ProcessosPanel({
   ultimaAtualizacao,
 }: Props) {
   const totalAtivos = processos.filter((p) => p.status === "ativo").length;
-  const totalCriminais = processos.filter((p) => p.tipo_categoria === "criminal").length;
+  // O destaque conta só ação criminal contra a pessoa: carta precatória é pedido de outro juízo e
+  // habeas corpus é pedido dela. Os dois seguem no total da área criminal, logo abaixo.
+  const totalCriminais = processos.filter((p) =>
+    p.tipo_categoria === "criminal" && p.polo === "reu" && !/carta precat|habeas corpus/i.test(p.classe ?? "")).length;
   const totalComSentenca = processos.filter((p) => p.tem_sentenca).length;
   const stats = agregarPorTipo(processos);
 
@@ -184,7 +187,7 @@ export default function ProcessosPanel({
             {totalCriminais > 0 && (
               <>
                 {" "}
-                · <strong className="text-red-600">{totalCriminais} {totalCriminais === 1 ? "criminal" : "criminais"}</strong>
+                · <strong className="text-red-600">{totalCriminais} {totalCriminais === 1 ? "ação criminal" : "ações criminais"}</strong>
               </>
             )}
           </p>
