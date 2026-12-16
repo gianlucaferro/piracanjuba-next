@@ -80,6 +80,10 @@ export const ROTAS_ESTATICAS: readonly RotaSitemap[] = [
   // Página /transparencia/* sem aba equivalente na Câmara (Onda 2, IDX-03, 2026-11-19): fica,
   // entra no sitemap e recebe link da aba Vereadores (/camara).
   { path: "/transparencia/cotas-parlamentares", changeFrequency: "monthly", priority: 0.6 },
+  // Processos judiciais de pessoas nomeadas: ficaram fora desde a Onda 2 (2026-11-19) à espera de
+  // decisão do operador, que mandou incluir as duas em 2026-12-16.
+  { path: "/transparencia/processos-publicos", changeFrequency: "monthly", priority: 0.6 },
+  { path: "/transparencia/processos-publicos/executivo", changeFrequency: "monthly", priority: 0.6 },
 ];
 
 // Abas indexáveis da Prefeitura e da Câmara (rotas próprias para SEO). Precisam bater com
@@ -107,10 +111,6 @@ export const ROTAS_FORA_DO_SITEMAP: Readonly<Record<string, MotivoForaDoSitemap>
   "/acompanhar": { motivo: "favoritos e avisos de quem está logado", noindex: true },
   "/anuncie/cadastro": { motivo: "formulário de cadastro de empresa", noindex: true },
   "/anuncie/cadastro/obrigado": { motivo: "confirmação de envio do cadastro", noindex: true },
-  // Processos judiciais de pessoas nomeadas: dar mais alcance (sitemap e link interno) é decisão
-  // do operador, pendente desde a Onda 2 (2026-11-19). Até lá, a página segue como estava.
-  "/transparencia/processos-publicos": { motivo: "alcance pendente de decisão do operador", noindex: false },
-  "/transparencia/processos-publicos/executivo": { motivo: "alcance pendente de decisão do operador", noindex: false },
 };
 
 // Endereços antigos que respondem 308 (redirect permanente). As seis páginas /transparencia/*
