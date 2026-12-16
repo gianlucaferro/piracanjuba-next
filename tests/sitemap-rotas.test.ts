@@ -239,11 +239,10 @@ test("as páginas /transparencia/* que ficaram têm destino definido", () => {
     "/transparencia/processos-publicos",
     "/transparencia/processos-publicos/executivo",
   ]);
-  assert.ok(NO_SITEMAP.has("/transparencia/cotas-parlamentares"), "/transparencia/cotas-parlamentares fora do sitemap");
-  // Processos judiciais de pessoas nomeadas: alcance pendente de decisão do operador (2026-11-19).
-  for (const rota of ["/transparencia/processos-publicos", "/transparencia/processos-publicos/executivo"]) {
-    assert.ok(!NO_SITEMAP.has(rota), `${rota} não entra no sitemap sem decisão do operador`);
-    assert.ok(rota in ROTAS_FORA_DO_SITEMAP);
+  // As duas de processos judiciais entraram em 2026-12-16, por decisão do operador.
+  for (const rota of restantes) {
+    assert.ok(NO_SITEMAP.has(rota), `${rota} fora do sitemap`);
+    assert.ok(!(rota in ROTAS_FORA_DO_SITEMAP), `${rota} está nas duas listas`);
   }
 });
 

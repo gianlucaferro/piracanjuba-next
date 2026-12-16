@@ -232,6 +232,16 @@ export const SECOES_LLMS: SecaoLlms[] = [
         descricao: "Declaração oficial da Câmara de que não há cota parlamentar nem verba indenizatória para os vereadores, com o que eles recebem: subsídio mensal e diárias.",
       },
       {
+        caminho: "/transparencia/processos-publicos",
+        titulo: "Processos judiciais de agentes públicos",
+        descricao: "Número de processos judiciais públicos em que cada vereador, a prefeita e o vice-prefeito são autores ou réus, com a data da última consulta ao Escavador e link para a lista de cada pessoa. Ser parte em um processo não significa culpa.",
+      },
+      {
+        caminho: "/transparencia/processos-publicos/executivo",
+        titulo: "Processos judiciais da prefeita e do vice",
+        descricao: "Processos judiciais públicos em que a prefeita ou o vice-prefeito são autores ou réus, com tribunal, assunto, situação e último andamento. Ser parte em um processo não significa culpa nem irregularidade.",
+      },
+      {
         caminho: "/atuacao-parlamentar",
         titulo: "Atuação parlamentar",
         descricao: "Requerimentos, indicações, moções e proposições dos vereadores.",
