@@ -234,11 +234,17 @@ test("nada redirecionado fica no sitemap nem nas exclusões", () => {
 
 test("as páginas /transparencia/* que ficaram têm destino definido", () => {
   const restantes = [...PAGINAS.keys()].filter((rota) => rota.startsWith("/transparencia/")).sort();
-  assert.deepEqual(restantes, ["/transparencia/cotas-parlamentares", "/transparencia/processos-publicos"]);
+  assert.deepEqual(restantes, [
+    "/transparencia/cotas-parlamentares",
+    "/transparencia/processos-publicos",
+    "/transparencia/processos-publicos/executivo",
+  ]);
   assert.ok(NO_SITEMAP.has("/transparencia/cotas-parlamentares"), "/transparencia/cotas-parlamentares fora do sitemap");
   // Processos judiciais de pessoas nomeadas: alcance pendente de decisão do operador (2026-11-19).
-  assert.ok(!NO_SITEMAP.has("/transparencia/processos-publicos"), "/transparencia/processos-publicos não entra no sitemap sem decisão do operador");
-  assert.ok("/transparencia/processos-publicos" in ROTAS_FORA_DO_SITEMAP);
+  for (const rota of ["/transparencia/processos-publicos", "/transparencia/processos-publicos/executivo"]) {
+    assert.ok(!NO_SITEMAP.has(rota), `${rota} não entra no sitemap sem decisão do operador`);
+    assert.ok(rota in ROTAS_FORA_DO_SITEMAP);
+  }
 });
 
 test("atalhos das fichas rebaixadas levam à ficha do guia com 308", () => {

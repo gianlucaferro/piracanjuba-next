@@ -110,6 +110,7 @@ export const ROTAS_FORA_DO_SITEMAP: Readonly<Record<string, MotivoForaDoSitemap>
   // Processos judiciais de pessoas nomeadas: dar mais alcance (sitemap e link interno) é decisão
   // do operador, pendente desde a Onda 2 (2026-11-19). Até lá, a página segue como estava.
   "/transparencia/processos-publicos": { motivo: "alcance pendente de decisão do operador", noindex: false },
+  "/transparencia/processos-publicos/executivo": { motivo: "alcance pendente de decisão do operador", noindex: false },
 };
 
 // Endereços antigos que respondem 308 (redirect permanente). As seis páginas /transparencia/*

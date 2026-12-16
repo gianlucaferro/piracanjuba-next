@@ -12,6 +12,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkCentiAuth } from "../_shared/centi-auth.ts";
+import { detectarSentenca, ocultarParticulares, type ProcessoEscavador, resumirAndamento, situacao, statusPredito } from "../_shared/escavador-processo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,39 +37,17 @@ type Movimentacao = {
   };
 };
 
-const SENTENCA_KEYWORDS = [
-  "senten", "julg", "trans", "homolog", "extincao", "extinto",
-  "improcedente", "procedente", "absolv", "conden",
-];
-
-function detectarSentenca(movimentacoes: Movimentacao[]): { tem: boolean; resumo: string | null } {
-  for (const m of movimentacoes) {
-    const classif = (m.classificacao_predita?.hierarquia ?? "").toLowerCase();
-    const conteudo = (m.conteudo ?? "").toLowerCase();
-    if (classif.includes("sentença") || classif.includes("julgamento") ||
-        classif.includes("trânsito em julgado") || conteudo.includes("sentença")) {
-      const data = m.data ? new Date(m.data).toLocaleDateString("pt-BR") : "";
-      return {
-        tem: true,
-        resumo: `${data} — ${m.classificacao_predita?.nome ?? m.conteudo ?? "Sentença"}`,
-      };
-    }
-  }
-  return { tem: false, resumo: null };
-}
-
 async function fetchMovimentacoes(token: string, numeroCnj: string): Promise<Movimentacao[]> {
-  try {
-    const url = `${ESCAVADOR_BASE}/processos/numero_cnj/${encodeURIComponent(numeroCnj)}/movimentacoes?limit=50`;
-    const resp = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    });
-    if (!resp.ok) return [];
-    const data = await resp.json();
-    return (data.items ?? []) as Movimentacao[];
-  } catch {
-    return [];
-  }
+  const url = `${ESCAVADOR_BASE}/processos/numero_cnj/${encodeURIComponent(numeroCnj)}/movimentacoes?limit=50`;
+  const resp = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  // 404 é processo sem andamentos na base.
+  if (resp.status === 404) return [];
+  // Falha não pode virar lista vazia: o processo apareceria sem sentença e com resumo sem andamentos.
+  if (!resp.ok) throw new Error(`Escavador HTTP ${resp.status} nas movimentações`);
+  const data = await resp.json();
+  return (data.items ?? []) as Movimentacao[];
 }
 
 type ProcessoComContexto = {
@@ -84,17 +63,19 @@ type ProcessoComContexto = {
   raw_payload: Record<string, unknown> | null;
 };
 
-function buildPrompt(p: ProcessoComContexto, movimentacoes: Movimentacao[], nomePessoa: string, compact = false): string {
+function buildPrompt(p: ProcessoComContexto, movimentacoes: Movimentacao[], nomePessoa: string, situacaoAtual: string | null, compact = false): string {
+  const raw = p.raw_payload ?? {};
+  const semParticulares = (texto: string) => ocultarParticulares(texto, raw as unknown as ProcessoEscavador, nomePessoa);
   // Truncar conteúdo de cada movimentação pra evitar prompt gigante.
   // Modo compact (fallback) reduz drasticamente o tamanho.
   const nMovs = compact ? 5 : 10;
-  const maxLen = compact ? 240 : 500;
-  const movResumo = movimentacoes.slice(0, nMovs).map((m) => {
-    const conteudoTrunc = (m.conteudo ?? "").replace(/\s+/g, " ").trim().slice(0, maxLen);
+  // As três mais recentes vão com mais texto, para a conclusão da decisão caber.
+  const limite = (i: number) => (compact ? 300 : i < 3 ? 4500 : 500);
+  const movResumo = movimentacoes.slice(0, nMovs).map((m, i) => {
+    const conteudoTrunc = resumirAndamento(semParticulares(m.conteudo ?? ""), limite(i));
     return `- ${m.data}: ${m.classificacao_predita?.nome ?? m.tipo} — ${conteudoTrunc}`;
   }).join("\n");
 
-  const raw = p.raw_payload ?? {};
   const fonte = (raw.fontes as Array<Record<string, unknown>>)?.[0] ?? {};
   const capa = (fonte.capa as Record<string, unknown>) ?? {};
 
@@ -112,26 +93,42 @@ CONTEXTO DO PROCESSO:
 - Classe: ${p.classe ?? "—"}
 - Área: ${(capa.area as string) ?? p.tipo_categoria ?? "—"}
 - Assunto principal: ${assuntoPrincipal}
-- Polo Ativo: ${tituloAtivo}
-- Polo Passivo: ${tituloPassivo}
+- Polo Ativo: ${semParticulares(tituloAtivo)}
+- Polo Passivo: ${semParticulares(tituloPassivo)}
 - Valor da causa: ${valorCausa}
 - Tribunal: ${p.tribunal} (${p.comarca})
 - Distribuído em: ${p.data_distribuicao ?? "—"}
 - Última movimentação: ${p.data_ultima_movimentacao ?? "—"}
+- Situação: ${situacaoAtual ?? "não confirmada"}
 
 ÚLTIMAS MOVIMENTAÇÕES (mais recentes primeiro):
 ${movResumo || "(sem movimentações disponíveis)"}
 
-TAREFA: escreva um resumo CURTO em 3-4 frases (máx 80 palavras), em português brasileiro acessível, explicando:
+TAREFA: escreva um resumo CURTO em 2-3 frases (máx 70 palavras), em português brasileiro acessível, explicando:
 1. O que é esse processo (natureza/objeto em linguagem simples)
-2. Em que situação está (ativo, arquivado, julgado, fase atual)
-3. Se houve sentença ou decisão importante
-4. O que isso significa praticamente pra pessoa pública envolvida
+2. A fase atual, de acordo com a Situação informada acima
+3. O que foi decidido por último, se houver decisão nas movimentações
 
 REGRAS:
 - NÃO especule. Use apenas dados acima.
 - NÃO use jargão jurídico desnecessário.
 - NÃO faça juízo de valor sobre culpa/inocência.
+- NÃO cite nomes de pessoas físicas além da pessoa pública: escreva "um ex-funcionário", "um consumidor", "o credor". Empresas, bancos e órgãos públicos podem ser citados.
+- Se a pessoa pública responde por ato do cargo (mandado de segurança contra o Município ou a prefeita, por exemplo), diga isso.
+- Se o processo não é criminal, escreva "responde à ação" ou "é parte na ação". NÃO use "acusado", "investigado" nem "culpado".
+- Se o polo for "autor", a pessoa pública está do lado que entrou com o pedido: NÃO escreva que ela responde ao processo.
+- Só afirme que houve sentença, condenação, absolvição ou acordo se isso estiver escrito nas movimentações.
+- Se a Situação for "encerrado", NÃO diga que o processo está em andamento. Se for "ativo", NÃO diga que foi encerrado. Se for "não confirmada", conte só qual foi o último andamento, sem dizer que está ativo nem encerrado.
+- NÃO conclua o que o processo "significa" ou "indica" para a pessoa pública. Só relate fatos.
+- Em decisão judicial, distinga o que uma parte pediu ou alegou do que o juiz decidiu. O trecho depois de "[...]" costuma trazer a conclusão.
+- Nomes em iniciais ou abreviados (como "Gslg" ou "Mel") são pessoas: NÃO os cite nem os chame de empresa.
+- NÃO escreva "situação atual" nem "não confirmada": a página já mostra a situação ao lado do texto.
+- Em registro de candidatura e prestação de contas, o Ministério Público só fiscaliza: NÃO diga que ele iniciou o processo.
+- Em carta precatória, diga que é um pedido de outro juízo: o fim da carta não encerra o processo de origem.
+- NÃO cite doença, tratamento, procedimento médico nem outro dado de saúde.
+- Tom neutro: NÃO tranquilize nem aconselhe (nada de "não precisa se preocupar" ou "deve acompanhar").
+- NÃO escreva "[pessoa física]": diga "uma pessoa física", "o credor", "a parte autora".
+- NÃO use travessão.
 - Use voz ativa, frases curtas.
 - Termine sem reticências, sem "etc".`;
 }
@@ -254,39 +251,47 @@ Deno.serve(async (req) => {
       const { tem: temSentenca, resumo: sentencaResumo } = detectarSentenca(movimentacoes);
 
       // 3. Status_predito + última movimentação resumo
-      const raw = proc.raw_payload ?? {};
-      const fonteRaw = (raw as Record<string, unknown>).fontes as Array<Record<string, unknown>> | undefined;
-      const statusPredito = (fonteRaw?.[0]?.status_predito as string | null | undefined) ?? null;
+      const bruto = (proc.raw_payload ?? {}) as unknown as ProcessoEscavador;
+      const situacaoAtual = situacao(bruto, movimentacoes);
       const movRecente = movimentacoes[0];
       const movRecenteTxt = movRecente
-        ? `${new Date(movRecente.data).toLocaleDateString("pt-BR")} — ${movRecente.classificacao_predita?.nome ?? movRecente.tipo}`
+        ? `${new Date(movRecente.data).toLocaleDateString("pt-BR")}: ${movRecente.classificacao_predita?.nome ?? movRecente.tipo}`
         : null;
 
+      // Sem andamentos não há o que resumir, e o modelo inventaria que "não houve decisão".
+      const semAndamentos = [
+        [proc.classe ?? "Processo judicial", proc.assunto].filter(Boolean).join(": ") + ".",
+        "A base consultada não traz andamentos deste processo, por isso a fase atual não pôde ser confirmada.",
+      ].join(" ");
+
       // 4. Gerar resumo IA — com retry em modo compact se o prompt grande falhar
-      const prompt = buildPrompt(proc, movimentacoes, nomePessoa, false);
-      let resumo = await gerarResumoGemini(GEMINI_API_KEY, prompt);
+      const prompt = buildPrompt(proc, movimentacoes, nomePessoa, situacaoAtual, false);
+      let resumo = movimentacoes.length === 0 ? semAndamentos : await gerarResumoGemini(GEMINI_API_KEY, prompt);
       if (!resumo) {
         await new Promise((r) => setTimeout(r, 700));
-        const promptCompact = buildPrompt(proc, movimentacoes, nomePessoa, true);
+        const promptCompact = buildPrompt(proc, movimentacoes, nomePessoa, situacaoAtual, true);
         resumo = await gerarResumoGemini(GEMINI_API_KEY, promptCompact);
       }
 
       // 5. Salvar
-      await supabase
+      const { error: gravaErr } = await supabase
         .from("processo_judicial")
         .update({
-          status_predito: statusPredito,
+          status: situacaoAtual,
+          status_predito: statusPredito(bruto),
           quantidade_movimentacoes: movimentacoes.length,
           data_ultima_movimentacao_full: proc.data_ultima_movimentacao,
           tem_sentenca: temSentenca,
           sentenca_resumo: sentencaResumo,
           movimentacao_recente: movRecenteTxt,
-          resumo_ia: resumo,
-          resumo_ia_modelo: resumo ? GEMINI_MODEL : null,
-          resumo_ia_gerado_em: resumo ? new Date().toISOString() : null,
+          // Sem resposta do modelo, mantém o resumo que já existia.
+          ...(resumo
+            ? { resumo_ia: resumo, resumo_ia_modelo: GEMINI_MODEL, resumo_ia_gerado_em: new Date().toISOString() }
+            : {}),
           atualizado_em: new Date().toISOString(),
         })
         .eq("id", proc.id);
+      if (gravaErr) throw new Error(gravaErr.message);
 
       enriquecidos++;
       detalhes.push({

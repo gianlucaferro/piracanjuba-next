@@ -8,7 +8,7 @@ import { contestacaoMailto } from "@/lib/contestacao";
 export const metadata = pageMetadata({
   title: "Processos Judiciais de Agentes Públicos de Piracanjuba",
   description:
-    "Consulta pública dos processos judiciais de vereadores, prefeito, vice-prefeito e secretários de Piracanjuba-GO. Atualização trimestral via Escavador (integrado ao Datajud/CNJ). Filtros: sem segredo de justiça, sem vítimas, sem ações de família, sem atuação apenas como advogado.",
+    "Consulta pública dos processos judiciais de vereadores, prefeito, vice-prefeito e secretários de Piracanjuba-GO. Dados do Escavador (integrado ao Datajud/CNJ), com a data da última consulta de cada pessoa. Filtros: sem segredo de justiça, sem vítimas, sem ações de família, sem atuação apenas como advogado.",
   path: "/transparencia/processos-publicos",
 });
 
@@ -32,10 +32,12 @@ const CARGO_ORDEM: Record<string, number> = {
   servidor_comissionado: 6,
 };
 
+const ANCORA_EXECUTIVO: Record<string, string> = { prefeito: "prefeita", vice_prefeito: "vice-prefeito" };
+
 function fmtDateTime(d: string | null) {
   if (!d) return "—";
   try {
-    return new Date(d).toLocaleDateString("pt-BR");
+    return new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
   } catch {
     return d;
   }
@@ -66,8 +68,9 @@ export default async function ProcessosPublicosIndex() {
         <p className="text-sm text-muted-foreground leading-relaxed">
           Consulta pública dos processos judiciais que envolvem vereadores,
           prefeito, vice-prefeito e secretários municipais de Piracanjuba-GO.
-          Atualização automática trimestral via API do Escavador (integrada ao
-          Datajud/CNJ e demais bases públicas de tribunais brasileiros).
+          Os dados vêm da API do Escavador (integrada ao Datajud/CNJ e demais
+          bases públicas de tribunais brasileiros). A data da última consulta
+          aparece no cartão de cada pessoa.
         </p>
         <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground pt-2">
           <span className="inline-flex items-center gap-1">
@@ -199,8 +202,7 @@ export default async function ProcessosPublicosIndex() {
             Escavador <ExternalLink className="w-3 h-3" />
           </a>{" "}
           (API oficial integrada ao Datajud/CNJ e bases públicas de tribunais
-          brasileiros). Atualizações automáticas no dia 1 dos meses de janeiro,
-          abril, julho e outubro.
+          brasileiros).
         </p>
       </footer>
     </div>
@@ -214,6 +216,7 @@ function PessoaCard({
     id: string;
     nome: string;
     nome_publico: string | null;
+    cargo_categoria: string;
     cargo_detalhe: string | null;
     vereador_slug: string | null;
     foto_url: string | null;
@@ -222,8 +225,10 @@ function PessoaCard({
   };
 }) {
   const href = pessoa.vereador_slug
-    ? `/vereadores/${pessoa.vereador_slug}`
-    : null;
+    ? `/vereadores/${pessoa.vereador_slug}#processos-judiciais`
+    : ANCORA_EXECUTIVO[pessoa.cargo_categoria]
+      ? `/transparencia/processos-publicos/executivo#${ANCORA_EXECUTIVO[pessoa.cargo_categoria]}`
+      : null;
   const inner = (
     <div className="stat-card hover:border-primary/40 transition-colors space-y-2 h-full">
       <div className="flex items-start gap-3">
@@ -234,7 +239,7 @@ function PessoaCard({
               alt={pessoa.nome}
               width={48}
               height={48}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover object-top"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm font-bold">

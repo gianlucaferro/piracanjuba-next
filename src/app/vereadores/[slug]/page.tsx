@@ -462,7 +462,7 @@ export default async function VereadorPage({
         </section>
       )}
 
-      {/* Processos judiciais (Escavador — atualização trimestral) */}
+      {/* Processos judiciais (Escavador) */}
       {pessoaPublica && (
         <div id="processos-judiciais" className="scroll-mt-20">
           <ProcessosPanel

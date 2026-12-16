@@ -78,6 +78,33 @@ export const fetchProcessosPorVereadorSlug = unstable_cache(
   { revalidate: 3600, tags: ["processos-publicos"] },
 );
 
+const buscarProcessosDoExecutivo = unstable_cache(
+  async (): Promise<ProcessoPublico[]> => {
+    const supabase = createPublicSupabaseClient();
+    const { data, error } = await supabase
+      .from("processo_publico")
+      .select("*")
+      .in("cargo_categoria", ["prefeito", "vice_prefeito"])
+      .order("data_ultima_movimentacao", { ascending: false, nullsFirst: false });
+
+    // Lançar o erro evita guardar a falha no cache como se fosse uma lista vazia.
+    if (error) throw new Error(error.message);
+    return (data ?? []) as ProcessoPublico[];
+  },
+  ["processos-executivo"],
+  { revalidate: 3600, tags: ["processos-publicos"] },
+);
+
+/** Processos visíveis da prefeita e do vice, ou null quando a consulta falha. */
+export async function fetchProcessosDoExecutivo(): Promise<ProcessoPublico[] | null> {
+  try {
+    return await buscarProcessosDoExecutivo();
+  } catch (error) {
+    console.error("fetchProcessosDoExecutivo error:", error);
+    return null;
+  }
+}
+
 /**
  * Resumo agregado por pessoa pública (pra index /transparencia/processos-publicos).
  */

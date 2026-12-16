@@ -52,8 +52,19 @@ const TIPO_COR: Record<string, string> = {
   outro: "text-slate-500",
 };
 
+const POLO_LABEL: Record<string, string> = {
+  autor: "Parte autora",
+  reu: "Parte ré",
+  interessado: "Interessado",
+  terceiro: "Terceiro",
+};
+
+// Acima disso, os mais antigos ficam recolhidos, ainda no HTML da página.
+const PROCESSOS_ABERTOS = 10;
+
 const STATUS_LABEL: Record<string, string> = {
   ativo: "Ativo",
+  encerrado: "Encerrado",
   arquivado: "Arquivado",
   baixado: "Baixado",
   suspenso: "Suspenso",
@@ -63,7 +74,8 @@ const STATUS_LABEL: Record<string, string> = {
 function fmtDate(d: string | null) {
   if (!d) return "—";
   try {
-    return new Date(d).toLocaleDateString("pt-BR");
+    // Data sem hora: em UTC, para não voltar um dia em servidor com fuso do Brasil.
+    return new Date(d).toLocaleDateString("pt-BR", { timeZone: "UTC" });
   } catch {
     return d;
   }
@@ -76,6 +88,7 @@ function fmtDateTime(d: string | null) {
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
+      timeZone: "America/Sao_Paulo",
     });
   } catch {
     return d;
@@ -98,14 +111,11 @@ function trimSentencaResumo(s: string | null): string | null {
   return (lastPeriod > 100 ? slice.slice(0, lastPeriod + 1) : slice) + "…";
 }
 
+/** "Encerrado" só aparece com arquivamento confirmado; a estimativa do Escavador não basta. */
 function statusLabel(p: ProcessoPublico): { texto: string; cor: string } {
-  // Prefere status_predito da Escavador. Cai pro nosso status genérico.
-  const sp = (p.status_predito ?? "").toUpperCase();
-  if (sp === "ATIVO") return { texto: "Ativo", cor: "bg-amber-500/15 text-amber-700" };
-  if (sp === "INATIVO") return { texto: "Encerrado", cor: "bg-emerald-500/15 text-emerald-700" };
   if (p.status === "ativo") return { texto: "Ativo", cor: "bg-amber-500/15 text-amber-700" };
   if (p.status) return { texto: STATUS_LABEL[p.status] ?? p.status, cor: "bg-emerald-500/15 text-emerald-700" };
-  return { texto: "Sem status", cor: "bg-muted text-muted-foreground" };
+  return { texto: "Situação não confirmada", cor: "bg-muted text-muted-foreground" };
 }
 
 export default function ProcessosPanel({
@@ -113,10 +123,11 @@ export default function ProcessosPanel({
   nomePessoa,
   ultimaAtualizacao,
 }: Props) {
-  const totalAtivos = processos.filter(
-    (p) => (p.status_predito ?? "").toUpperCase() === "ATIVO" || p.status === "ativo",
-  ).length;
-  const totalCriminais = processos.filter((p) => p.tipo_categoria === "criminal").length;
+  const totalAtivos = processos.filter((p) => p.status === "ativo").length;
+  // O destaque conta só ação criminal contra a pessoa: carta precatória é pedido de outro juízo e
+  // habeas corpus é pedido dela. Os dois seguem no total da área criminal, logo abaixo.
+  const totalCriminais = processos.filter((p) =>
+    p.tipo_categoria === "criminal" && p.polo === "reu" && !/carta precat|habeas corpus/i.test(p.classe ?? "")).length;
   const totalComSentenca = processos.filter((p) => p.tem_sentenca).length;
   const stats = agregarPorTipo(processos);
 
@@ -176,7 +187,7 @@ export default function ProcessosPanel({
             {totalCriminais > 0 && (
               <>
                 {" "}
-                · <strong className="text-red-600">{totalCriminais} {totalCriminais === 1 ? "criminal" : "criminais"}</strong>
+                · <strong className="text-red-600">{totalCriminais} {totalCriminais === 1 ? "ação criminal" : "ações criminais"}</strong>
               </>
             )}
           </p>
@@ -210,131 +221,144 @@ export default function ProcessosPanel({
 
       {/* Lista de processos */}
       <div className="space-y-3">
-        {processos.map((p) => {
-          const Icon = p.tipo_categoria ? TIPO_ICON[p.tipo_categoria] || FileText : FileText;
-          const cor = p.tipo_categoria ? TIPO_COR[p.tipo_categoria] || "text-slate-500" : "text-slate-500";
-          const { texto: statusTxt, cor: statusCor } = statusLabel(p);
-          const isAtivo = statusTxt === "Ativo";
-          const sentencaTrim = trimSentencaResumo(p.sentenca_resumo);
-
-          return (
-            <article
-              key={p.id}
-              className={`p-4 rounded-xl border ${
-                isAtivo
-                  ? "border-amber-500/30 bg-amber-500/5"
-                  : "border-border bg-background/40"
-              }`}
-            >
-              {/* Header: tipo, polo, status, num movs */}
-              <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span
-                  className={`inline-flex items-center gap-1 text-xs uppercase font-bold tracking-wider ${cor}`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {p.tipo_categoria ? TIPO_LABEL[p.tipo_categoria] : "—"}
-                </span>
-                {p.polo && (
-                  <span className="text-xs uppercase font-semibold text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
-                    {p.polo}
-                  </span>
-                )}
-                <span
-                  className={`text-xs uppercase font-semibold px-1.5 py-0.5 rounded ${statusCor}`}
-                >
-                  {statusTxt}
-                </span>
-                {p.tem_sentenca && (
-                  <span className="inline-flex items-center gap-1 text-xs uppercase font-semibold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700">
-                    <Gavel className="w-3 h-3" /> Sentença
-                  </span>
-                )}
-                {p.quantidade_movimentacoes !== null && p.quantidade_movimentacoes > 0 && (
-                  <span className="inline-flex items-center gap-1 text-xs uppercase font-semibold text-muted-foreground">
-                    <Activity className="w-3 h-3" />
-                    {p.quantidade_movimentacoes} mov.
-                    {p.quantidade_movimentacoes >= 50 ? "+" : ""}
-                  </span>
-                )}
-              </div>
-
-              {/* Numero CNJ */}
-              {p.numero_processo && (
-                <p className="text-sm font-mono text-foreground/85 break-all mb-1">
-                  {p.numero_processo}
-                </p>
-              )}
-
-              {/* Classe + assunto */}
-              {p.classe && (
-                <p className="text-sm text-muted-foreground mb-2">
-                  {p.classe}
-                  {p.assunto && p.assunto !== p.classe && ` · ${p.assunto}`}
-                </p>
-              )}
-
-              {/* RESUMO IA — destaque principal */}
-              {p.resumo_ia && (
-                <div className="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-3">
-                  <p className="inline-flex items-center gap-1.5 text-xs uppercase font-bold tracking-wider text-primary mb-1.5">
-                    <Sparkles className="w-3 h-3" />
-                    Resumo do processo
-                  </p>
-                  <p className="text-[13px] text-foreground leading-relaxed">
-                    {p.resumo_ia}
-                  </p>
-                </div>
-              )}
-
-              {/* SENTENÇA — se houver */}
-              {p.tem_sentenca && sentencaTrim && (
-                <div className="mt-2 rounded-lg border border-blue-500/20 bg-blue-500/5 p-3">
-                  <p className="inline-flex items-center gap-1.5 text-xs uppercase font-bold tracking-wider text-blue-700 mb-1.5">
-                    <Gavel className="w-3 h-3" />
-                    Decisão/Sentença
-                  </p>
-                  <p className="text-[12px] text-foreground/85 leading-relaxed">
-                    {sentencaTrim}
-                  </p>
-                </div>
-              )}
-
-              {/* Movimentação recente */}
-              {p.movimentacao_recente && (
-                <p className="mt-2 text-xs text-muted-foreground inline-flex items-center gap-1">
-                  <Activity className="w-3 h-3" />
-                  <span className="font-semibold">Última atividade:</span>{" "}
-                  {p.movimentacao_recente}
-                </p>
-              )}
-
-              {/* Meta: tribunal + datas */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground">
-                {p.tribunal && (
-                  <span>
-                    🏛️ {p.tribunal}
-                    {p.comarca && ` · ${p.comarca}`}
-                  </span>
-                )}
-                {p.data_distribuicao && (
-                  <span className="inline-flex items-center gap-1">
-                    <Calendar className="w-3 h-3" />
-                    Distribuído: {fmtDate(p.data_distribuicao)}
-                  </span>
-                )}
-                {p.data_ultima_movimentacao && (
-                  <span>
-                    Última mov.: {fmtDate(p.data_ultima_movimentacao)}
-                  </span>
-                )}
-              </div>
-            </article>
-          );
-        })}
+        {processos.slice(0, PROCESSOS_ABERTOS).map((p) => (
+          <ProcessoItem key={p.id} p={p} />
+        ))}
+        {processos.length > PROCESSOS_ABERTOS && (
+          <details className="space-y-3">
+            <summary className="cursor-pointer rounded-lg border border-border px-4 py-3 text-sm font-semibold text-primary hover:bg-muted/50">
+              Ver os outros {processos.length - PROCESSOS_ABERTOS} processos
+            </summary>
+            {processos.slice(PROCESSOS_ABERTOS).map((p) => (
+              <ProcessoItem key={p.id} p={p} />
+            ))}
+          </details>
+        )}
       </div>
 
       <Disclaimer ultimaAtualizacao={ultimaAtualizacao} />
     </section>
+  );
+}
+
+function ProcessoItem({ p }: { p: ProcessoPublico }) {
+  const Icon = p.tipo_categoria ? TIPO_ICON[p.tipo_categoria] || FileText : FileText;
+  const cor = p.tipo_categoria ? TIPO_COR[p.tipo_categoria] || "text-slate-500" : "text-slate-500";
+  const { texto: statusTxt, cor: statusCor } = statusLabel(p);
+  const isAtivo = statusTxt === "Ativo";
+  const sentencaTrim = trimSentencaResumo(p.sentenca_resumo);
+
+  return (
+    <article
+      className={`p-4 rounded-xl border ${
+        isAtivo
+          ? "border-amber-500/30 bg-amber-500/5"
+          : "border-border bg-background/40"
+      }`}
+    >
+      {/* Header: tipo, polo, status, num movs */}
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <span
+          className={`inline-flex items-center gap-1 text-xs uppercase font-bold tracking-wider ${cor}`}
+        >
+          <Icon className="w-3.5 h-3.5" />
+          {p.tipo_categoria ? TIPO_LABEL[p.tipo_categoria] : "Sem tipo"}
+        </span>
+        {p.polo && (
+          <span className="text-xs uppercase font-semibold text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
+            {POLO_LABEL[p.polo] ?? p.polo}
+          </span>
+        )}
+        <span
+          className={`text-xs uppercase font-semibold px-1.5 py-0.5 rounded ${statusCor}`}
+        >
+          {statusTxt}
+        </span>
+        {p.tem_sentenca && (
+          <span className="inline-flex items-center gap-1 text-xs uppercase font-semibold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700">
+            <Gavel className="w-3 h-3" /> Sentença
+          </span>
+        )}
+        {p.quantidade_movimentacoes !== null && p.quantidade_movimentacoes > 0 && (
+          <span className="inline-flex items-center gap-1 text-xs uppercase font-semibold text-muted-foreground">
+            <Activity className="w-3 h-3" />
+            {p.quantidade_movimentacoes} mov.
+            {p.quantidade_movimentacoes >= 50 ? "+" : ""}
+          </span>
+        )}
+      </div>
+
+      {/* Numero CNJ */}
+      {p.numero_processo && (
+        <p className="text-sm font-mono text-foreground/85 break-all mb-1">
+          {p.numero_processo}
+        </p>
+      )}
+
+      {/* Classe + assunto */}
+      {p.classe && (
+        <p className="text-sm text-muted-foreground mb-2">
+          {p.classe}
+          {p.assunto && p.assunto !== p.classe && ` · ${p.assunto}`}
+        </p>
+      )}
+
+      {/* Resumo por IA: destaque principal */}
+      {p.resumo_ia && (
+        <div className="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-3">
+          <p className="inline-flex items-center gap-1.5 text-xs uppercase font-bold tracking-wider text-primary mb-1.5">
+            <Sparkles className="w-3 h-3" />
+            Resumo do processo
+          </p>
+          <p className="text-[13px] text-foreground leading-relaxed">
+            {p.resumo_ia}
+          </p>
+        </div>
+      )}
+
+      {/* Sentença, se houver */}
+      {p.tem_sentenca && sentencaTrim && (
+        <div className="mt-2 rounded-lg border border-blue-500/20 bg-blue-500/5 p-3">
+          <p className="inline-flex items-center gap-1.5 text-xs uppercase font-bold tracking-wider text-blue-700 mb-1.5">
+            <Gavel className="w-3 h-3" />
+            Decisão/Sentença
+          </p>
+          <p className="text-[12px] text-foreground/85 leading-relaxed">
+            {sentencaTrim}
+          </p>
+        </div>
+      )}
+
+      {/* Movimentação recente */}
+      {p.movimentacao_recente && (
+        <p className="mt-2 text-xs text-muted-foreground inline-flex items-center gap-1">
+          <Activity className="w-3 h-3" />
+          <span className="font-semibold">Última atividade:</span>{" "}
+          {p.movimentacao_recente}
+        </p>
+      )}
+
+      {/* Meta: tribunal + datas */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground">
+        {p.tribunal && (
+          <span>
+            🏛️ {p.tribunal}
+            {p.comarca && ` · ${p.comarca}`}
+          </span>
+        )}
+        {p.data_distribuicao && (
+          <span className="inline-flex items-center gap-1">
+            <Calendar className="w-3 h-3" />
+            Distribuído: {fmtDate(p.data_distribuicao)}
+          </span>
+        )}
+        {p.data_ultima_movimentacao && (
+          <span>
+            Última mov.: {fmtDate(p.data_ultima_movimentacao)}
+          </span>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -357,8 +381,6 @@ function Disclaimer({ ultimaAtualizacao }: { ultimaAtualizacao?: string | null }
       {ultimaAtualizacao && (
         <p className="mt-1">
           Última atualização: <strong>{fmtDateTime(ultimaAtualizacao)}</strong>.
-          Atualizações trimestrais automáticas (janeiro / abril / julho /
-          outubro).
         </p>
       )}
       <p className="mt-1">
