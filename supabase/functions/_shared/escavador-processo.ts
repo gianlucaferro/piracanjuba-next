@@ -65,7 +65,7 @@ function primeiroAssunto(texto: string | null | undefined): string | null {
 }
 
 const FAMILIA =
-  /\bfamilia\b|divorcio|separacao (judicial|consensual|litigiosa|de corpos)|alimentos|\bguarda\b|uniao estavel|paternidade|maternidade|regulamentacao de visitas|alienacao parental|adocao|interdicao|curatela|tutela e curatela|inventario|arrolamento|sucessoes|infancia|crianca e (do )?adolescente|violencia domestica|maria da penha|medidas? protetivas?/;
+  /\bfamilia\b|divorcio|separacao (judicial|consensual|litigiosa|de corpos)|alimentos|\bguarda\b|uniao estavel|paternidade|maternidade|regulamentacao de visitas|alienacao parental|adocao|interdicao|curatela|tutela e curatela|inventario|arrolamento|sucessoes|infancia|crianca e (do )?adolescente|registro civil|registro de (obito|nascimento|casamento)|violencia domestica|maria da penha|medidas? protetivas?/;
 
 /**
  * Ramo do processo. O quarto campo do CNJ (J) define a Justiça; o texto da classe não serve para
@@ -81,7 +81,7 @@ export function classificarCategoria(proc: ProcessoEscavador): TipoCategoria {
   ].filter(Boolean).join(" "))).join(" | ");
   const areas = fontes.map((f) => simples(f.capa?.area)).filter(Boolean);
 
-  // Vem primeiro: ação de família ou violência doméstica nunca é exibida, seja qual for o ramo.
+  // Vem primeiro: ação de família, registro civil ou violência doméstica nunca é exibida, seja qual for o ramo.
   if (FAMILIA.test(classes) || FAMILIA.test(assuntos)) return "familia";
 
   const justica = proc.numero_cnj.match(/^\d{7}-\d{2}\.\d{4}\.(\d)\./)?.[1];
@@ -171,17 +171,25 @@ export function statusPredito(proc: ProcessoEscavador): "ATIVO" | "INATIVO" | nu
   return s.includes("ATIVO") ? "ATIVO" : s.includes("INATIVO") ? "INATIVO" : null;
 }
 
-/** Arquivamento, baixa ou trânsito em julgado entre os últimos andamentos, sem desarquivamento depois. */
-function terminou(movimentacoes: MovimentacaoEscavador[]): boolean {
+/**
+ * O que os últimos andamentos dizem, do mais recente para o mais antigo: "fim" para arquivamento,
+ * baixa ou trânsito em julgado; "aberto" para desarquivamento ou arquivo provisório; null se nada dizem.
+ */
+function desfecho(movimentacoes: MovimentacaoEscavador[]): "fim" | "aberto" | null {
   for (const m of movimentacoes.slice(0, 8)) {
     const classe = simples(`${m.classificacao_predita?.hierarquia ?? ""} ${m.classificacao_predita?.nome ?? ""}`);
     const texto = simples(m.conteudo);
-    if (/desarquiva|reativa|provisori/.test(classe) || /^(processo |autos )?(desarquivad|reativad)/.test(texto)) return false;
-    if (/arquivamento|baixa definitiva|transito em julgado/.test(classe)) return true;
-    if (/^(processo |autos )?(arquivad[oa]s?|transitad[oa]s? em julgado|baixa definitiva|baixad[oa]s? definitiv)/.test(texto)) return true;
+    if (/desarquiva|reativa|provisori/.test(classe) || /^(processo |autos )?(desarquivad|reativad|arquivad[oa]s? provisori)/.test(texto)) return "aberto";
+    if (/arquivamento|baixa definitiva|transito em julgado/.test(classe)) return "fim";
+    if (/^(processo |autos )?(arquivad[oa]s?|transitad[oa]s? em julgado|baixa definitiva|baixad[oa]s? definitiv)/.test(texto)) return "fim";
   }
-  return false;
+  return null;
 }
+
+/** Decisão recente que extingue o processo ou devolve a carta precatória, ainda sem baixa no sistema. */
+const extinto = (movimentacoes: MovimentacaoEscavador[]) =>
+  movimentacoes.slice(0, 5).some((m) =>
+    /(julgo|declaro) extint[oa]|extingo (o processo|a execucao|o feito)|devolva-se a (presente )?carta precatoria/.test(simples(m.conteudo)));
 
 /**
  * Situação exibida. "INATIVO" é uma estimativa do Escavador e aparece até em processo com petição
@@ -189,12 +197,15 @@ function terminou(movimentacoes: MovimentacaoEscavador[]): boolean {
  */
 export function situacao(proc: ProcessoEscavador, movimentacoes: MovimentacaoEscavador[] = []): "ativo" | "encerrado" | null {
   const predito = statusPredito(proc);
-  if (predito !== "INATIVO") return predito === "ATIVO" ? "ativo" : null;
+  if (predito === "ATIVO") return extinto(movimentacoes) ? null : "ativo";
+  if (predito !== "INATIVO") return null;
+  const fim = desfecho(movimentacoes);
+  if (fim) return fim === "fim" ? "encerrado" : null;
   const recentes = primeiroGrau(proc);
   const arquivado = recentes.length > 0
     ? recentes[0].arquivado === true
     : (proc.fontes ?? []).some((f) => f.arquivado === true);
-  return arquivado || terminou(movimentacoes) ? "encerrado" : null;
+  return arquivado ? "encerrado" : null;
 }
 
 const VINCULO_FORTE = new Set([
@@ -289,7 +300,7 @@ export function detectarSentenca(movimentacoes: MovimentacaoEscavador[]): { tem:
   return { tem: false, resumo: null };
 }
 
-/** Troca o nome das outras pessoas físicas do processo, para o resumo público não citar particulares. */
+/** Tira o CPF e o nome das outras pessoas físicas do processo, para o resumo público não citar particulares. */
 export function ocultarParticulares(texto: string, proc: ProcessoEscavador, nomePessoa: string): string {
   const pessoa = simples(nomePessoa);
   const nomes = new Set(
@@ -301,5 +312,14 @@ export function ocultarParticulares(texto: string, proc: ProcessoEscavador, nome
   );
   return [...nomes]
     .sort((a, b) => b.length - a.length)
-    .reduce((t, n) => t.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[pessoa física]"), texto);
+    .reduce((t, n) => t.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[pessoa física]"), texto)
+    .replace(/\d{3}\.\d{3}\.\d{3}-\d{2}/g, "[CPF]");
+}
+
+/** Encurta um andamento sem perder a conclusão: nas decisões, o que o juiz decidiu está no fim do texto. */
+export function resumirAndamento(conteudo: string | null | undefined, limite: number): string {
+  const texto = (conteudo ?? "").replace(/\s+/g, " ").trim();
+  if (texto.length <= limite) return texto;
+  const inicio = Math.floor(limite / 3);
+  return `${texto.slice(0, inicio)} [...] ${texto.slice(-(limite - inicio))}`;
 }

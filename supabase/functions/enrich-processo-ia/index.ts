@@ -12,7 +12,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkCentiAuth } from "../_shared/centi-auth.ts";
-import { detectarSentenca, ocultarParticulares, type ProcessoEscavador, situacao, statusPredito } from "../_shared/escavador-processo.ts";
+import { detectarSentenca, ocultarParticulares, type ProcessoEscavador, resumirAndamento, situacao, statusPredito } from "../_shared/escavador-processo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -64,17 +64,18 @@ type ProcessoComContexto = {
 };
 
 function buildPrompt(p: ProcessoComContexto, movimentacoes: Movimentacao[], nomePessoa: string, situacaoAtual: string | null, compact = false): string {
+  const raw = p.raw_payload ?? {};
+  const semParticulares = (texto: string) => ocultarParticulares(texto, raw as unknown as ProcessoEscavador, nomePessoa);
   // Truncar conteúdo de cada movimentação pra evitar prompt gigante.
   // Modo compact (fallback) reduz drasticamente o tamanho.
   const nMovs = compact ? 5 : 10;
-  const maxLen = compact ? 240 : 500;
-  const movResumo = movimentacoes.slice(0, nMovs).map((m) => {
-    const conteudoTrunc = (m.conteudo ?? "").replace(/\s+/g, " ").trim().slice(0, maxLen);
+  // As três mais recentes vão com mais texto, para a conclusão da decisão caber.
+  const limite = (i: number) => (compact ? 300 : i < 3 ? 4500 : 500);
+  const movResumo = movimentacoes.slice(0, nMovs).map((m, i) => {
+    const conteudoTrunc = resumirAndamento(semParticulares(m.conteudo ?? ""), limite(i));
     return `- ${m.data}: ${m.classificacao_predita?.nome ?? m.tipo} — ${conteudoTrunc}`;
   }).join("\n");
 
-  const raw = p.raw_payload ?? {};
-  const semParticulares = (texto: string) => ocultarParticulares(texto, raw as unknown as ProcessoEscavador, nomePessoa);
   const fonte = (raw.fontes as Array<Record<string, unknown>>)?.[0] ?? {};
   const capa = (fonte.capa as Record<string, unknown>) ?? {};
 
@@ -101,13 +102,12 @@ CONTEXTO DO PROCESSO:
 - Situação: ${situacaoAtual ?? "não confirmada"}
 
 ÚLTIMAS MOVIMENTAÇÕES (mais recentes primeiro):
-${semParticulares(movResumo) || "(sem movimentações disponíveis)"}
+${movResumo || "(sem movimentações disponíveis)"}
 
-TAREFA: escreva um resumo CURTO em 3-4 frases (máx 80 palavras), em português brasileiro acessível, explicando:
+TAREFA: escreva um resumo CURTO em 2-3 frases (máx 70 palavras), em português brasileiro acessível, explicando:
 1. O que é esse processo (natureza/objeto em linguagem simples)
 2. A fase atual, de acordo com a Situação informada acima
-3. Se houve sentença ou decisão importante
-4. O que isso significa praticamente pra pessoa pública envolvida
+3. O que foi decidido por último, se houver decisão nas movimentações
 
 REGRAS:
 - NÃO especule. Use apenas dados acima.
@@ -119,6 +119,9 @@ REGRAS:
 - Se o polo for "autor", a pessoa pública está do lado que entrou com o pedido: NÃO escreva que ela responde ao processo.
 - Só afirme que houve sentença, condenação, absolvição ou acordo se isso estiver escrito nas movimentações.
 - Se a Situação for "encerrado", NÃO diga que o processo está em andamento. Se for "ativo", NÃO diga que foi encerrado. Se for "não confirmada", conte só qual foi o último andamento, sem dizer que está ativo nem encerrado.
+- NÃO conclua o que o processo "significa" ou "indica" para a pessoa pública. Só relate fatos.
+- Em decisão judicial, distinga o que uma parte pediu ou alegou do que o juiz decidiu. O trecho depois de "[...]" costuma trazer a conclusão.
+- Nomes em iniciais ou abreviados (como "Gslg" ou "Mel") são pessoas: NÃO os cite nem os chame de empresa.
 - Tom neutro: NÃO tranquilize nem aconselhe (nada de "não precisa se preocupar" ou "deve acompanhar").
 - NÃO escreva "[pessoa física]": diga "uma pessoa física", "o credor", "a parte autora".
 - NÃO use travessão.
@@ -251,9 +254,15 @@ Deno.serve(async (req) => {
         ? `${new Date(movRecente.data).toLocaleDateString("pt-BR")}: ${movRecente.classificacao_predita?.nome ?? movRecente.tipo}`
         : null;
 
+      // Sem andamentos não há o que resumir, e o modelo inventaria que "não houve decisão".
+      const semAndamentos = [
+        [proc.classe ?? "Processo judicial", proc.assunto].filter(Boolean).join(": ") + ".",
+        "A base consultada não traz andamentos deste processo, por isso a fase atual não pôde ser confirmada.",
+      ].join(" ");
+
       // 4. Gerar resumo IA — com retry em modo compact se o prompt grande falhar
       const prompt = buildPrompt(proc, movimentacoes, nomePessoa, situacaoAtual, false);
-      let resumo = await gerarResumoGemini(GEMINI_API_KEY, prompt);
+      let resumo = movimentacoes.length === 0 ? semAndamentos : await gerarResumoGemini(GEMINI_API_KEY, prompt);
       if (!resumo) {
         await new Promise((r) => setTimeout(r, 700));
         const promptCompact = buildPrompt(proc, movimentacoes, nomePessoa, situacaoAtual, true);

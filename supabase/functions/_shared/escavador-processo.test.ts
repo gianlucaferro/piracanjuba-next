@@ -9,6 +9,7 @@ import {
   type FonteEscavador,
   type ProcessoEscavador,
   ocultarParticulares,
+  resumirAndamento,
   seriaVisivel,
   situacao,
   statusPredito,
@@ -61,6 +62,10 @@ Deno.test("encerrado exige arquivamento ou andamento final; a estimativa do Esca
   igual(situacao(inativo(null), [{ conteudo: "Transitado em Julgado em 10/09/2024" }]), "encerrado");
   igual(situacao(inativo(null), [mov("Desarquivamento"), mov("Definitivo", "Serventuário > Arquivamento > Definitivo")]), null);
   igual(situacao(inativo(null), [mov("Provisório", "Serventuário > Arquivamento > Provisório")]), null);
+  igual(situacao(inativo(true), [mov("Provisório", "Serventuário > Arquivamento > Provisório")]), null, "arquivo provisório");
+  const ativo = proc(TJ, [fonte({ status_predito: "ATIVO", data_ultima_movimentacao: "2026-05-05" })]);
+  igual(situacao(ativo, [mov("Petição (Outras)")]), "ativo");
+  igual(situacao(ativo, [{ conteudo: "SENTENÇA ... HOMOLOGO a desistência e JULGO EXTINTO O PROCESSO, sem resolução de mérito" }]), null);
   igual(situacao(inativo(null), [{ conteudo: "ARQUIVOS DIGITAIS INDISPONÍVEIS" }, { conteudo: "Intime-se, sob pena de arquivamento" }]), null);
 });
 
@@ -75,6 +80,7 @@ Deno.test("resumo não recebe nome de particulares, só o da pessoa pública e o
     { nome: "Maria Souza", tipo_pessoa: "FISICA" }, { nome: "Maria Souza Lima", tipo_pessoa: "FISICA" },
     { nome: "José Prefeito", tipo_pessoa: "FISICA" }, { nome: "Banco do Brasil", tipo_pessoa: "JURIDICA" },
   ] })]);
+  igual(ocultarParticulares("penhora do salário de José Prefeito (CPF nº 111.222.333-44)", p, "José Prefeito"), "penhora do salário de José Prefeito (CPF nº [CPF])");
   igual(ocultarParticulares("MARIA SOUZA LIMA e Maria Souza x José Prefeito e Banco do Brasil", p, "José Prefeito"),
     "[pessoa física] e [pessoa física] x José Prefeito e Banco do Brasil");
 });
@@ -171,4 +177,10 @@ Deno.test("cumprimento de sentença e conclusos para sentença não contam como 
   igual(detectarSentenca([mov("Conclusos para sentença"), mov("Iniciado o cumprimento de sentença"), mov("x", "Cumprimento de Sentença")]).tem, false);
   igual(detectarSentenca([mov("Juntada"), mov("x", "Sentença")]), { tem: true, resumo: "04/03/2025: Sentença" });
   igual(detectarSentenca([mov("Julgado improcedente o pedido")]).tem, true);
+});
+
+Deno.test("andamento longo mantém o começo e a conclusão", () => {
+  igual(resumirAndamento("  curto  demais ", 50), "curto demais");
+  const longo = resumirAndamento(`DECISÃO ${"relatório ".repeat(500)}DESIGNO AUDIÊNCIA para 10 de março`, 300);
+  igual([longo.startsWith("DECISÃO"), longo.endsWith("DESIGNO AUDIÊNCIA para 10 de março"), longo.length < 320], [true, true, true]);
 });
