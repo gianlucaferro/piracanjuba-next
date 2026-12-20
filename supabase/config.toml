@@ -175,6 +175,9 @@ verify_jwt = false
 [functions.enrich-camara-contratos]
 verify_jwt = false
 
+[functions.enrich-processo-ia]
+verify_jwt = false
+
 [functions.enrich-contratos]
 verify_jwt = false
 
