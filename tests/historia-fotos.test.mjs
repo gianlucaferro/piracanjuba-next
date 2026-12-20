@@ -18,7 +18,7 @@ const PNG = foto([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const BUCKETS = { atual: null, restrito: ["image/webp", "image/jpeg", "image/png"] };
 
 /** `fichaGravou`: a ficha entra no banco, e só a resposta dela se perde. */
-async function envio({ tipos = null, falhaNaFicha = null, fichaGravou = false, falhaAoDesfazer = null, falhaAoRemover = null } = {}) {
+async function envio({ tipos = null, falhaNaFicha = null, fichaGravou = false, falhaAoConferir = null, falhaAoRemover = null } = {}) {
   const estado = { arquivos: new Map(), fichas: [], vagas: new Set(), log: [] };
   const escrever = (...partes) => estado.log.push(partes.join(" "));
   const client = {
@@ -35,12 +35,13 @@ async function envio({ tipos = null, falhaNaFicha = null, fichaGravou = false, f
         if (!falhaNaFicha || fichaGravou) estado.fichas.push(JSON.parse(JSON.stringify(ficha)));
         return { error: falhaNaFicha };
       },
-      delete: () => ({
-        async eq(coluna, valor) {
-          if (falhaAoDesfazer) return { error: falhaAoDesfazer };
-          estado.fichas = estado.fichas.filter((ficha) => ficha[coluna] !== valor);
-          return { error: null };
-        },
+      select: () => ({
+        eq: (coluna, valor) => ({
+          async maybeSingle() {
+            if (falhaAoConferir) return { data: null, error: falhaAoConferir };
+            return { data: estado.fichas.find((ficha) => ficha[coluna] === valor) ?? null, error: null };
+          },
+        }),
       }),
     }),
     storage: {
@@ -109,20 +110,23 @@ test("ficha que não grava tira a foto do bucket, devolve a vaga e avisa", async
   assert.match(estado.log.join("\n"), /detalhe interno/);
 });
 
-test("ficha que gravou mas perdeu a resposta sai junto com a foto", async () => {
+test("ficha que gravou mas perdeu a resposta vale: a foto fica e a pessoa é avisada do envio", async () => {
   const { estado, enviar } = await envio({ falhaNaFicha: { message: "tempo esgotado" }, fichaGravou: true });
-  const { status, corpo } = await enviar({ webpBase64: WEBP });
-  assert.equal(status, 500);
-  assert.match(corpo.error, /[Tt]ente novamente/);
-  assert.deepEqual([estado.arquivos.size, estado.fichas.length, estado.vagas.size], [0, 0, 0]);
+  assert.deepEqual(await enviar({ webpBase64: WEBP }), { status: 200, corpo: { success: true } });
+  assert.deepEqual([estado.arquivos.size, estado.fichas.length, estado.vagas.size], [1, 1, 1]);
+  assert.ok(estado.arquivos.has(estado.fichas[0].storage_path));
 });
 
-test("ficha que não dá para desfazer fica no log, e a foto sai do bucket mesmo assim", async () => {
-  const { estado, enviar } = await envio({ falhaNaFicha: { message: "x" }, fichaGravou: true, falhaAoDesfazer: { message: "banco fora" } });
-  assert.equal((await enviar({ webpBase64: WEBP })).status, 500);
-  assert.deepEqual([estado.arquivos.size, estado.vagas.size], [0, 0]);
-  const log = estado.log.join("\n");
-  assert.ok(log.includes(estado.fichas[0].id) && log.includes("banco fora"), log);
+test("sem confirmar que a ficha não existe, a foto fica no bucket e o caminho vai para o log", async () => {
+  for (const fichaGravou of [true, false]) {
+    const { estado, enviar } = await envio({ falhaNaFicha: { message: "x" }, fichaGravou, falhaAoConferir: { message: "banco fora" } });
+    const { status, corpo } = await enviar({ webpBase64: WEBP });
+    assert.equal(status, 500);
+    assert.match(corpo.error, /[Tt]ente novamente/);
+    assert.deepEqual([estado.arquivos.size, estado.vagas.size], [1, 0]);
+    const log = estado.log.join("\n");
+    assert.ok(log.includes([...estado.arquivos.keys()][0]) && log.includes("banco fora"), log);
+  }
 });
 
 test("foto que não sai do bucket fica no log com o caminho, e a pessoa recebe o mesmo aviso", async () => {

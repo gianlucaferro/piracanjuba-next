@@ -33,6 +33,13 @@ async function entrar(context: BrowserContext) {
 }
 const responder = (rota: Route, status: number, json: unknown = null) => rota.fulfill({ status, headers: { "access-control-allow-origin": "*" }, json });
 
+const ANUNCIO = { id: "00000000-0000-4000-8000-000000000099", titulo: "Bicicleta de teste", bairro: "Centro", categoria: "outros", nome: "Anunciante teste", descricao: null, preco: 450, preco_tipo: "fixo", fotos: [], foto_perfil: null as string | null, status: "ativo", created_at: "2026-11-03T12:00:00Z", updated_at: "2026-11-03T12:00:00Z", expira_em: "2099-12-31T00:00:00Z", whatsapp: "5564999999999", visualizacoes: 0, denuncias: 0, whatsapp_clicks: 0 };
+const PRECO_ALTO = "O preço precisa ser menor que R$ 1 trilhão.";
+/** Tamanho máximo de cada coluna, lido do gatilho classificados_tamanhos. */
+const limitesDoBanco = () => Object.fromEntries(
+  [...readFileSync("supabase/migrations/20261219230500_fecha_gravacao_publica.sql", "utf8").matchAll(/char_length\(new\.(\w+)\) > greatest\((\d+),/g)]
+    .map(([, coluna, maximo]) => [coluna, Number(maximo)]));
+
 test("login que falhou avisa e limpa o endereço", async ({ page }) => {
   await page.goto("/compra-e-venda?error=auth_failed");
   await expect(page.getByText(AVISO)).toBeVisible();
@@ -144,7 +151,7 @@ test("banner sem imagem do portal nem destino não ocupa lugar nem conta impress
 });
 
 test("editar só o título não muda o preço antigo acima do limite", async ({ page, context }) => {
-  const antigo = { id: "00000000-0000-4000-8000-000000000099", titulo: "Fazenda de teste", bairro: "Centro", categoria: "imoveis", nome: "Anunciante teste", descricao: null, preco: 2_500_000_000_000, preco_tipo: "fixo", fotos: [], status: "ativo", created_at: "2026-11-03T12:00:00Z", updated_at: "2026-11-03T12:00:00Z", expira_em: "2099-12-31T00:00:00Z", whatsapp: "5564999999999", visualizacoes: 0, denuncias: 0, whatsapp_clicks: 0 };
+  const antigo = { ...ANUNCIO, titulo: "Fazenda de teste", preco: 2_500_000_000_000 };
   let enviado: { titulo: string; preco: number } | undefined;
   await entrar(context);
   await page.route("**/rest/v1/classificados*", (rota) => {
@@ -165,12 +172,16 @@ test("editar só o título não muda o preço antigo acima do limite", async ({ 
 });
 
 test("formulários do anúncio param no limite do banco, e a recusa explica o motivo", async ({ page, context }) => {
-  const migration = readFileSync("supabase/migrations/20261219230500_fecha_gravacao_publica.sql", "utf8");
-  const limites = Object.fromEntries([...migration.matchAll(/char_length\(new\.(\w+)\) > greatest\((\d+),/g)].map(([, coluna, maximo]) => [coluna, Number(maximo)]));
+  const limites = limitesDoBanco();
   const recusa = { code: "23514", message: 'new row for relation "classificados" violates check constraint "classificados_tamanhos"' };
   const aviso = page.getByText("Algum texto ficou longo demais ou o preço não é válido.");
+  const precos: number[] = [];
   await entrar(context);
-  await page.route("**/rest/v1/classificados*", (rota) => ["POST", "PATCH"].includes(rota.request().method()) ? responder(rota, 400, recusa) : rota.continue());
+  await page.route("**/rest/v1/classificados*", (rota) => {
+    if (!["POST", "PATCH"].includes(rota.request().method())) return rota.continue();
+    precos.push(rota.request().postDataJSON().preco);
+    return responder(rota, 400, recusa);
+  });
   await page.route("**/storage/v1/object/classificados/*", (rota) => rota.request().method() === "OPTIONS" ? rota.continue() : responder(rota, 200, { Id: "1", Key: "classificados/foto.webp" }));
   const confere = async (campos: Record<string, string>) => {
     for (const [coluna, dica] of Object.entries(campos)) {
@@ -178,8 +189,30 @@ test("formulários do anúncio param no limite do banco, e a recusa explica o mo
       expect(maximo, coluna).toBeGreaterThan(0);
       expect(maximo, coluna).toBeLessThanOrEqual(limites[coluna]);
     }
+  };
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // O excesso fica à vista e não sai da tela; zeros à esquerda não mudam o valor; colado ou digitado, o centavo fica.
+  const gravaPreco = async (botao: string) => {
+    precos.length = 0;
     await page.getByPlaceholder("0,00").fill("9999999999999");
-    await expect(page.getByPlaceholder("0,00")).toHaveValue("999.999.999.999");
+    await expect(page.getByPlaceholder("0,00")).toHaveValue("9.999.999.999.999");
+    await page.getByRole("button", { name: botao }).click();
+    await expect(page.getByText(PRECO_ALTO).first()).toBeVisible();
+    expect(precos).toEqual([]);
+    await page.evaluate(() => navigator.clipboard.writeText("00000000000150.50"));
+    await page.getByPlaceholder("0,00").press("ControlOrMeta+a");
+    await page.getByPlaceholder("0,00").press("ControlOrMeta+v");
+    await expect(page.getByPlaceholder("0,00")).toHaveValue("150,50");
+    await page.getByRole("button", { name: botao }).click();
+    await expect(aviso.first()).toBeVisible();
+    expect(precos).toEqual([150.5]);
+    await page.getByPlaceholder("0,00").press("ControlOrMeta+a");
+    await page.getByPlaceholder("0,00").pressSequentially("1.500,57");
+    await page.getByPlaceholder("0,00").press("Backspace");
+    await page.getByPlaceholder("0,00").press("0");
+    await expect(page.getByPlaceholder("0,00")).toHaveValue("1.500,50");
+    await page.getByRole("button", { name: botao }).click();
+    await expect.poll(() => precos).toEqual([150.5, 1500.5]);
   };
   await page.goto("/compra-e-venda");
   await expect(page.getByText("teste@example.test")).toBeVisible();
@@ -187,8 +220,7 @@ test("formulários do anúncio param no limite do banco, e a recusa explica o mo
   await page.getByRole("button", { name: /^Meus/ }).click();
   await page.getByRole("button", { name: "Editar" }).click();
   await confere({ titulo: "Título", bairro: "Ex: Centro, Setor Oeste...", descricao: "Descrição do anúncio..." });
-  await page.getByRole("button", { name: "Salvar alterações" }).click();
-  await expect(aviso).toBeVisible();
+  await gravaPreco("Salvar alterações");
   await expect(page.getByText("Anúncio atualizado!")).toHaveCount(0);
   await page.reload();
 
@@ -199,7 +231,115 @@ test("formulários do anúncio param no limite do banco, e a recusa explica o mo
   await page.locator('input[type="file"][multiple]').setInputFiles("public/favicon.png");
   await expect(page.getByAltText("Prévia da foto 1")).toBeVisible();
   await page.getByRole("button", { name: "Pré-visualizar" }).click();
-  await page.getByRole("button", { name: "Publicar anúncio" }).click();
-  await expect(aviso).toBeVisible();
+  await gravaPreco("Publicar anúncio");
   await expect(page.getByText("Anúncio publicado com sucesso!")).toHaveCount(0);
+});
+
+test("foto acrescentada ao anúncio continua nele quando a pessoa edita de novo", async ({ page, context }) => {
+  const anuncio = { ...ANUNCIO, fotos: ["http://127.0.0.1:4319/storage/v1/object/public/classificados/antiga.webp"] };
+  const enviadas: string[][] = [];
+  await entrar(context);
+  await page.route("**/rest/v1/classificados*", (rota) => {
+    if (rota.request().method() === "GET") return responder(rota, 200, [anuncio]);
+    if (rota.request().method() !== "PATCH") return rota.continue();
+    Object.assign(anuncio, rota.request().postDataJSON());
+    enviadas.push(anuncio.fotos);
+    return responder(rota, 200, [{ id: anuncio.id }]);
+  });
+  await page.route("**/storage/v1/object/**", (rota) => rota.request().method() === "OPTIONS" ? rota.continue()
+    : rota.request().method() === "GET" ? rota.fulfill({ path: "public/favicon.png" }) : responder(rota, 200, { Id: "1", Key: "classificados/foto.webp" }));
+  await page.goto("/compra-e-venda");
+  await expect(page.getByText("teste@example.test")).toBeVisible();
+  await page.getByRole("button", { name: /^Meus/ }).click();
+  await page.getByRole("button", { name: "Editar" }).click();
+  await page.locator('input[type="file"][multiple]').setInputFiles("public/favicon.png");
+  await expect(page.getByAltText("Prévia da foto 1")).toBeVisible();
+  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await page.getByRole("button", { name: "Editar" }).click();
+  await page.getByPlaceholder("Título").fill("Bicicleta corrigida");
+  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect.poll(() => enviadas.length).toBe(2);
+  expect(enviadas[0]).toHaveLength(2);
+  expect(enviadas[1]).toEqual(enviadas[0]);
+});
+
+test("foto de perfil: só confirma o que o banco gravou, e a nova continua depois de recarregar", async ({ page, context }) => {
+  const antiga = "http://127.0.0.1:4319/storage/v1/object/public/classificados/antiga.webp";
+  // O mais recente foi removido, e a política só deixa a pessoa mudar anúncio ativo ou vendido.
+  const removido = { ...ANUNCIO, id: "00000000-0000-4000-8000-000000000098", status: "removido", foto_perfil: antiga };
+  const ativo = { ...ANUNCIO, foto_perfil: antiga };
+  let anuncios = [removido, ativo];
+  let bancoFora = false;
+  await entrar(context);
+  await page.route("**/rest/v1/classificados*", (rota) => {
+    const pedido = rota.request();
+    const parametros = new URL(pedido.url()).searchParams;
+    const pedidos = anuncios.filter(({ status }) => parametros.get("status")?.includes(status) ?? true);
+    if (pedido.method() === "GET") return responder(rota, 200, pedidos.slice(0, Number(parametros.get("limit") ?? 1000)));
+    if (pedido.method() !== "PATCH") return rota.continue();
+    if (bancoFora) return responder(rota, 503, { message: "upstream" });
+    const mudados = pedidos.filter(({ status }) => status === "ativo" || status === "vendido");
+    for (const anuncio of mudados) anuncio.foto_perfil = pedido.postDataJSON().foto_perfil;
+    return responder(rota, 200, mudados.map(({ id }) => ({ id })));
+  });
+  await page.route("**/storage/v1/object/**", (rota) => rota.request().method() === "OPTIONS" ? rota.continue()
+    : rota.request().method() === "GET" ? rota.fulfill({ path: "public/favicon.png" }) : responder(rota, 200, { Id: "1", Key: "classificados/foto.webp" }));
+  const perfil = page.getByTitle("Alterar foto de perfil");
+  const trocar = () => perfil.locator("xpath=preceding-sibling::input").setInputFiles("public/favicon.png");
+  await page.goto("/compra-e-venda");
+  await expect(perfil.locator("img")).toHaveAttribute("src", antiga);
+
+  bancoFora = true;
+  await trocar();
+  await expect(page.getByText("Erro ao enviar foto de perfil.")).toBeVisible();
+  await expect(perfil.locator("img")).toHaveAttribute("src", antiga);
+
+  bancoFora = false;
+  await trocar();
+  await expect(page.getByText("Foto de perfil atualizada!")).toBeVisible();
+  await page.reload();
+  await expect(perfil.locator("img")).toHaveAttribute("src", /\/perfil-/);
+  expect(ativo.foto_perfil).toContain("/perfil-");
+
+  // Sem anúncio que ela possa mudar, nada foi gravado: a foto só acompanha o próximo anúncio.
+  anuncios = [removido];
+  await page.reload();
+  await expect(perfil).toBeVisible();
+  await expect(perfil.locator("img")).toHaveCount(0);
+  await trocar();
+  await expect(page.getByText(/a foto vai junto com o próximo que publicar/)).toBeVisible();
+  await expect(page.getByText("Foto de perfil atualizada!")).toHaveCount(0);
+  await expect(perfil.locator("img")).toHaveAttribute("src", /\/perfil-/);
+});
+
+test("painel: edição de anúncio para nos limites do banco, e a recusa da função aparece em português", async ({ page }) => {
+  const limites = limitesDoBanco();
+  const precos: number[] = [];
+  await page.addInitScript(() => localStorage.setItem("pba_admin_token", "a".repeat(64)));
+  await page.route("**/functions/v1/**", (rota) => {
+    if (rota.request().method() === "OPTIONS") return rota.continue();
+    if (!rota.request().url().endsWith("/admin-classificados")) return responder(rota, 200, { valid: true, pending: [], approved: [], rejected: [], suggestions: [] });
+    precos.push(rota.request().postDataJSON().updates.preco);
+    return responder(rota, 422, { error: "O anúncio passou do tamanho aceito." });
+  });
+  await page.goto("/admin");
+  await page.getByRole("button", { name: /Compra e Venda.*Moderar classificados/ }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  const formulario = page.locator(".stat-card").filter({ hasText: "Editando anúncio" });
+  for (const [coluna, rotulo] of [["titulo", "Título"], ["bairro", "Bairro"], ["nome", "Nome do anunciante"], ["whatsapp", "WhatsApp"], ["descricao", "Descrição"]]) {
+    const campo = formulario.getByText(rotulo, { exact: true }).locator("xpath=following-sibling::*[1]");
+    const maximo = Number(await campo.getAttribute("maxlength"));
+    expect(maximo, coluna).toBeGreaterThan(0);
+    expect(maximo, coluna).toBeLessThanOrEqual(limites[coluna]);
+  }
+  const salvar = formulario.getByRole("button", { name: "Salvar" });
+  await formulario.getByPlaceholder("0,00").fill("100000000000000");
+  await expect(formulario.getByPlaceholder("0,00")).toHaveValue("1.000.000.000.000,00");
+  await salvar.click();
+  await expect(page.getByText(PRECO_ALTO)).toBeVisible();
+  expect(precos).toEqual([]);
+  await formulario.getByPlaceholder("0,00").fill("00000000000150,50");
+  await salvar.click();
+  await expect(page.getByText("O anúncio passou do tamanho aceito.")).toBeVisible();
+  expect(precos).toEqual([150.5]);
 });

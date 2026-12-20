@@ -338,7 +338,12 @@ function bancoFalso(responder: (passo: Passo) => Resposta) {
     });
     return consulta;
   };
-  return { passos, from };
+  const rpc = async (tabela: string, dados: unknown) => {
+    const passo: Passo = { tabela, op: "rpc", dados, filtros: [] };
+    passos.push(passo);
+    return { data: null, error: null, ...responder(passo) };
+  };
+  return { passos, from, rpc };
 }
 
 const CRON = { "x-cron-secret": "fixture-cron" };
@@ -434,40 +439,41 @@ test("ano, órgão e tipo repetidos são consultados uma vez só", async () => {
 });
 
 const jsonDe = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status });
-const emenda = (n: number) => ({ "Numero Emenda": String(n), "Exercicio (Ano)": "2023", "Autor (Deputado)": "FULANO", Objeto: "Reforma", "Funcao (Nome)": "SAÚDE" });
+const emenda = (n: number) => ({ "Numero Emenda": String(n), "Exercicio (Ano)": "2023", "Autor (Deputado)": "FULANO", Objeto: "Reforma", "Funcao (Nome)": "SAÚDE", "Valor Empenho": "1.500,50" });
 const redeEmendas = (pagina: () => Response) => ({ url }: Pedido) =>
   url.includes("package_show") ? jsonDe({ success: true, result: { resources: [{ id: "r1", datastore_active: true }] } }) : pagina();
-const emendasGravadas = Array.from({ length: 10 }, (_, i) => ({ id: `a${i}`, atualizado_em: "2026-10-01T05:00:00.123456+00:00" }));
 const gravacoes = (passos: Passo[], tabela: string) => passos.filter((passo) => passo.tabela === tabela && passo.op !== "select");
+/** Tudo o que sync-emendas pediu ao banco, menos o registro: [operação, alvo]. */
+const pedidosDeEmendas = (passos: Passo[]) => passos.filter(({ tabela }) => tabela !== "sync_log").map(({ op, tabela }) => `${op} ${tabela}`);
+const statusNoLog = (passos: Passo[]) => gravacoes(passos, "sync_log").map(({ dados }) => (dados as { status: string }).status);
 
-test("sync-emendas não apaga nada quando a fonte falha ou traz bem menos que o gravado", async () => {
-  const banco = () => ({ data: emendasGravadas });
-  for (const [caso, pagina] of [
-    ["erro HTTP", () => jsonDe({}, 503)],
-    ["success false", () => jsonDe({ success: false })],
-    ["vazia", () => jsonDe({ success: true, result: { records: [] } })],
-    ["pela metade", () => jsonDe({ success: true, result: { records: [1, 2, 3, 4].map(emenda) } })],
-  ] as const) {
-    const { status, passos } = await chamar("sync-emendas", { banco, rede: redeEmendas(pagina) });
+test("sync-emendas não chega ao banco quando a fonte falha", async () => {
+  for (const [caso, pagina] of [["erro HTTP", () => jsonDe({}, 503)], ["success false", () => jsonDe({ success: false })]] as const) {
+    const { status, passos } = await chamar("sync-emendas", { rede: redeEmendas(pagina) });
     assert.equal(status, 500, caso);
-    assert.deepEqual(gravacoes(passos, "emendas_parlamentares"), [], caso);
-    assert.equal((gravacoes(passos, "sync_log")[0]?.dados as { status: string }).status, "error", caso);
+    assert.deepEqual([pedidosDeEmendas(passos), statusNoLog(passos)], [[], ["error"]], caso);
   }
 });
 
-test("sync-emendas grava as novas num pedido só e mantém as antigas se a gravação falhar", async () => {
-  const rede = redeEmendas(() => jsonDe({ success: true, result: { records: [1, 2, 3, 4, 5].map(emenda) } }));
-  const certo = await chamar("sync-emendas", { banco: () => ({ data: emendasGravadas }), rede });
-  assert.equal(certo.status, 200);
-  const passos = gravacoes(certo.passos, "emendas_parlamentares");
-  assert.deepEqual(passos.map(({ op }) => op), ["upsert", "delete"]);
-  const novas = passos[0].dados as { id: string; atualizado_em: string }[];
-  assert.equal(novas.map(({ id }) => id).join(), "a0,a1,a2,a3,a4");
-  assert.ok(passos[1].filtros.includes(`lt atualizado_em ${novas[0].atualizado_em}`));
+// A troca em si, com a recusa da fonte incompleta e as coletas sobrepostas, é provada no PostgreSQL por
+// tests/tentativas-painel-postgres.sh.
+test("sync-emendas entrega a carga inteira ao banco num pedido só, e não mexe na tabela por conta própria", async () => {
+  const paginas = Array.from({ length: 120 }, (_, i) => emenda(i));
+  const rede = (pedido: Pedido) => redeEmendas(() => jsonDe({ success: true, result: { records: paginas.slice(Number(new URL(pedido.url).searchParams.get("offset"))).slice(0, 100) } }))(pedido);
+  const { status, json, passos } = await chamar("sync-emendas", { rede, banco: ({ op }) => ({ data: op === "rpc" ? 120 : null }) });
+  assert.deepEqual([status, json.inserted, statusNoLog(passos)], [200, 120, ["completed"]]);
+  assert.deepEqual(pedidosDeEmendas(passos), ["rpc trocar_emendas_estaduais"]);
+  const { p_emendas } = passos[0].dados as { p_emendas: unknown[] };
+  assert.equal(p_emendas.length, 120);
+  assert.deepEqual({ ...p_emendas[0] as object }, { parlamentar_nome: "Fulano", ano: 2023, valor_empenhado: 1500.5, valor_pago: 0, objeto: "SAÚDE - Reforma" });
+});
 
-  const falho = await chamar("sync-emendas", { rede, banco: ({ op, tabela }) => op === "upsert" && tabela !== "sync_log" ? { error: { message: "x" } } : { data: emendasGravadas } });
-  assert.equal(falho.status, 500);
-  assert.deepEqual(gravacoes(falho.passos, "emendas_parlamentares").map(({ op }) => op), ["upsert"]);
+test("sync-emendas responde erro com o motivo quando o banco recusa a carga", async () => {
+  const motivo = "A fonte trouxe 0 emendas e há 10 gravadas: nada foi trocado";
+  const rede = redeEmendas(() => jsonDe({ success: true, result: { records: [] } }));
+  const { status, json, passos } = await chamar("sync-emendas", { rede, banco: ({ op }) => (op === "rpc" ? { error: { message: motivo } } : {}) });
+  assert.deepEqual([status, json.error, statusNoLog(passos)], [500, motivo, ["error"]]);
+  assert.deepEqual(pedidosDeEmendas(passos), ["rpc trocar_emendas_estaduais"]);
 });
 
 const internacao = (mes: string) => ({ data_notificacao: `2024${mes}10`, classificao_final: "COVID", evolucao_final: "CURA" });

@@ -9,7 +9,7 @@ const corsHeaders = {
 
 /**
  * sync-emendas: Fetches emendas parlamentares estaduais destinadas a Piracanjuba
- * from the Goiás Open Data (CKAN) API and upserts into emendas_parlamentares table.
+ * from the Goiás Open Data (CKAN) API into the emendas_parlamentares table.
  *
  * Data source: https://dadosabertos.go.gov.br/dataset/emendas-parlamentares
  * API: CKAN Datastore API (no authentication required)
@@ -17,13 +17,12 @@ const corsHeaders = {
  * Strategy:
  * 1. Discover available datastore resources from the CKAN package
  * 2. For each resource with datastore_active=true, query for PIRACANJUBA
- * 3. Write fresh data over the existing estadual records, then delete the leftovers from the same sources
+ * 3. Hand the whole load to trocar_emendas_estaduais, which checks it and replaces the old one in a single transaction
  */
 
 const CKAN_BASE = "https://dadosabertos.go.gov.br/api/3/action";
 const PACKAGE_ID = "emendas-parlamentares";
 const MUNICIPALITY = "PIRACANJUBA";
-const FONTE_URL_PREFIX = "https://dadosabertos.go.gov.br/dataset/emendas-parlamentares";
 
 type CkanRecord = {
   "_id": number;
@@ -171,63 +170,19 @@ Deno.serve(async (req) => {
     console.log(`Total unique records after dedup: ${uniqueRecords.length} (from ${allRecords.length} raw)`);
 
     // 4. Transform into our table format
-    const agora = new Date().toISOString();
     const emendas = uniqueRecords.map(r => ({
       parlamentar_nome: formatAutorNome(r["Autor (Deputado)"]),
-      parlamentar_esfera: "estadual" as const,
       ano: parseInt(r["Exercicio (Ano)"]) || new Date().getFullYear(),
       valor_empenhado: parseNumber(r["Valor Empenho"]),
       valor_pago: parseNumber(r["OP (Saldo)"]),
       objeto: cleanObjeto(r["Objeto"], r["Descricao Despesa"], r["Funcao (Nome)"]),
-      fonte_url: FONTE_URL_PREFIX,
-      atualizado_em: agora,
     }));
 
-    // 5. Resposta vazia ou bem menor que a carga gravada é falha da fonte, não emenda cancelada.
-    // Vale a maior carga, e não a soma, que a sobra de uma troca incompleta inflaria, nem a mais nova, que
-    // pode ser uma linha avulsa. A folga de um segundo junta as linhas de uma mesma carga antiga, gravadas
-    // com milissegundos diferentes.
-    const fontes = "fonte_url.like.%dadosabertos.go.gov.br%,fonte_url.like.%sislog.go.gov.br%";
-    const { data: gravadas, error: gravadasErr } = await supabase
-      .from("emendas_parlamentares")
-      .select("id, atualizado_em")
-      .eq("parlamentar_esfera", "estadual")
-      .or(fontes)
-      .order("atualizado_em", { ascending: false });
-    if (gravadasErr) throw gravadasErr;
-    const antigas = gravadas ?? [];
-    let atuais = 0;
-    let carga = 0;
-    let anterior = NaN;
-    for (const { atualizado_em } of antigas) {
-      const quando = Date.parse(atualizado_em);
-      carga = anterior - quando <= 1000 ? carga + 1 : 1;
-      atuais = Math.max(atuais, carga);
-      anterior = quando;
-    }
-    if (emendas.length === 0 || emendas.length < atuais / 2) {
-      throw new Error(`A fonte trouxe ${emendas.length} emendas e há ${atuais} gravadas: nada foi trocado`);
-    }
+    // 5. A troca é toda do banco, sob trava: daqui, duas coletas ao mesmo tempo apagariam a carga uma da outra.
+    const { data: inserted, error: trocaErr } = await supabase.rpc("trocar_emendas_estaduais", { p_emendas: emendas });
+    if (trocaErr) throw trocaErr;
 
-    // 6. Grava por cima das linhas que já existem, num pedido só, que entra inteiro ou não entra: a tabela
-    // nunca fica vazia nem com as duas cargas. Depois apaga o que sobrou, também num pedido só.
-    const novas = emendas.map((emenda, i) => ({ ...emenda, id: antigas[i]?.id ?? crypto.randomUUID() }));
-    const { error: gravarErr } = await supabase.from("emendas_parlamentares").upsert(novas, { onConflict: "id" });
-    if (gravarErr) throw gravarErr;
-    const inserted = novas.length;
-    const apagarSobras = () =>
-      supabase
-        .from("emendas_parlamentares")
-        .delete()
-        .eq("parlamentar_esfera", "estadual")
-        .or(fontes)
-        .lt("atualizado_em", agora);
-    let { error: apagarErr } = await apagarSobras();
-    // A próxima coleta é só no trimestre seguinte: vale tentar de novo agora.
-    if (apagarErr) ({ error: apagarErr } = await apagarSobras());
-    if (apagarErr) throw apagarErr;
-
-    // 7. Log sync status
+    // 6. Log sync status
     const { error: logError } = await supabase.from("sync_log").insert({
       tipo: "emendas",
       status: "completed",
@@ -236,7 +191,7 @@ Deno.serve(async (req) => {
         resources_checked: resources.length,
         raw_records: allRecords.length,
         unique_records: uniqueRecords.length,
-        inserted: inserted,
+        inserted,
         source: "dadosabertos.go.gov.br CKAN API",
         parlamentares: [...new Set(emendas.map(e => e.parlamentar_nome))],
       },

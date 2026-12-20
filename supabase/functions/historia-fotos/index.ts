@@ -115,14 +115,15 @@ Deno.serve(async (req) => {
         ip_hash: ipHash,
       });
       if (fichaErr) {
-        // Sem ficha a foto não aparece para moderar: sai do bucket e não conta no limite do dia.
-        console.error("historia-fotos: ficha não gravada:", fichaErr.message);
+        console.error("historia-fotos: falha ao gravar a ficha:", fichaErr.message);
+        // O banco pode ter gravado e só a resposta se perdido: aí o envio valeu.
+        const { data: ficha, error: conferirErr } = await sb.from("historia_fotos").select("id").eq("id", id).maybeSingle();
+        if (ficha) return ok({ success: true });
         await vaga.devolver();
-        // O banco pode ter gravado e só a resposta se perdido: a ficha sai antes, para não ficar sem foto.
-        const { error: desfazerErr } = await sb.from("historia_fotos").delete().eq("id", id);
-        if (desfazerErr) console.error(`historia-fotos: a ficha ${id} pode ter ficado sem foto:`, desfazerErr.message);
-        const { error: removerErr } = await sb.storage.from(BUCKET).remove([path]);
-        if (removerErr) console.error(`historia-fotos: ${path} ficou no bucket sem ficha:`, removerErr.message);
+        // A foto só sai com a certeza de que não há ficha: a ficha sem foto quebra a moderação, e a foto sem ficha
+        // não aparece para ninguém.
+        const { error: removerErr } = conferirErr ? { error: conferirErr } : await sb.storage.from(BUCKET).remove([path]);
+        if (removerErr) console.error(`historia-fotos: ${path} ficou no bucket:`, removerErr.message);
         return erro("Não foi possível registrar a foto. Tente novamente em alguns minutos.", 500);
       }
       return ok({ success: true });

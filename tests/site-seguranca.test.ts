@@ -106,21 +106,54 @@ test("login que falha avisa na própria tela e some do endereço", () => {
   assert.match(codigo, /loginFalhou \? "Não foi possível entrar\. Tente de novo\." :/);
 });
 
-test("edição do anúncio devolve o preço gravado como estava, e só o digitado para no limite", () => {
+test("preço do anúncio: o gravado volta como estava, e o colado ou digitado tecla a tecla não muda de valor", () => {
   const codigo = ler("src/components/classificados/ClassificadosClient.tsx");
-  const limite = codigo.match(/^const MAX_DIGITOS_PRECO = \d+;$/m)![0];
   const trecho = codigo.slice(codigo.indexOf("function formatPrecoInput("), codigo.indexOf("// ===== RECUSAS DO BANCO"));
-  const digitacao = [...codigo.matchAll(/setPreco\((formatPrecoInput\(e\.target\.value.*?\))\)/g)].map(([, chamada]) => chamada);
-  assert.equal(digitacao.length, 2);
+  const campos = [...codigo.matchAll(/setPreco\((\w+\(e[\w.]*\))\)/g)].map(([, chamada]) => chamada);
+  assert.equal(campos.length, 2);
   const escopo = vm.createContext({});
-  vm.runInContext(stripTypeScriptTypes(`${limite}\n${trecho}`), escopo);
+  vm.runInContext(stripTypeScriptTypes(trecho), escopo);
   const noEscopo = (expressao: string) => vm.runInContext(expressao, escopo) as unknown;
 
   for (const preco of [0, 10.5, 1500, 999_999_999_999, 1_000_000_000_000, 2_500_000_000_000, 1_000_000_000_000.5]) {
     assert.equal(noEscopo(`parsePrecoInput(formatStoredPrecoForInput(${preco}))`), preco);
   }
-  for (const chamada of digitacao) {
-    assert.equal(noEscopo(`((e) => ${chamada})({ target: { value: "9999999999999" } })`), "999.999.999.999");
+  assert.equal(noEscopo("parsePrecoInput(formatStoredPrecoForInput(null))"), null);
+  for (const chamada of campos) {
+    const mudar = (value: string, inputType: string, data: string | null) =>
+      noEscopo(`((e) => ${chamada})(${JSON.stringify({ target: { value }, nativeEvent: { inputType, data } })})`) as string;
+    const colar = (texto: string) => mudar(texto, "insertFromPaste", texto);
+    // "<" apaga o último caractere.
+    const digitar = (teclas: string) => [...teclas].reduce((campo, tecla) =>
+      tecla === "<" ? mudar(campo.slice(0, -1), "deleteContentBackward", null) : mudar(campo + tecla, "insertText", tecla), "");
+    for (const [colado, mostrado, valor] of [
+      ["00000000000150,50", "150,50", 150.5], ["0000000000000", "0", 0], ["R$ 1.500", "1.500", 1500],
+      [",50", "0,50", 0.5], ["9999999999999", "9.999.999.999.999", 9_999_999_999_999], ["", "", null],
+      ["150.50", "150,50", 150.5], ["1,500.00", "1.500,00", 1500],
+    ] as const) {
+      const texto = colar(colado);
+      assert.equal(texto, mostrado);
+      assert.equal(noEscopo(`parsePrecoInput(${JSON.stringify(texto)})`), valor);
+    }
+    for (const [teclas, mostrado, valor] of [
+      ["150,50", "150,50", 150.5], ["1500", "1.500", 1500], ["1.500,00", "1.500,00", 1500], ["0,50", "0,50", 0.5], [",5", "0,5", 0.5],
+      ["150,505", "150,50", 150.5], ["150,5<7", "150,7", 150.7], ["150,<0", "1.500", 1500], ["15000<", "1.500", 1500],
+      ["15000<<<00", "1.500", 1500], ["9999999999999", "9.999.999.999.999", 9_999_999_999_999], ["5<", "", null],
+    ] as const) {
+      const texto = digitar(teclas);
+      assert.equal(texto, mostrado, `teclas ${teclas}`);
+      assert.equal(noEscopo(`parsePrecoInput(${JSON.stringify(texto)})`), valor);
+    }
+    // Número que não cabe em double continua acima do limite, em vez de virar "sem preço".
+    assert.equal(noEscopo(`parsePrecoInput(${JSON.stringify(colar("9".repeat(400)))})`), Infinity);
+  }
+});
+
+test("formulário público e painel recusam preço a partir do mesmo valor que o banco", () => {
+  const banco = ler("supabase/migrations/20261219230500_fecha_gravacao_publica.sql").match(/new\.preco < (1e\d+)\b/)?.[1];
+  assert.ok(banco);
+  for (const arquivo of ["classificados/ClassificadosClient.tsx", "admin/ClassificadosAdmin.tsx"]) {
+    assert.equal(ler(`src/components/${arquivo}`).match(/^const PRECO_LIMITE = (\S+);$/m)?.[1], banco, arquivo);
   }
 });
 

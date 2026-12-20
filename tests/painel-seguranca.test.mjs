@@ -341,6 +341,21 @@ test("anúncios: corpo tem teto e erro do banco não chega ao navegador", async 
   assert.deepEqual(corpo, { error: "Erro interno. Tente novamente." });
 });
 
+// --- admin-classificados ---
+
+test("anúncio com texto acima do limite volta com o motivo em português, e as outras falhas continuam 500", async () => {
+  const recusa = { code: "23514", message: 'new row for relation "classificados" violates check constraint "classificados_tamanhos"' };
+  for (const [error, esperado] of [[recusa, 422], [{ code: "57014", message: "canceling statement" }, 500], [null, 200]]) {
+    const { chamar, escritas } = await painel("admin-classificados", { resultado: (op) => (op.tabela === "classificados" ? { data: null, error } : undefined) });
+    const { status, corpo } = await chamar({ action: "update", id: "c1", updates: { titulo: "x".repeat(201) }, admin_token: TOKEN });
+    assert.equal(status, esperado);
+    assert.equal(escritas().length, 1);
+    if (status !== 422) continue;
+    assert.match(corpo.error, /200 caracteres/);
+    assert.doesNotMatch(corpo.error, /violates|constraint|classificados_/);
+  }
+});
+
 // --- admin-cpf-consulta ---
 
 const CPF = "12345678909";

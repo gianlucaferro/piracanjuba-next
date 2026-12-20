@@ -2,7 +2,7 @@
 
 import NextImage from "next/image";
 
-import { useState, useMemo, useRef, useEffect, useCallback, type ReactNode } from "react";
+import { useState, useMemo, useRef, useEffect, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { AuthError } from "@supabase/supabase-js";
 import { getErrorMessage } from "@/components/admin/request-error";
@@ -126,7 +126,10 @@ const MAX_FOTOS = 6;
 // Os mesmos limites de classificados_tamanhos no banco, que recusa o anúncio inteiro quando um campo passa.
 const MAX_TEXTO_CURTO = 200;
 const MAX_DESCRICAO = 10_000;
-const MAX_DIGITOS_PRECO = 12;
+const PRECO_LIMITE = 1e12;
+const PRECO_ALTO = "O preço precisa ser menor que R$ 1 trilhão.";
+// O banco só deixa a pessoa mudar o próprio anúncio nestes dois; o removido e o em análise ficam como estão.
+const STATUS_EDITAVEIS = ["ativo", "vendido"];
 const PAGE_SIZE = 20;
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
@@ -276,7 +279,8 @@ function getCatLabel(cat: string) {
   return CATEGORIAS.find((c) => c.value === cat)?.label || cat;
 }
 
-function formatPrecoInput(raw: string, maxDigitos?: number) {
+// Não corta o que passa do limite: cortado, o preço gravado seria outro. Quem recusa é o envio do formulário.
+function formatPrecoInput(raw: string) {
   const cleaned = raw.replace(/[^\d,.]/g, "");
   if (!cleaned) return "";
 
@@ -294,8 +298,20 @@ function formatPrecoInput(raw: string, maxDigitos?: number) {
 
   if (!intPart && !decPart) return "";
 
-  const intNum = intPart ? parseInt(intPart.slice(0, maxDigitos), 10).toLocaleString("pt-BR") : "0";
+  const intNum = BigInt(intPart).toLocaleString("pt-BR");
   return decPart !== "" ? `${intNum},${decPart}` : intNum;
+}
+
+// Tecla a tecla, todo ponto é o de milhar que o campo mesmo pôs, e a vírgula abre os centavos.
+// Só texto que chega inteiro (colado) pode estar em outro formato e precisa da leitura acima.
+function precoDoCampo(e: ChangeEvent<HTMLInputElement>) {
+  const { data, inputType } = e.nativeEvent as InputEvent;
+  if (data?.length !== 1 && !inputType?.startsWith("delete")) return formatPrecoInput(e.target.value);
+
+  const [inteiro, ...centavos] = e.target.value.replace(/[^\d,]/g, "").split(",");
+  if (!inteiro && !centavos.length) return "";
+  const milhar = BigInt(inteiro).toLocaleString("pt-BR");
+  return centavos.length ? `${milhar},${centavos.join("").slice(0, 2)}` : milhar;
 }
 
 function parsePrecoInput(raw: string) {
@@ -313,13 +329,11 @@ function parsePrecoInput(raw: string) {
     normalized = cleaned.replace(/\D/g, "");
   }
 
-  const value = Number(normalized);
-  return Number.isFinite(value) ? value : null;
+  return Number(normalized);
 }
 
 function formatStoredPrecoForInput(preco: number | null) {
   if (preco === null || preco === undefined) return "";
-  // Sem o corte: o banco aceita de volta o preço antigo acima do limite, e cortado ele mudaria sozinho.
   return formatPrecoInput(preco.toString());
 }
 
@@ -817,7 +831,9 @@ function NovoAnuncioForm({
     }
     if (!titulo.trim()) errors.titulo = "Título é obrigatório";
     if (fotos.length === 0) errors.fotos = "Adicione pelo menos 1 foto";
-    if (precoTipo !== "gratuito" && !parsePrecoInput(preco)) errors.preco = "Informe o preço ou selecione 'Gratuito'";
+    const valorPreco = precoTipo === "gratuito" ? 0 : parsePrecoInput(preco);
+    if (precoTipo !== "gratuito" && !valorPreco) errors.preco = "Informe o preço ou selecione 'Gratuito'";
+    else if ((valorPreco ?? 0) >= PRECO_LIMITE) errors.preco = PRECO_ALTO;
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -857,10 +873,7 @@ function NovoAnuncioForm({
         categoria,
         titulo: titulo.trim(),
         descricao: descricao.trim() || null,
-        preco:
-          precoTipo === "gratuito"
-            ? 0
-            : parsePrecoInput(preco),
+        preco: valorPreco,
         preco_tipo: precoTipo,
         fotos: fotoUrls,
         user_id: userId,
@@ -1076,7 +1089,7 @@ function NovoAnuncioForm({
               <Input
                 placeholder="0,00"
                 value={preco}
-                onChange={(e) => { setPreco(formatPrecoInput(e.target.value, MAX_DIGITOS_PRECO)); setFieldErrors((p) => ({ ...p, preco: "" })); }}
+                onChange={(e) => { setPreco(precoDoCampo(e)); setFieldErrors((p) => ({ ...p, preco: "" })); }}
                 type="text"
                 inputMode="numeric"
                 className={`pl-10 ${fieldErrors.preco ? "border-destructive" : ""}`}
@@ -1312,6 +1325,9 @@ function MeusAnuncioItem({
 
   const handleSave = async () => {
     if (!titulo.trim()) return toast.error("Título é obrigatório");
+    const valorPreco = precoTipo === "gratuito" ? 0 : parsePrecoInput(preco);
+    // O preço antigo acima do limite o banco aceita de volta, desde que seja o mesmo.
+    if (valorPreco !== item.preco && (valorPreco ?? 0) >= PRECO_LIMITE) return toast.error(PRECO_ALTO);
     setSaving(true);
     try {
       const uploadedUrls: string[] = [];
@@ -1339,9 +1355,7 @@ function MeusAnuncioItem({
         titulo: titulo.trim(),
         descricao: descricao.trim() || null,
         categoria,
-        preco: precoTipo === "gratuito"
-          ? 0
-          : parsePrecoInput(preco),
+        preco: valorPreco,
         preco_tipo: precoTipo,
         bairro: bairro.trim() || null,
         fotos: allFotos,
@@ -1349,6 +1363,8 @@ function MeusAnuncioItem({
 
       toast.success("Anúncio atualizado!");
       setEditing(false);
+      // O formulário não relê o anúncio: sem isto, a próxima edição gravaria a lista antiga e apagaria a foto nova.
+      setFotos(allFotos);
       setNewFotos([]);
       invalidate();
     } catch (e: unknown) {
@@ -1427,7 +1443,7 @@ function MeusAnuncioItem({
       {/* Action buttons — ALWAYS visible, prominent */}
       {!editing && (
         <div className="flex items-center gap-0 border-t bg-muted/30">
-          {(item.status === "ativo" || item.status === "vendido") && (
+          {STATUS_EDITAVEIS.includes(item.status) && (
             <>
               <button
                 onClick={() => { setEditing(true); }}
@@ -1546,7 +1562,7 @@ function MeusAnuncioItem({
                   <Input
                     placeholder="0,00"
                     value={preco}
-                    onChange={(e) => setPreco(formatPrecoInput(e.target.value, MAX_DIGITOS_PRECO))}
+                    onChange={(e) => setPreco(precoDoCampo(e))}
                     type="text"
                     inputMode="numeric"
                     className="pl-10"
@@ -2015,6 +2031,7 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
         .from("classificados")
         .select("foto_perfil")
         .eq("user_id", user.id)
+        .in("status", STATUS_EDITAVEIS)
         .not("foto_perfil", "is", null)
         .order("created_at", { ascending: false })
         .limit(1);
@@ -2035,14 +2052,17 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
       if (upErr) throw upErr;
       const { data: urlData } = supabase.storage.from("classificados").getPublicUrl(path);
       const url = urlData.publicUrl;
-      queryClient.setQueryData(["classificados-profile-photo", user.id], url);
-      // Update all user's ads with new profile photo
-      const { error } = await supabase
+      const { data: mudados, error } = await supabase
         .from("classificados")
         .update({ foto_perfil: url })
-        .eq("user_id", user.id);
+        .eq("user_id", user.id)
+        .in("status", STATUS_EDITAVEIS)
+        .select("id");
       if (error) throw error;
-      toast.success("Foto de perfil atualizada!");
+      queryClient.setQueryData(["classificados-profile-photo", user.id], url);
+      // A foto fica gravada nos anúncios: sem nenhum para mudar, ela só existe nesta tela até a pessoa publicar.
+      if (mudados.length) toast.success("Foto de perfil atualizada!");
+      else toast.info("Você não tem anúncio no ar: a foto vai junto com o próximo que publicar nesta visita.");
     } catch {
       toast.error("Erro ao enviar foto de perfil.");
     } finally {

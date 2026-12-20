@@ -2,7 +2,9 @@
 -- de fotos da história. A vaga é reservada ANTES de conferir a senha e devolvida a quem acerta.
 -- O limite por origem vale para todos. O total vale só para quem não acertou uma senha do painel nos últimos
 -- 30 dias, para o erro dos outros não deixar o dono de fora.
--- Aplicar ANTES de publicar as três funções: sem estas RPCs elas respondem 503.
+-- No fim do arquivo, a troca da carga de emendas, usada por sync-emendas.
+-- Aplicar ANTES de publicar as quatro funções: sem estas RPCs as três primeiras respondem 503, e sync-emendas para com
+-- erro sem mexer na tabela.
 -- Se o dono for recusado pelo total numa rede nova, liberar sem deploy e entrar em seguida (o acerto isenta a rede):
 --   delete from public.painel_tentativas where escopo = 'admin-login';
 
@@ -97,3 +99,44 @@ begin
     alter table public.admin_cpf_consulta_log alter column cpf_completo drop not null;
   end if;
 end $$;
+
+-- sync-emendas: troca a carga estadual inteira numa transação só. Quem lê vê a carga antiga ou a nova, e qualquer erro
+-- desfaz tudo. Sem security definer: quem chama precisa do próprio acesso à tabela.
+create or replace function public.trocar_emendas_estaduais(p_emendas jsonb)
+returns integer language plpgsql set search_path to 'pg_catalog'
+as $function$
+declare
+  v_antigas integer;
+  v_novas integer;
+begin
+  -- Duas coletas ao mesmo tempo: a segunda espera a primeira gravar e troca a carga dela. A leitura segue livre.
+  lock table public.emendas_parlamentares in share row exclusive mode;
+
+  -- Vale a maior carga, e não a soma: a versão anterior podia deixar duas, de dias diferentes ou a mesma repetida.
+  with saiu as (
+    delete from public.emendas_parlamentares
+    where parlamentar_esfera = 'estadual'
+      and (fonte_url like '%dadosabertos.go.gov.br%' or fonte_url like '%sislog.go.gov.br%')
+    returning parlamentar_nome, ano, objeto, valor_empenhado, valor_pago, atualizado_em
+  )
+  select coalesce(max(linhas), 0) into v_antigas from (
+    select count(distinct (parlamentar_nome, ano, objeto, valor_empenhado, valor_pago)) as linhas
+    from saiu group by atualizado_em::date) as cargas;
+
+  insert into public.emendas_parlamentares
+    (parlamentar_nome, parlamentar_esfera, ano, valor_empenhado, valor_pago, objeto, fonte_url)
+  select parlamentar_nome, 'estadual', ano, valor_empenhado, valor_pago, objeto,
+    'https://dadosabertos.go.gov.br/dataset/emendas-parlamentares'
+  from jsonb_to_recordset(p_emendas)
+    as nova (parlamentar_nome text, ano integer, valor_empenhado numeric, valor_pago numeric, objeto text);
+  get diagnostics v_novas = row_count;
+
+  -- Carga vazia ou bem menor é falha da fonte, não emenda cancelada.
+  if v_novas = 0 or v_novas < v_antigas / 2.0 then
+    raise exception 'A fonte trouxe % emendas e há % gravadas: nada foi trocado', v_novas, v_antigas;
+  end if;
+  return v_novas;
+end;
+$function$;
+revoke all on function public.trocar_emendas_estaduais(jsonb) from public, anon, authenticated;
+grant execute on function public.trocar_emendas_estaduais(jsonb) to service_role;

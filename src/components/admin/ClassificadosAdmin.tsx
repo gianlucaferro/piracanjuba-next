@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { normalizarAnuncio } from "@/components/classificados/anuncio-publico";
-import { getErrorMessage } from "./request-error";
+import { getErrorMessage, getFunctionErrorMessage } from "./request-error";
 
 type Classificado = {
   id: string;
@@ -53,6 +53,12 @@ const PRECO_TIPOS = [
   { value: "negociavel", label: "Negociável" },
   { value: "gratuito", label: "Gratuito" },
 ];
+
+// Os mesmos limites de classificados_tamanhos no banco, que recusa a edição inteira quando um campo passa.
+const MAX_TEXTO_CURTO = 200;
+const MAX_WHATSAPP = 20;
+const MAX_DESCRICAO = 10_000;
+const PRECO_LIMITE = 1e12;
 
 const STATUS_COLORS: Record<string, string> = {
   ativo: "bg-green-500/15 text-green-700 dark:text-green-400",
@@ -132,13 +138,18 @@ function AdminEditForm({
 
   const handleSave = async () => {
     if (!titulo.trim()) return toast.error("Título é obrigatório");
+    const valorPreco = precoTipo === "gratuito" ? 0 : parsePrecoInput(preco);
+    // O preço antigo acima do limite o banco aceita de volta, desde que seja o mesmo.
+    if (valorPreco !== item.preco && (valorPreco ?? 0) >= PRECO_LIMITE) {
+      return toast.error("O preço precisa ser menor que R$ 1 trilhão.");
+    }
     setSaving(true);
     try {
       const updates = {
         titulo: titulo.trim(),
         descricao: descricao.trim() || null,
         categoria,
-        preco: precoTipo === "gratuito" ? 0 : parsePrecoInput(preco),
+        preco: valorPreco,
         preco_tipo: precoTipo,
         bairro: bairro.trim() || null,
         nome: nome.trim(),
@@ -148,7 +159,7 @@ function AdminEditForm({
       const { data, error } = await supabase.functions.invoke("admin-classificados", {
         body: { action: "update", id: item.id, updates, admin_token: adminToken },
       });
-      if (error) throw error;
+      if (error) throw new Error(await getFunctionErrorMessage(error, "Erro ao salvar"));
       if (data?.error) throw new Error(data.error);
       toast.success("Anúncio atualizado pelo admin!");
       onSaved();
@@ -174,22 +185,22 @@ function AdminEditForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <p className="text-sm text-muted-foreground mb-1">Título</p>
-          <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+          <Input value={titulo} maxLength={MAX_TEXTO_CURTO} onChange={(e) => setTitulo(e.target.value)} />
         </div>
         <div>
           <p className="text-sm text-muted-foreground mb-1">Bairro</p>
-          <Input value={bairro} onChange={(e) => setBairro(e.target.value)} placeholder="Ex: Centro" />
+          <Input value={bairro} maxLength={MAX_TEXTO_CURTO} onChange={(e) => setBairro(e.target.value)} placeholder="Ex: Centro" />
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <p className="text-sm text-muted-foreground mb-1">Nome do anunciante</p>
-          <Input value={nome} onChange={(e) => setNome(e.target.value)} />
+          <Input value={nome} maxLength={MAX_TEXTO_CURTO} onChange={(e) => setNome(e.target.value)} />
         </div>
         <div>
           <p className="text-sm text-muted-foreground mb-1">WhatsApp</p>
-          <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+          <Input value={whatsapp} maxLength={MAX_WHATSAPP} onChange={(e) => setWhatsapp(e.target.value)} />
         </div>
       </div>
 
@@ -198,6 +209,7 @@ function AdminEditForm({
         <textarea
           value={descricao}
           onChange={(e) => setDescricao(e.target.value)}
+          maxLength={MAX_DESCRICAO}
           className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 min-h-[60px] resize-y"
         />
       </div>
@@ -322,7 +334,7 @@ export default function ClassificadosAdmin({ adminToken }: { adminToken: string 
     const { data, error } = await supabase.functions.invoke("admin-classificados", {
       body: { action, id, updates, admin_token: adminToken },
     });
-    if (error) throw error;
+    if (error) throw new Error(await getFunctionErrorMessage(error, "Erro de conexão"));
     if (data?.error) throw new Error(data.error);
     return data;
   };

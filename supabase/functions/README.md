@@ -73,6 +73,17 @@ supabase functions deploy <nome-da-função> --project-ref oinweocqcptwxqsztlcl
 
 Publicar uma função por vez, sem `--no-verify-jwt`: quem decide isso é o `supabase/config.toml`.
 
+Ordem quando a mudança traz banco, funções e site, como a de 2026-12-19:
+
+1. as migrations, menos a `20261219230500`;
+2. as funções, menos `sync-lei-organica`, `sync-decretos` e `sync-portarias`;
+3. o site;
+4. as três funções que faltaram;
+5. a `20261219230500`, que fecha o que o site anterior ainda gravava.
+
+As três esperam o site porque o anterior tem em `/prefeitura` um botão Atualizar para cada uma, que usa só a chave anon:
+com a versão nova delas, ele responde 401. O site novo não tem esses botões.
+
 ## Quem pode chamar e quanto pode gastar
 
 A chave anon vai no JavaScript do site, então qualquer pessoa a tem. `verify_jwt` não protege nada sozinho.
@@ -115,5 +126,8 @@ O teste `tests/funcoes-protegidas.test.ts` cobra essas regras e falha quando apa
 
 ## Rollback
 
-Republicar a função a partir do commit anterior. Se a mudança veio com migration, voltar primeiro o site, depois as
-funções e só então rodar o arquivo de mesmo nome em `supabase/rollbacks/`.
+Mudança só de função: republicar a partir do commit anterior.
+
+Mudança com banco, funções e site: a ordem do Deploy de baixo para cima, com o arquivo de mesmo nome em
+`supabase/rollbacks/` no lugar de cada migration. A volta começa pela `20261219230500`, porque o site anterior ainda
+grava o que ela fecha, e as outras migrations ficam para o fim, porque as funções novas param sem elas.
