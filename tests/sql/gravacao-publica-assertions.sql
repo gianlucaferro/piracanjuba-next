@@ -106,7 +106,7 @@ select teste.confere(
     'anuncios',
     'classificados 5242880 {image/webp,image/png}',
     'farmacia-fotos 524288 {image/webp}',
-    'historia-fotos 4194304 {image/webp,image/jpeg}',
+    'historia-fotos 4194304 {image/webp,image/jpeg,image/png}',
     'secretarios-fotos 5242880 {image/jpeg,image/png,image/webp}',
     'temp-uploads 5242880 {image/jpeg,image/png,image/webp}',
     'vereadores-fotos 5242880 {image/jpeg,image/png,image/webp}'],
@@ -230,13 +230,19 @@ select teste.recusa('insert into public.classificados (nome, whatsapp, titulo, u
 select teste.recusa('insert into public.classificados (nome, whatsapp, titulo, user_id) values (''X'', ''6499'', ''X'', ''00000000-0000-4000-8000-000000000002'')', '42501', 'anúncio em nome de outra conta');
 select teste.recusa(format('update public.classificados set %I = %L where titulo = ''Doação''', coluna, repeat('x', tamanho)), '23514', coluna || ' longo demais')
 from (values ('titulo', 201), ('descricao', 10001), ('categoria', 51), ('preco_tipo', 21), ('bairro', 201)) t(coluna, tamanho);
+do $$
+begin
+  update public.classificados set titulo = repeat('x', 201) where titulo = 'Doação';
+  raise exception 'Falhou: título longo passou';
+exception when check_violation then
+  perform teste.confere(sqlerrm like '%check constraint "classificados_tamanhos"%', 'o site reconhece a recusa por este texto');
+end $$;
 select teste.recusa('update public.classificados set preco = ' || valor, '23514', 'preço ' || valor) from unnest(array['-1', '1e12', '''NaN''']) valor;
 select teste.recusa('update public.classificados set fotos = array_fill(teste.foto(''x.webp''), array[11])', '23514', '11 fotos');
 select teste.recusa('update public.classificados set ' || coluna || ' = ' || format(valor, 'teste.foto(repeat(''x'', 5001) || ''.webp'')'), '23514', coluna || ' com endereço gigante')
 from (values ('fotos', 'array[%s]'), ('foto_perfil', '%s')) t(coluna, valor);
 
 -- Imagem só do bucket do portal, e lista de fotos nunca nula nem com item nulo.
-select teste.confere((select convalidated from pg_constraint where conname = 'classificados_tamanhos'), 'a restrição vale também para os anúncios antigos');
 select teste.recusa('update public.classificados set fotos = ' || lista, '42501', 'dona grava fotos ' || lista),
   teste.recusa('insert into public.classificados (nome, whatsapp, titulo, user_id, fotos) values (''X'', ''6499'', ''X'', auth.uid(), ' || lista || ')', '42501', 'conta publica fotos ' || lista)
 from unnest(array['null', 'array[null]::text[]', 'array[teste.foto(''x.webp''), null]', 'array['''']']) lista;
@@ -328,6 +334,39 @@ reset role;
 update interno.envios set criado_em = now() - case alvo when teste.anuncio(31) then interval '29 days' else interval '31 days' end where alvo in (teste.anuncio(31), teste.anuncio(32));
 select teste.confere(teste.denuncia_de(31, 3) = 'denunciado 3', 'denúncia de 29 dias ainda vale');
 select teste.confere(teste.denuncia_de(32, 3) = 'ativo 3', 'denúncia de 31 dias não vale mais');
+
+-- Quem denunciou há mais de 30 dias denuncia de novo e volta a contar, mesmo sem ninguém ter limpado o registro antigo.
+reset role;
+delete from interno.envios;
+select teste.denuncia_de(33, ip) from generate_series(1, 2) ip;
+reset role;
+update interno.envios set criado_em = now() - interval '31 days';
+select teste.confere(teste.denuncia_de(33, 1) = 'ativo 3', 'a mesma origem denuncia de novo depois de 30 dias');
+select teste.confere(teste.denuncia_de(33, 1) = 'ativo 3', 'e não soma duas vezes no mesmo prazo');
+reset role;
+update interno.envios set criado_em = now() - interval '29 days';
+select teste.confere(teste.denuncia_de(33, 1) = 'ativo 3', 'nem 29 dias depois');
+select teste.confere(teste.denuncia_de(33, 2) = 'ativo 4', 'a segunda origem também volta a contar');
+select teste.confere(teste.denuncia_de(33, 3) = 'denunciado 5', 'três origens dentro do prazo tiram do ar');
+-- Duas origens de agora e uma que volta depois de 31 dias: são três no prazo.
+select teste.denuncia_de(34, 1);
+reset role;
+update interno.envios set criado_em = now() - interval '31 days' where alvo = teste.anuncio(34);
+insert into interno.envios (acao, origem, alvo) select 'denuncia', 'outra' || n, teste.anuncio(34) from generate_series(1, 2) n;
+update public.classificados set denuncias = 3 where id = teste.anuncio(34);
+select teste.confere(teste.denuncia_de(34, 1) = 'denunciado 4', 'a origem que volta completa as três');
+-- O prazo vale mesmo se a limpeza do registro parar, e a mesma origem anotada duas vezes é uma só.
+reset role;
+savepoint sem_limpeza;
+create or replace function interno.anota(p_acao text, p_origem text, p_alvo uuid default null) returns void
+language sql volatile security definer set search_path to '' as
+  $$ insert into interno.envios (acao, origem, alvo) values (p_acao, p_origem, p_alvo) $$;
+insert into interno.envios (acao, origem, alvo, criado_em) select 'denuncia', 'velha' || n, teste.anuncio(35), now() - interval '31 days' from generate_series(1, 2) n;
+insert into interno.envios (acao, origem, alvo) select 'denuncia', 'repetida', teste.anuncio(36) from generate_series(1, 2) n;
+update public.classificados set denuncias = 2 where id in (teste.anuncio(35), teste.anuncio(36));
+select teste.confere(teste.denuncia_de(35, 1) = 'ativo 3', 'denúncia vencida e não limpa não conta');
+select teste.confere(teste.denuncia_de(36, 1) = 'ativo 3', 'origem repetida no registro conta uma vez');
+rollback to savepoint sem_limpeza;
 
 -- A dona não desfaz a moderação nem apaga o anúncio denunciado; os outros ela apaga.
 select teste.entra('authenticated', '00000000-0000-4000-8000-000000000003');

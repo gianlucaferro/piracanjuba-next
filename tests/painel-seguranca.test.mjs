@@ -220,7 +220,7 @@ const JPEG = foto([0xff, 0xd8, 0xff, 0xe0]);
 const PNG = foto([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 test("foto da história reserva a vaga do dia, sobe e fica pendente", async () => {
-  for (const [imagem, extensao, contentType] of [[WEBP, "webp", "image/webp"], [JPEG, "jpg", "image/jpeg"]]) {
+  for (const [imagem, extensao, contentType] of [[WEBP, "webp", "image/webp"], [JPEG, "jpg", "image/jpeg"], [PNG, "png", "image/png"]]) {
     const { feito, chamar, escritas } = await painel("historia-fotos");
     const { status, corpo } = await chamar({ action: "upload", webpBase64: imagem, descricao: "Praça", autorNome: "Maria" });
     assert.deepEqual([status, corpo], [200, { success: true }]);
@@ -237,7 +237,7 @@ test("foto da história reserva a vaga do dia, sobe e fica pendente", async () =
 
 test("arquivo que não é foto é recusado antes de ocupar vaga", async () => {
   const { feito, chamar } = await painel("historia-fotos");
-  for (const webpBase64 of [PNG, foto("RIFF\x00\x00\x00\x00WAVEfmt "), foto("<!doctype html>"), "@@@", "", undefined, foto("RIFF\x00\x00\x00\x00WEBP", 10)]) {
+  for (const webpBase64 of [foto("GIF89a"), foto("RIFF\x00\x00\x00\x00WAVEfmt "), foto("<!doctype html>"), "@@@", "", undefined, foto("RIFF\x00\x00\x00\x00WEBP", 10)]) {
     assert.equal((await chamar({ action: "upload", webpBase64 })).status, 400);
   }
   assert.equal((await chamar({ action: "upload", webpBase64: foto("RIFF\x00\x00\x00\x00WEBP", 4_100_000) })).status, 413);

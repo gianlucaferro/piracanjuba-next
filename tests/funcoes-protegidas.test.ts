@@ -437,10 +437,11 @@ const jsonDe = (dados: unknown, status = 200) => new Response(JSON.stringify(dad
 const emenda = (n: number) => ({ "Numero Emenda": String(n), "Exercicio (Ano)": "2023", "Autor (Deputado)": "FULANO", Objeto: "Reforma", "Funcao (Nome)": "SAÚDE" });
 const redeEmendas = (pagina: () => Response) => ({ url }: Pedido) =>
   url.includes("package_show") ? jsonDe({ success: true, result: { resources: [{ id: "r1", datastore_active: true }] } }) : pagina();
+const emendasGravadas = Array.from({ length: 10 }, (_, i) => ({ id: `a${i}`, atualizado_em: "2026-10-01T05:00:00.123456+00:00" }));
 const gravacoes = (passos: Passo[], tabela: string) => passos.filter((passo) => passo.tabela === tabela && passo.op !== "select");
 
 test("sync-emendas não apaga nada quando a fonte falha ou traz bem menos que o gravado", async () => {
-  const banco = () => ({ count: 10 });
+  const banco = () => ({ data: emendasGravadas });
   for (const [caso, pagina] of [
     ["erro HTTP", () => jsonDe({}, 503)],
     ["success false", () => jsonDe({ success: false })],
@@ -456,16 +457,17 @@ test("sync-emendas não apaga nada quando a fonte falha ou traz bem menos que o 
 
 test("sync-emendas grava as novas num pedido só e mantém as antigas se a gravação falhar", async () => {
   const rede = redeEmendas(() => jsonDe({ success: true, result: { records: [1, 2, 3, 4, 5].map(emenda) } }));
-  const certo = await chamar("sync-emendas", { banco: () => ({ count: 10 }), rede });
+  const certo = await chamar("sync-emendas", { banco: () => ({ data: emendasGravadas }), rede });
   assert.equal(certo.status, 200);
   const passos = gravacoes(certo.passos, "emendas_parlamentares");
-  assert.deepEqual(passos.map(({ op }) => op), ["insert", "delete", "delete"]);
-  const agora = (passos[0].dados as { atualizado_em: string }[])[0].atualizado_em;
-  for (const apagar of passos.slice(1)) assert.ok(apagar.filtros.includes(`lt atualizado_em ${agora}`));
+  assert.deepEqual(passos.map(({ op }) => op), ["upsert", "delete"]);
+  const novas = passos[0].dados as { id: string; atualizado_em: string }[];
+  assert.equal(novas.map(({ id }) => id).join(), "a0,a1,a2,a3,a4");
+  assert.ok(passos[1].filtros.includes(`lt atualizado_em ${novas[0].atualizado_em}`));
 
-  const falho = await chamar("sync-emendas", { rede, banco: ({ op, tabela }) => op === "insert" && tabela !== "sync_log" ? { error: { message: "x" } } : { count: 10 } });
+  const falho = await chamar("sync-emendas", { rede, banco: ({ op, tabela }) => op === "upsert" && tabela !== "sync_log" ? { error: { message: "x" } } : { data: emendasGravadas } });
   assert.equal(falho.status, 500);
-  assert.deepEqual(gravacoes(falho.passos, "emendas_parlamentares").map(({ op }) => op), ["insert"]);
+  assert.deepEqual(gravacoes(falho.passos, "emendas_parlamentares").map(({ op }) => op), ["upsert"]);
 });
 
 const internacao = (mes: string) => ({ data_notificacao: `2024${mes}10`, classificao_final: "COVID", evolucao_final: "CURA" });

@@ -1,5 +1,7 @@
--- Volta do helper do cron à lista de 20261219230100.
+-- Volta do helper do cron à lista de 20261219230100, mais sync-infraestrutura-mensal.
 -- Rodar só DEPOIS de republicar as funções anteriores: as novas respondem 401 sem o segredo.
+-- sync-infraestrutura-mensal fica na lista porque o repositório não tem versão anterior dela para republicar: a que
+-- está no ar continua exigindo o segredo. Se for trocada por uma que não exige, o cabeçalho a mais é ignorado.
 create or replace function public.invoke_edge_function(function_name text)
 returns bigint language plpgsql security definer set search_path to 'public'
 as $function$
@@ -15,7 +17,7 @@ begin
   if function_name is null or function_name !~ '^[a-z0-9-]{1,80}$' then
     raise exception 'nome de função inválido';
   end if;
-  if function_name = any (array['backfill-atos-resumos', 'send-weekly-digest', 'sync-presenca-sessoes']) then
+  if function_name = any (array['backfill-atos-resumos', 'send-weekly-digest', 'sync-infraestrutura-mensal', 'sync-presenca-sessoes']) then
     select value into cron_secret from public.app_settings where key = 'cron_secret';
     if cron_secret is null or btrim(cron_secret) = '' then
       raise exception 'cron_secret não encontrado em app_settings';

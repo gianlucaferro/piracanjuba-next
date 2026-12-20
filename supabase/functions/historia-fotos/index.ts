@@ -7,7 +7,7 @@ import { clientIpHash } from "../_shared/ratelimit.ts";
 // - action "upload": público, com limite por origem e por dia (escopo historia-fotos
 //   de painel_tentativa_reservar). Recebe a imagem já convertida no navegador para
 //   WebP, ou JPEG no Safari (base64), salva no bucket privado e cria um registro
-//   pendente para o operador moderar.
+//   pendente para o operador moderar. O formulário anterior manda PNG no Safari.
 // - actions "list" / "set_status" / "delete": exigem admin_token (admin_sessions).
 
 const cors = {
@@ -51,11 +51,17 @@ function base64ToBytes(b64: string): Uint8Array {
   return bytes;
 }
 
+/** Texto opcional cortado no tamanho. O banco recusa a ficha com caractere nulo ou emoji cortado ao meio. */
+function textoDaFicha(valor: unknown, maximo: number): string | null {
+  return typeof valor === "string" ? valor.replaceAll("\0", "").slice(0, maximo).toWellFormed() : null;
+}
+
 /** Formato pelos primeiros bytes, sem confiar no que o navegador declara. */
 function formatoDaFoto(bytes: Uint8Array): { extensao: string; tipo: string } | null {
   const texto = (inicio: number, fim: number) => String.fromCharCode(...bytes.subarray(inicio, fim));
   if (texto(0, 4) === "RIFF" && texto(8, 12) === "WEBP") return { extensao: "webp", tipo: "image/webp" };
   if (texto(0, 3) === "\xff\xd8\xff") return { extensao: "jpg", tipo: "image/jpeg" };
+  if (texto(0, 8) === "\x89PNG\r\n\x1a\n") return { extensao: "png", tipo: "image/png" };
   return null;
 }
 
@@ -99,15 +105,26 @@ Deno.serve(async (req) => {
         return erro("Falha ao salvar a imagem.", 500);
       }
 
-      await sb.from("historia_fotos").insert({
+      const { error: fichaErr } = await sb.from("historia_fotos").insert({
         id,
         storage_path: path,
-        original_name: typeof body.originalName === "string" ? body.originalName.slice(0, 200) : null,
-        descricao: typeof body.descricao === "string" ? body.descricao.slice(0, 500) : null,
-        autor_nome: typeof body.autorNome === "string" ? body.autorNome.slice(0, 120) : null,
+        original_name: textoDaFicha(body.originalName, 200),
+        descricao: textoDaFicha(body.descricao, 500),
+        autor_nome: textoDaFicha(body.autorNome, 120),
         status: "pendente",
         ip_hash: ipHash,
       });
+      if (fichaErr) {
+        // Sem ficha a foto não aparece para moderar: sai do bucket e não conta no limite do dia.
+        console.error("historia-fotos: ficha não gravada:", fichaErr.message);
+        await vaga.devolver();
+        // O banco pode ter gravado e só a resposta se perdido: a ficha sai antes, para não ficar sem foto.
+        const { error: desfazerErr } = await sb.from("historia_fotos").delete().eq("id", id);
+        if (desfazerErr) console.error(`historia-fotos: a ficha ${id} pode ter ficado sem foto:`, desfazerErr.message);
+        const { error: removerErr } = await sb.storage.from(BUCKET).remove([path]);
+        if (removerErr) console.error(`historia-fotos: ${path} ficou no bucket sem ficha:`, removerErr.message);
+        return erro("Não foi possível registrar a foto. Tente novamente em alguns minutos.", 500);
+      }
       return ok({ success: true });
     }
 

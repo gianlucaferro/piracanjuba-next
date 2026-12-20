@@ -491,7 +491,8 @@ export default function AnuncioDetalhe({ initialAnuncio }: AnuncioDetalheClientP
   const handleDenunciar = async () => {
     if (!item) return;
     if (!confirm("Deseja denunciar este anúncio como inapropriado?")) return;
-    await supabaseBrowser().rpc("denunciar_classificado", { classificado_id: item.id });
+    const { error } = await supabaseBrowser().rpc("denunciar_classificado", { classificado_id: item.id });
+    if (error) return toast.error("Não foi possível registrar a denúncia. Tente de novo daqui a pouco.");
     toast.success("Denúncia registrada.");
   };
 

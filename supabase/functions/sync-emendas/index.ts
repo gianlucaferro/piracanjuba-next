@@ -17,7 +17,7 @@ const corsHeaders = {
  * Strategy:
  * 1. Discover available datastore resources from the CKAN package
  * 2. For each resource with datastore_active=true, query for PIRACANJUBA
- * 3. Insert fresh data, then delete the older estadual records from the same sources
+ * 3. Write fresh data over the existing estadual records, then delete the leftovers from the same sources
  */
 
 const CKAN_BASE = "https://dadosabertos.go.gov.br/api/3/action";
@@ -183,31 +183,49 @@ Deno.serve(async (req) => {
       atualizado_em: agora,
     }));
 
-    // 5. Resposta vazia ou bem menor que a gravada é falha da fonte, não emenda cancelada.
-    const fontes = ["%dadosabertos.go.gov.br%", "%sislog.go.gov.br%"];
-    const { count: atuais, error: atuaisErr } = await supabase
+    // 5. Resposta vazia ou bem menor que a carga gravada é falha da fonte, não emenda cancelada.
+    // Vale a maior carga, e não a soma, que a sobra de uma troca incompleta inflaria, nem a mais nova, que
+    // pode ser uma linha avulsa. A folga de um segundo junta as linhas de uma mesma carga antiga, gravadas
+    // com milissegundos diferentes.
+    const fontes = "fonte_url.like.%dadosabertos.go.gov.br%,fonte_url.like.%sislog.go.gov.br%";
+    const { data: gravadas, error: gravadasErr } = await supabase
       .from("emendas_parlamentares")
-      .select("id", { count: "exact", head: true })
+      .select("id, atualizado_em")
       .eq("parlamentar_esfera", "estadual")
-      .or(fontes.map((fonte) => `fonte_url.like.${fonte}`).join(","));
-    if (atuaisErr) throw atuaisErr;
-    if (emendas.length === 0 || emendas.length < (atuais ?? 0) / 2) {
-      throw new Error(`A fonte trouxe ${emendas.length} emendas e há ${atuais ?? 0} gravadas: nada foi trocado`);
+      .or(fontes)
+      .order("atualizado_em", { ascending: false });
+    if (gravadasErr) throw gravadasErr;
+    const antigas = gravadas ?? [];
+    let atuais = 0;
+    let carga = 0;
+    let anterior = NaN;
+    for (const { atualizado_em } of antigas) {
+      const quando = Date.parse(atualizado_em);
+      carga = anterior - quando <= 1000 ? carga + 1 : 1;
+      atuais = Math.max(atuais, carga);
+      anterior = quando;
+    }
+    if (emendas.length === 0 || emendas.length < atuais / 2) {
+      throw new Error(`A fonte trouxe ${emendas.length} emendas e há ${atuais} gravadas: nada foi trocado`);
     }
 
-    // 6. Grava tudo num pedido só, que entra inteiro ou não entra, e só então apaga as linhas antigas.
-    const { error: insertErr } = await supabase.from("emendas_parlamentares").insert(emendas);
-    if (insertErr) throw insertErr;
-    const inserted = emendas.length;
-    for (const fonte of fontes) {
-      const { error: deleteErr } = await supabase
+    // 6. Grava por cima das linhas que já existem, num pedido só, que entra inteiro ou não entra: a tabela
+    // nunca fica vazia nem com as duas cargas. Depois apaga o que sobrou, também num pedido só.
+    const novas = emendas.map((emenda, i) => ({ ...emenda, id: antigas[i]?.id ?? crypto.randomUUID() }));
+    const { error: gravarErr } = await supabase.from("emendas_parlamentares").upsert(novas, { onConflict: "id" });
+    if (gravarErr) throw gravarErr;
+    const inserted = novas.length;
+    const apagarSobras = () =>
+      supabase
         .from("emendas_parlamentares")
         .delete()
         .eq("parlamentar_esfera", "estadual")
-        .like("fonte_url", fonte)
+        .or(fontes)
         .lt("atualizado_em", agora);
-      if (deleteErr) throw deleteErr;
-    }
+    let { error: apagarErr } = await apagarSobras();
+    // A próxima coleta é só no trimestre seguinte: vale tentar de novo agora.
+    if (apagarErr) ({ error: apagarErr } = await apagarSobras());
+    if (apagarErr) throw apagarErr;
 
     // 7. Log sync status
     const { error: logError } = await supabase.from("sync_log").insert({

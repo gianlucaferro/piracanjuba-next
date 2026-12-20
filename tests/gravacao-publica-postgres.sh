@@ -53,9 +53,24 @@ confere "$sem_mudanca" "a migration recusada por anúncio antigo não deixa rast
 consulta="$(sed -n 's/.*\(select id, .*\)$/\1/p' "$results/anuncio-antigo.log")"
 confere "select count(*) = 4 and bool_and(c.titulo not like 'Bom%') from ($consulta) q join public.classificados c using (id)" "a consulta do aviso mostra as linhas erradas"
 run_sql -c "delete from public.classificados where titulo not like 'Bom%'"
-migration
-confere "select count(*) = 2 from public.classificados" "anúncio dentro da regra não impede a migration"
+# Texto, preço e quantidade de fotos acima do limite, e conta acima do teto, não impedem a migration nem são alterados por ela.
+run_sql <<'SQL'
+insert into public.classificados (nome, whatsapp, categoria, titulo, descricao, preco, preco_tipo, bairro, fotos, foto_perfil, user_id)
+  select repeat('n', 250), repeat('9', 30), repeat('c', 60), 'Antigo ' || repeat('t', 250), repeat('d', 12000), preco, repeat('p', 30), repeat('b', 250),
+    array_fill(teste.foto('x.webp'), array[60]), teste.foto(repeat('x', 1200) || '.webp'), '00000000-0000-4000-8000-000000000001'
+  from unnest(array[-1, 1e12, 'NaN']::numeric[]) preco;
+insert into public.classificados (nome, whatsapp, titulo, status, user_id)
+  select 'Loja', '64999990000', t, s, '00000000-0000-4000-8000-000000000002'
+  from (select 'Loja ' || n, 'ativo' from generate_series(1, 31) n union all select 'Vendido ' || n, 'vendido' from generate_series(1, 2) n) v (t, s);
+create table teste.anuncios_antes as table public.classificados;
+SQL
+for _ in 1 2; do
+  migration
+  confere "select count(*) = 38 from (table public.classificados intersect all table teste.anuncios_antes) iguais" "a migration não muda anúncio que já existia"
+  run_sql -o /dev/null < "$root/tests/sql/gravacao-publica-antigos-assertions.sql"
+done
 run_sql < "$root/supabase/rollbacks/$nome"
+confere "select count(*) = 38 from (table public.classificados intersect all table teste.anuncios_antes) iguais" "a volta não muda anúncio que já existia"
 run_sql -c "truncate public.classificados"
 for _ in 1 2; do migration; provas; done
 
@@ -70,6 +85,18 @@ run_sql -c "truncate interno.envios" -c "select teste.entra('anon', null, '{\"cf
 disputa 1 anon null 192.0.2.30 "$inscreve ('origemVAGA@exemplo.test')"
 run_sql -c "insert into public.classificados (id, nome, whatsapp, titulo, user_id) select ('00000000-0000-4000-8000-0000000000' || n)::uuid, 'X', '64999990000', 'X', $conta from generate_series(10, 38) n"
 disputa 1 authenticated "$conta" 192.0.2.VAGA "insert into public.classificados (nome, whatsapp, titulo, user_id) values ('X', '64999990000', 'VAGA', auth.uid())"
+# Conta cheia: oito edições juntas passam todas; com uma vaga aberta, só uma de oito reativações passa, e o mesmo anúncio reativado oito vezes gasta uma.
+disputa 8 authenticated "$conta" 192.0.2.VAGA "update public.classificados set titulo = 'Editado' where id = '00000000-0000-4000-8000-00000000001VAGA'"
+confere "select count(*) = 8 from public.classificados where titulo = 'Editado'" "as oito edições da conta cheia valem"
+outra="'00000000-0000-4000-8000-000000000003'"
+run_sql -c "insert into public.classificados (nome, whatsapp, titulo, status, user_id) select 'X', '64999990000', 'Y' || n, case when n <= 8 then 'vendido' else 'ativo' end, $outra from generate_series(1, 37) n"
+no_ar="select count(*) = 30 from public.classificados where user_id = $outra and status = 'ativo'"
+disputa 1 authenticated "$outra" 192.0.2.VAGA "update public.classificados set status = 'ativo' where titulo = 'YVAGA'"
+confere "$no_ar" "reativações simultâneas param no teto"
+run_sql -c "update public.classificados set status = 'vendido' where titulo = 'Y37'"
+disputa 8 authenticated "$outra" 192.0.2.VAGA "update public.classificados set status = 'ativo' where titulo = 'Y37'"
+confere "$no_ar" "o mesmo anúncio reativado oito vezes gasta uma vaga"
+run_sql -c "delete from public.classificados where user_id = $outra"
 disputa 8 anon null 192.0.2.40 "select public.denunciar_classificado('00000000-0000-4000-8000-000000000010')"
 disputa 8 anon null 192.0.2.40 "select public.increment_classificado_whatsapp('00000000-0000-4000-8000-000000000010')"
 confere "select denuncias = 1 and whatsapp_clicks = 1 from public.classificados where id = '00000000-0000-4000-8000-000000000010'" "oito pedidos da mesma origem contam uma vez"

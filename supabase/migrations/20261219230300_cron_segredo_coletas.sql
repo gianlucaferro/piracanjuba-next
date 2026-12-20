@@ -1,11 +1,17 @@
 -- Todas as coletas agendadas passam a exigir x-cron-secret. Mesma função de 20261219230100, só com a lista
--- maior: entra nela toda rotina que exige o segredo e tem cron por este helper.
+-- maior: entra nela toda rotina que passou a exigir o segredo e tem cron por este helper, em produção ou nas
+-- migrations. sync-cnj-datajud, sync-inep-escolas, sync-pncp-licitacoes e sync-tse-eleicoes estão no segundo caso:
+-- em 2026-12-20 não tinham cron em produção, só num ambiente novo.
 -- Aplicar ANTES de publicar as funções: quem está na lista e ainda não exige o segredo ignora o cabeçalho.
 -- Nomes e horários dos crons não mudam.
 --
--- Continuam fora sync-processos-escavador (API paga por consulta), sync-atos-camara e sync-presenca-atas
--- (cron desligado, usa IA paga): já exigiam o segredo, respondem 401 a este helper, e religá-las é decisão
--- do operador.
+-- Continuam fora as que já exigiam o segredo antes e respondem 401 a este helper; religá-las é decisão do operador:
+--   sync-processos-escavador (API paga por consulta), sync-atos-camara e sync-presenca-atas (cron desligado, usa IA
+--   paga);
+--   sync-camara-atas-pdf, sync-conab-precos, sync-detran-go, sync-mpgo-atuacao e sync-tjgo-processos (leitura paga
+--   de páginas);
+--   sync-diarias-camara e sync-folha-camara, liberadas em invoke_edge_function_secure, que já manda o segredo.
+-- tests/cron-segredo-lista.test.ts confere esta lista com os crons das migrations.
 create or replace function public.invoke_edge_function(function_name text)
 returns bigint language plpgsql security definer set search_path to 'public'
 as $function$
@@ -25,12 +31,12 @@ begin
     'backfill-atos-resumos', 'backfill-contrato-objeto', 'notify-expiring-ads', 'send-weekly-digest',
     'sync-agro', 'sync-arrecadacao', 'sync-arrecadacao-comparativo', 'sync-atividades-legislativas',
     'sync-atuacao', 'sync-camara-atos', 'sync-camara-despesas', 'sync-camara-siconfi', 'sync-cde-subsidios',
-    'sync-clima-historico', 'sync-contas-publicas', 'sync-economia-mensal', 'sync-educacao', 'sync-emendas',
+    'sync-clima-historico', 'sync-cnj-datajud', 'sync-contas-publicas', 'sync-economia-mensal', 'sync-educacao', 'sync-emendas',
     'sync-executivo-secretarias', 'sync-frota-veiculos', 'sync-indicacoes-camara', 'sync-indicadores-home',
-    'sync-infraestrutura-mensal', 'sync-inmet-clima', 'sync-lei-organica', 'sync-obras',
-    'sync-presenca-sessoes', 'sync-prestacao-contas', 'sync-projetos', 'sync-remuneracao-vereadores',
+    'sync-inep-escolas', 'sync-infraestrutura-mensal', 'sync-inmet-clima', 'sync-lei-organica', 'sync-obras',
+    'sync-pncp-licitacoes', 'sync-presenca-sessoes', 'sync-prestacao-contas', 'sync-projetos', 'sync-remuneracao-vereadores',
     'sync-saude-estabelecimentos', 'sync-saude-hiv', 'sync-saude-sesgo', 'sync-saude-srag', 'sync-seguranca',
-    'sync-vereadores', 'sync-votacoes', 'watchdog-dados-anuais'
+    'sync-tse-eleicoes', 'sync-vereadores', 'sync-votacoes', 'watchdog-dados-anuais'
   ]) then
     select value into cron_secret from public.app_settings where key = 'cron_secret';
     if cron_secret is null or btrim(cron_secret) = '' then

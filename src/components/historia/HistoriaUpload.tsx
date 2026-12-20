@@ -51,7 +51,7 @@ async function fileToWebp(file: File): Promise<{ base64: string; previewUrl: str
     canvas.toBlob((b) => (b ? res(b) : rej(new Error("Falha ao converter."))), tipo, 0.82),
   );
   let blob = await converter("image/webp");
-  // O Safari não grava WebP pelo canvas e devolve PNG, que a função recusa.
+  // O Safari não grava WebP pelo canvas e devolve PNG, que numa foto grande passa do limite da função.
   if (blob.type !== "image/webp") blob = await converter("image/jpeg");
   const buf = await blob.arrayBuffer();
   const bytes = new Uint8Array(buf);

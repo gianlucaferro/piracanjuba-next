@@ -123,6 +123,10 @@ const PRECO_TIPOS = [
 ];
 
 const MAX_FOTOS = 6;
+// Os mesmos limites de classificados_tamanhos no banco, que recusa o anúncio inteiro quando um campo passa.
+const MAX_TEXTO_CURTO = 200;
+const MAX_DESCRICAO = 10_000;
+const MAX_DIGITOS_PRECO = 12;
 const PAGE_SIZE = 20;
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
@@ -272,7 +276,7 @@ function getCatLabel(cat: string) {
   return CATEGORIAS.find((c) => c.value === cat)?.label || cat;
 }
 
-function formatPrecoInput(raw: string) {
+function formatPrecoInput(raw: string, maxDigitos?: number) {
   const cleaned = raw.replace(/[^\d,.]/g, "");
   if (!cleaned) return "";
 
@@ -290,7 +294,7 @@ function formatPrecoInput(raw: string) {
 
   if (!intPart && !decPart) return "";
 
-  const intNum = intPart ? parseInt(intPart, 10).toLocaleString("pt-BR") : "0";
+  const intNum = intPart ? parseInt(intPart.slice(0, maxDigitos), 10).toLocaleString("pt-BR") : "0";
   return decPart !== "" ? `${intNum},${decPart}` : intNum;
 }
 
@@ -315,6 +319,7 @@ function parsePrecoInput(raw: string) {
 
 function formatStoredPrecoForInput(preco: number | null) {
   if (preco === null || preco === undefined) return "";
+  // Sem o corte: o banco aceita de volta o preço antigo acima do limite, e cortado ele mudaria sozinho.
   return formatPrecoInput(preco.toString());
 }
 
@@ -889,7 +894,7 @@ function NovoAnuncioForm({
       <div className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <Input placeholder="Seu nome *" value={nome} onChange={(e) => { setNome(e.target.value); setFieldErrors((p) => ({ ...p, nome: "" })); }} className={fieldErrors.nome ? "border-destructive" : ""} />
+            <Input placeholder="Seu nome *" maxLength={MAX_TEXTO_CURTO} value={nome} onChange={(e) => { setNome(e.target.value); setFieldErrors((p) => ({ ...p, nome: "" })); }} className={fieldErrors.nome ? "border-destructive" : ""} />
             {fieldErrors.nome && <p className="text-sm text-destructive mt-1">{fieldErrors.nome}</p>}
           </div>
           <div>
@@ -929,6 +934,7 @@ function NovoAnuncioForm({
             placeholder="Ex: Centro, Setor Oeste..."
             value={bairro}
             onChange={(e) => setBairro(e.target.value)}
+            maxLength={MAX_TEXTO_CURTO}
           />
           <p className="text-sm text-amber-600 dark:text-amber-400 mt-1">
             Apenas anúncios de Piracanjuba — anúncios de outras cidades poderão ser removidos.
@@ -1070,7 +1076,7 @@ function NovoAnuncioForm({
               <Input
                 placeholder="0,00"
                 value={preco}
-                onChange={(e) => { setPreco(formatPrecoInput(e.target.value)); setFieldErrors((p) => ({ ...p, preco: "" })); }}
+                onChange={(e) => { setPreco(formatPrecoInput(e.target.value, MAX_DIGITOS_PRECO)); setFieldErrors((p) => ({ ...p, preco: "" })); }}
                 type="text"
                 inputMode="numeric"
                 className={`pl-10 ${fieldErrors.preco ? "border-destructive" : ""}`}
@@ -1470,6 +1476,7 @@ function MeusAnuncioItem({
             placeholder="Título"
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
+            maxLength={MAX_TEXTO_CURTO}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -1478,6 +1485,7 @@ function MeusAnuncioItem({
                 placeholder="Ex: Centro, Setor Oeste..."
                 value={bairro}
                 onChange={(e) => setBairro(e.target.value)}
+                maxLength={MAX_TEXTO_CURTO}
               />
             </div>
             <div>
@@ -1506,6 +1514,7 @@ function MeusAnuncioItem({
               placeholder="Descrição do anúncio..."
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
+              maxLength={MAX_DESCRICAO}
               className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 min-h-[80px] resize-y"
             />
           </div>
@@ -1537,7 +1546,7 @@ function MeusAnuncioItem({
                   <Input
                     placeholder="0,00"
                     value={preco}
-                    onChange={(e) => setPreco(formatPrecoInput(e.target.value))}
+                    onChange={(e) => setPreco(formatPrecoInput(e.target.value, MAX_DIGITOS_PRECO))}
                     type="text"
                     inputMode="numeric"
                     className="pl-10"
@@ -1974,7 +1983,7 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
     user, loading: authLoading,
     signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, signOut,
   } = useAuth();
-  // Volta do login que falhou (src/app/auth/callback). Vai na tela: o site não monta o Toaster.
+  // Volta do login que falhou (src/app/auth/callback). Vai na tela: o aviso de toast() some em segundos.
   const [loginFalhou] = useState(() => new URLSearchParams(window.location.search).get("error") === "auth_failed");
   useEffect(() => {
     if (loginFalhou) window.history.replaceState(null, "", window.location.pathname);
@@ -2172,7 +2181,8 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
 
   const handleDenunciar = async (id: string) => {
     if (!confirm("Deseja denunciar este anúncio como inapropriado?")) return;
-    await supabase.rpc("denunciar_classificado", { classificado_id: id });
+    const { error } = await supabase.rpc("denunciar_classificado", { classificado_id: id });
+    if (error) return toast.error("Não foi possível registrar a denúncia. Tente de novo daqui a pouco.");
     toast.success("Denúncia registrada. Obrigado por ajudar a manter a comunidade segura.");
     queryClient.invalidateQueries({ queryKey: ["classificados"] });
   };

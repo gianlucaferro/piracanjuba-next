@@ -16,6 +16,14 @@ type Anuncio = {
   whatsapp: string | null;
 };
 
+function imagemEDestino(anuncio: Anuncio) {
+  const imagem = imagemDoPortal(anuncio.imagem_url);
+  const href =
+    linkSeguro(anuncio.link_destino) ||
+    (anuncio.whatsapp ? `https://wa.me/${anuncio.whatsapp.replace(/\D/g, "")}` : null);
+  return { imagem, href };
+}
+
 async function fetchAnunciosAtivos(): Promise<Anuncio[]> {
   const supabase = createBrowserSupabaseClient();
   const { data } = await supabase
@@ -23,8 +31,12 @@ async function fetchAnunciosAtivos(): Promise<Anuncio[]> {
     .select("id, nome_empresa, plano, imagem_url, link_destino, whatsapp")
     .eq("ativo", true)
     .order("plano", { ascending: false });
+  // Sem imagem nem destino não há o que mostrar: fora da lista, não toma a vaga de outro nem conta impressão.
+  const anuncios = ((data || []) as Anuncio[]).filter((anuncio) => {
+    const { imagem, href } = imagemEDestino(anuncio);
+    return imagem || href;
+  });
   // Sorteio fora da renderização, apenas ao carregar uma nova lista.
-  const anuncios = (data || []) as Anuncio[];
   for (let i = anuncios.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [anuncios[i], anuncios[j]] = [anuncios[j], anuncios[i]];
@@ -47,15 +59,10 @@ function AnuncioCard({ anuncio }: { anuncio: Anuncio }) {
     trackImpression(anuncio.id);
   }, [anuncio.id]);
 
-  const href =
-    linkSeguro(anuncio.link_destino) ||
-    (anuncio.whatsapp ? `https://wa.me/${anuncio.whatsapp.replace(/\D/g, "")}` : null);
-  const imagem = imagemDoPortal(anuncio.imagem_url);
+  const { imagem, href } = imagemEDestino(anuncio);
   const isDestaque = anuncio.plano === "destaque";
   // Banner que leva a uma página do próprio portal (por exemplo /anuncie) abre na mesma aba.
   const interno = !!href && (href.startsWith("/") || /^https:\/\/(www\.)?piracanjuba\.ai(\/|$)/.test(href));
-
-  if (!imagem && !href) return null;
 
   return (
     <a

@@ -82,6 +82,8 @@ for _ in 1 2; do
 done
 run_sql < "$root/supabase/rollbacks/$coletas"
 run_sql < "$root/tests/sql/cron-segredo-assertions.sql"
+# Sem versão anterior no repositório, esta função fica no ar exigindo o segredo depois da volta.
+run_sql -c "TRUNCATE public.fixture_requests; SELECT public.invoke_edge_function('sync-infraestrutura-mensal'); SELECT public.fixture_assert(count(*)=1 AND coalesce(bool_and(headers->>'x-cron-secret'='fixture-internal'),false),'a volta mantém o segredo da infraestrutura mensal') FROM public.fixture_requests;"
 run_sql < "$root/supabase/rollbacks/20261219230100_cron_envia_segredo.sql"
 igual "$antes" "$(helper)" 'a volta não restaurou a definição ou as permissões de antes'
 run_sql -c "TRUNCATE public.fixture_requests; SELECT public.invoke_edge_function('send-weekly-digest'); SELECT public.fixture_assert(count(*)=1 AND NOT bool_or(headers ? 'x-cron-secret') AND bool_and(url LIKE '%/send-weekly-digest'),'volta restaura o helper antigo') FROM public.fixture_requests;"

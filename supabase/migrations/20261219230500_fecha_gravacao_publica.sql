@@ -157,12 +157,14 @@ begin
   return interno.vaga('newsletter', 20);
 end $$;
 
--- Teto por conta de anúncios no ar; vale para publicar e para reativar.
+-- Teto por conta de anúncios no ar; vale para publicar e para reativar. A política roda antes de a linha mudar: se o
+-- anúncio já está no ar, é edição e não gasta vaga, mesmo em conta que já passava do teto.
 create or replace function interno.vaga_classificado(p_id uuid) returns boolean
 language plpgsql volatile security definer set search_path to '' as $$
 begin
   perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0));
-  if (select count(*) from public.classificados where user_id = auth.uid() and status = 'ativo' and id <> p_id) >= 30 then
+  if not exists (select from public.classificados where id = p_id and user_id = auth.uid() and status = 'ativo')
+    and (select count(*) from public.classificados where user_id = auth.uid() and status = 'ativo') >= 30 then
     raise sqlstate 'PT429' using message = 'Sua conta chegou ao limite de 30 anúncios no ar.';
   end if;
   return true;
@@ -217,15 +219,34 @@ drop policy if exists "Owner can delete classificados" on public.classificados;
 create policy "Owner can delete classificados" on public.classificados for delete to authenticated
   using (auth.uid() = user_id and status <> 'denunciado');
 
-alter table public.classificados drop constraint if exists classificados_tamanhos;
-alter table public.classificados add constraint classificados_tamanhos check (
-  char_length(nome) <= 200 and char_length(whatsapp) <= 20 and char_length(categoria) <= 50
-  and char_length(titulo) <= 200 and char_length(descricao) <= 10000 and char_length(preco_tipo) <= 20
-  and char_length(bairro) <= 200 and char_length(foto_perfil) <= 1000
-  and preco >= 0 and preco < 1e12
-  and fotos is not null and array_position(fotos, null) is null
-  and cardinality(fotos) <= 10 and char_length(array_to_string(fotos, '')) <= 5000
-);
+-- Tamanhos por gatilho, e não por CHECK: anúncio antigo acima do limite faria o CHECK parar a migration ou, sem validar,
+-- recusar o clique, a denúncia e a edição dele. Aqui ele fica como está, pode ser editado e só não cresce.
+-- Roda depois da gravação, para a política responder primeiro. O site reconhece a recusa pelo texto, igual ao do CHECK.
+create or replace function interno.classificados_tamanhos() returns trigger
+language plpgsql volatile security definer set search_path to '' as $$
+begin
+  -- Em anúncio novo, old é nulo e greatest() fica só com o limite.
+  if char_length(new.nome) > greatest(200, char_length(old.nome))
+    or char_length(new.whatsapp) > greatest(20, char_length(old.whatsapp))
+    or char_length(new.categoria) > greatest(50, char_length(old.categoria))
+    or char_length(new.titulo) > greatest(200, char_length(old.titulo))
+    or char_length(new.descricao) > greatest(10000, char_length(old.descricao))
+    or char_length(new.preco_tipo) > greatest(20, char_length(old.preco_tipo))
+    or char_length(new.bairro) > greatest(200, char_length(old.bairro))
+    or char_length(new.foto_perfil) > greatest(1000, char_length(old.foto_perfil))
+    or (new.preco is distinct from old.preco and not (new.preco >= 0 and new.preco < 1e12))
+    or new.fotos is null or array_position(new.fotos, null) is not null
+    or cardinality(new.fotos) > greatest(10, cardinality(old.fotos))
+    or char_length(array_to_string(new.fotos, '')) > greatest(5000, char_length(array_to_string(old.fotos, ''))) then
+    raise check_violation using schema = 'public', table = 'classificados', constraint = 'classificados_tamanhos',
+      message = 'new row for relation "classificados" violates check constraint "classificados_tamanhos"';
+  end if;
+  return null;
+end $$;
+drop trigger if exists classificados_tamanhos on public.classificados;
+create trigger classificados_tamanhos
+  after insert or update of nome, whatsapp, categoria, titulo, descricao, preco, preco_tipo, bairro, fotos, foto_perfil
+  on public.classificados for each row execute function interno.classificados_tamanhos();
 
 -- O clique no WhatsApp conta uma vez por origem, anúncio e hora.
 create or replace function public.increment_classificado_whatsapp(classificado_id uuid) returns void
@@ -244,24 +265,26 @@ revoke all on function public.increment_classificado_whatsapp(uuid) from public;
 grant execute on function public.increment_classificado_whatsapp(uuid) to anon, authenticated, service_role;
 
 -- 5. Denúncias: três origens diferentes em 30 dias tiram o anúncio do ar, ativo ou vendido, e saem no máximo três
--- anúncios por dia no portal. O que passa disso soma na contagem e espera o painel.
+-- anúncios por dia no portal. O que passa disso soma na contagem e espera o painel. A origem conta uma vez por anúncio
+-- dentro dos mesmos 30 dias; depois deles pode denunciar de novo.
 create or replace function public.denunciar_classificado(classificado_id uuid) returns void
 language plpgsql security definer set search_path to '' as $$
 declare
   v_id uuid := classificado_id;
   v_origem text := interno.origem('denuncia');
+  v_desde timestamptz := now() - interval '30 days';
 begin
   if v_origem is null then return; end if;
   perform pg_advisory_xact_lock(hashtext('denuncia'));
   perform from public.classificados c where c.id = v_id and c.status in ('ativo', 'vendido') for update;
   if not found or exists (select from interno.envios
-      where acao = 'denuncia' and alvo = v_id and origem = v_origem) then return; end if;
+      where acao = 'denuncia' and alvo = v_id and origem = v_origem and criado_em > v_desde) then return; end if;
   perform interno.anota('denuncia', v_origem, v_id);
   -- A contagem da coluna zera quando o painel restaura o anúncio; a das origens desconta as denúncias antigas, de
   -- quando qualquer repetição somava.
   update public.classificados c set denuncias = coalesce(c.denuncias, 0) + 1,
     status = case when coalesce(c.denuncias, 0) + 1 >= 3
-        and (select count(*) from interno.envios where acao = 'denuncia' and alvo = v_id) >= 3
+        and (select count(distinct origem) from interno.envios where acao = 'denuncia' and alvo = v_id and criado_em > v_desde) >= 3
         and (select count(*) from interno.envios where acao = 'retirada' and criado_em > now() - interval '1 day') < 3
       then 'denunciado' else c.status end
    where c.id = v_id;
@@ -280,7 +303,7 @@ create policy "Conta envia fotos classificados" on storage.objects for insert to
 
 -- PNG: navegador que não grava WebP no canvas devolve PNG, e o tipo enviado é o do arquivo.
 update storage.buckets set file_size_limit = 5242880, allowed_mime_types = array['image/webp', 'image/png'] where id = 'classificados';
-update storage.buckets set file_size_limit = 4194304, allowed_mime_types = array['image/webp', 'image/jpeg'] where id = 'historia-fotos';
+update storage.buckets set file_size_limit = 4194304, allowed_mime_types = array['image/webp', 'image/jpeg', 'image/png'] where id = 'historia-fotos';
 update storage.buckets set file_size_limit = 5242880, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp']
   where id in ('secretarios-fotos', 'temp-uploads');
 

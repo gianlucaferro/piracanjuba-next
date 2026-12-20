@@ -101,9 +101,27 @@ test("login que falha avisa na própria tela e some do endereço", () => {
   const codigo = ler("src/components/classificados/ClassificadosClient.tsx");
   assert.match(codigo, /\[loginFalhou\] = useState\(\(\) => new URLSearchParams\(window\.location\.search\)\.get\("error"\) === "auth_failed"\)/);
   assert.match(codigo, /if \(loginFalhou\) window\.history\.replaceState\(null, "", window\.location\.pathname\);/);
-  // Na tela, e não em toast: o site não monta o Toaster, e o aviso não apareceria.
+  // Na tela, e não em toast, que some em segundos.
   assert.match(codigo, /role=\{loginFalhou \? "alert" : undefined\}/);
   assert.match(codigo, /loginFalhou \? "Não foi possível entrar\. Tente de novo\." :/);
+});
+
+test("edição do anúncio devolve o preço gravado como estava, e só o digitado para no limite", () => {
+  const codigo = ler("src/components/classificados/ClassificadosClient.tsx");
+  const limite = codigo.match(/^const MAX_DIGITOS_PRECO = \d+;$/m)![0];
+  const trecho = codigo.slice(codigo.indexOf("function formatPrecoInput("), codigo.indexOf("// ===== RECUSAS DO BANCO"));
+  const digitacao = [...codigo.matchAll(/setPreco\((formatPrecoInput\(e\.target\.value.*?\))\)/g)].map(([, chamada]) => chamada);
+  assert.equal(digitacao.length, 2);
+  const escopo = vm.createContext({});
+  vm.runInContext(stripTypeScriptTypes(`${limite}\n${trecho}`), escopo);
+  const noEscopo = (expressao: string) => vm.runInContext(expressao, escopo) as unknown;
+
+  for (const preco of [0, 10.5, 1500, 999_999_999_999, 1_000_000_000_000, 2_500_000_000_000, 1_000_000_000_000.5]) {
+    assert.equal(noEscopo(`parsePrecoInput(formatStoredPrecoForInput(${preco}))`), preco);
+  }
+  for (const chamada of digitacao) {
+    assert.equal(noEscopo(`((e) => ${chamada})({ target: { value: "9999999999999" } })`), "999.999.999.999");
+  }
 });
 
 test("link de anúncio aceita só http, https e caminho interno", () => {

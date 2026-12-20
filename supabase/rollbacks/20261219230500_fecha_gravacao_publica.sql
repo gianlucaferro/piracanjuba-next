@@ -26,7 +26,8 @@ $$;
 
 -- 4. Compra e Venda.
 drop function if exists public.increment_classificado_whatsapp(uuid);
-alter table public.classificados drop constraint if exists classificados_tamanhos;
+drop trigger if exists classificados_tamanhos on public.classificados;
+drop function if exists interno.classificados_tamanhos();
 drop policy if exists "Auth insert classificados" on public.classificados;
 create policy "Auth insert classificados" on public.classificados for insert
   with check ((auth.uid() is not null) and (auth.uid() = user_id));
