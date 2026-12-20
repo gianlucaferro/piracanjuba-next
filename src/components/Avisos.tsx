@@ -6,5 +6,5 @@ import dynamic from "next/dynamic";
 const Toaster = dynamic(() => import("sonner").then((m) => m.Toaster), { ssr: false });
 
 export default function Avisos() {
-  return <Toaster position="top-center" richColors closeButton />;
+  return <Toaster position="top-center" richColors />;
 }
