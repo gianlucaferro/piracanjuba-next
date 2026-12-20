@@ -79,8 +79,8 @@ Deno.serve(async (req) => {
                 .trim()
                 .slice(0, 4000);
             }
-          }
-        }
+          } else await pdfResp.body?.cancel();
+        } else await pdfResp.body?.cancel();
       } catch (e) {
         leuDocumento = false;
         console.error("PDF fetch error:", e);

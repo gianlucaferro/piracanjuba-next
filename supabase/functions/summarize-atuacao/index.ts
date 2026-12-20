@@ -19,7 +19,10 @@ async function scrapePageContent(url: string): Promise<string> {
   });
   if (!resp.ok) throw new Error(`Failed to fetch page: ${resp.status}`);
   // A função não lê PDF: o resumo sai do registro e fica guardado, porque refazer só gastaria.
-  if (!/html/i.test(resp.headers.get("content-type") ?? "")) return "";
+  if (!/html/i.test(resp.headers.get("content-type") ?? "")) {
+    await resp.body?.cancel();
+    return "";
+  }
   const html = new TextDecoder().decode(await readLimitedBody(resp, MAX_PAGINA));
 
   // Extract main content - try to get the article/post content

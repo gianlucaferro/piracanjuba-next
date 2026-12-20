@@ -210,13 +210,19 @@ for (const [slug, tabela, coluna, corpo, registro] of [
   });
 
   test(`${slug}: documento em PDF, que a função não lê, paga um resumo só`, async () => {
+    let encerrados = 0;
+    const pdf = () => new ReadableStream({
+      pull: (fila) => fila.enqueue(new Uint8Array(1024 * 1024)),
+      cancel: () => { encerrados++; },
+    });
     const { handler, reservas } = await carregar(slug, {
       db: banco({ [tabela]: [{ id: "a", descricao: "Emenda", titulo: "Título", ...registro }] }),
       rede: (url) => url.includes("fixture.invalid/pagina")
-        ? new Response(new Uint8Array(3 * 1024 * 1024), { headers: { "content-type": "application/pdf" } }) : gemini("Resumo bom."),
+        ? new Response(pdf(), { headers: { "content-type": "application/pdf" } }) : gemini("Resumo bom."),
     });
     for (let i = 0; i < 3; i++) assert.equal((await lida(await handler(pedido(corpo)))).resumo, "Resumo bom.");
     assert.equal(reservas.length, 1);
+    assert.equal(encerrados, 1, "o download não fica aberto enquanto o resumo é gerado");
   });
 
   // A da Lei Orgânica já era mais rígida e não mudou.

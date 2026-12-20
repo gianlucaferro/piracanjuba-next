@@ -61,8 +61,10 @@ async function painel(slug, { reserva = VAGA, encerrar = { data: null, error: nu
     Request, Response, Headers, URL, TextEncoder, TextDecoder, Uint8Array, AbortSignal, atob, crypto: webcrypto,
     Deno: { env: { get: (nome) => env[nome] }, serve: (handler) => { context.handler = handler; } },
     createClient: () => client,
-    fetch: async (url) => { feito.fetch.push(String(url)); return fetcher(url); },
+    fetch: async (url) => { feito.fetch.push(String(url)); return fetcher(url, context.TypeError); },
   });
+  // Erro criado fora do contexto não é "instanceof Error" dentro dele.
+  context.TypeError = vm.runInContext("TypeError", context);
   for (const arquivo of ["_shared/admin-session-auth.ts", "_shared/ratelimit.ts", "_shared/admin-tentativas.ts", `${slug}/index.ts`]) {
     const texto = await readFile(new URL(arquivo, base), "utf8");
     const codigo = texto.replace(/^import[\s\S]*?;\n/gm, "").replace(/^export /gm, "");
@@ -348,7 +350,7 @@ for (const [nome, fetcher, status] of [
   ["sem crédito", () => new Response("", { status: 401 }), 502],
   ["limite do fornecedor", () => new Response("", { status: 429 }), 429],
   ["fornecedor fora", () => new Response("", { status: 500 }), 502],
-  ["falha de rede", (url) => { throw new TypeError(`error sending request for url (${url})`); }, 500],
+  ["falha de rede", (url, ErroDaFuncao) => { throw new ErroDaFuncao(`error sending request for url (${url})`); }, 500],
 ]) {
   test(`consulta de CPF registra só o CPF mascarado: ${nome}`, async () => {
     const { feito, chamar, escritas } = await painel("admin-cpf-consulta", { fetcher });
@@ -361,6 +363,7 @@ for (const [nome, fetcher, status] of [
     assert.match(escritas()[0].valores.justificativa, /^Conferir cadastro/);
     semCpf(escritas());
     semCpf(feito.log);
+    if (nome === "falha de rede") assert.match(escritas()[0].valores.erro_mensagem, /for url \(.*\*\*\*\.456\.789-\*\*/);
     if (nome === "encontrado") assert.equal(resposta.corpo.data.cpf, CPF); // a tela mostra o resultado
     else semCpf(resposta.corpo);
   });
