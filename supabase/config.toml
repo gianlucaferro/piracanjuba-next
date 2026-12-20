@@ -175,6 +175,9 @@ verify_jwt = false
 [functions.enrich-camara-contratos]
 verify_jwt = false
 
+[functions.enrich-processo-ia]
+verify_jwt = false
+
 [functions.enrich-contratos]
 verify_jwt = false
 
@@ -253,7 +256,7 @@ verify_jwt = false
 # Functions chamadas pelo frontend (JWT verify ON, default)
 # Mantidas como default para evitar abuso de IA paga ou admin sem auth:
 # admin-classificados, admin-login, admin-zap-read, admin-zap-update,
-# ai-search, optimize-description, suggest-category, transcribe-audio,
+# optimize-description, transcribe-audio,
 # summarize-camara-contrato, summarize-licitacao, summarize-obra, summarize-secretario,
 # import-folha-xlsx, parse-folha-md
 
@@ -273,3 +276,37 @@ verify_jwt = false
 
 [functions.descadastro-email]
 verify_jwt = true
+
+# Já publicadas assim (conferido em 2026-12-19). A proteção delas está no código, não aqui.
+[functions.backfill-atos-resumos]
+verify_jwt = false
+
+[functions.chatbot]
+verify_jwt = false
+
+[functions.summarize-camara-contrato]
+verify_jwt = false
+
+[functions.summarize-licitacao]
+verify_jwt = false
+
+[functions.summarize-obra]
+verify_jwt = false
+
+[functions.summarize-secretario]
+verify_jwt = false
+
+[functions.sync-camara-atas-pdf]
+verify_jwt = false
+
+[functions.sync-conab-precos]
+verify_jwt = false
+
+[functions.sync-detran-go]
+verify_jwt = false
+
+[functions.sync-mpgo-atuacao]
+verify_jwt = false
+
+[functions.sync-tjgo-processos]
+verify_jwt = false

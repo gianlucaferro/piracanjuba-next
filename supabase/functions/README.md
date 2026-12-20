@@ -1,13 +1,10 @@
 # Edge Functions — Piracanjuba.ai (migrado para Supabase próprio)
 
-## Status da migração
+## De onde sai a IA
 
-23 functions migradas do gateway Lovable (`ai.gateway.lovable.dev`) para Google Gemini direto:
-
-- 22 functions de chat → `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`
-- 1 function de áudio (`transcribe-audio`) → Gemini `generateContent` com `inline_data`
-
-Wrapper compartilhado em `_shared/ai.ts` centraliza a chamada e fornece `corsHeaders`, `MODELS`, `geminiChat`, `geminiChatComplete`, `geminiTranscribeAudio`, e mapeamento padronizado de erros.
+As functions saíram do gateway Lovable (`ai.gateway.lovable.dev`). Toda chamada paga de IA passa por uma de três
+saídas, que reservam o gasto antes: veja "Quem pode chamar e quanto pode gastar". `_shared/ai.ts` só guarda as peças
+comuns do chat e da transcrição (`corsHeaders`, `openrouterChat` e o mapeamento de erros).
 
 ## Secrets necessários
 
@@ -19,51 +16,42 @@ supabase secrets set GEMINI_API_KEY="$(op read 'op://Dev/Gemini API Key/credenti
 
 | Secret | Origem | Usado em |
 |---|---|---|
-| `GEMINI_API_KEY` | Google AI Studio (https://aistudio.google.com/apikey) | todas as 23 functions migradas |
+| `GEMINI_API_KEY` | Google AI Studio (https://aistudio.google.com/apikey) | `fetchGemini`, nas functions da tabela abaixo |
 | `SUPABASE_URL` | auto-injetado pelo Supabase | functions que escrevem no DB (ex: `ai-search`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | auto-injetado pelo Supabase | idem |
 
 A env var antiga `LOVABLE_API_KEY` **não é mais usada** — pode ser removida do projeto novo.
 
-## Modelos
+## Functions que chamam o Gemini direto
 
-Mapeamento dos antigos nomes (com prefixo `google/`) para os novos:
-
-| Antigo (Lovable) | Novo (Gemini direto) | Constante em `_shared/ai.ts` |
-|---|---|---|
-| `google/gemini-3-flash-preview` | `gemini-3-flash-preview` | `MODELS.flashPreview` |
-| `google/gemini-2.5-flash` | `gemini-2.5-flash` | `MODELS.flash` |
-| `google/gemini-2.5-flash-lite` | `gemini-2.5-flash-lite` | `MODELS.flashLite` |
-
-`normalizeModelName()` no wrapper remove o prefixo `google/` automaticamente — mantém compatibilidade caso uma function ainda esteja usando o nome antigo.
-
-## Functions migradas
+Modelo e preço ficam em `GEMINI_USD`, de `_shared/orcamento-ia.ts`, e modelo fora dessa lista é recusado. Desde
+2026-12-01 o Google atende o `gemini-2.5-flash` com o `gemini-3.5-flash-lite`, pelo preço dele.
 
 | Function | Modelo | Notas |
 |---|---|---|
-| `ai-search` | `gemini-3-flash-preview` | streaming SSE |
-| `analyze-contrato-risco` | `gemini-3-flash-preview` | |
-| `batch-categorize-leis` | `gemini-2.5-flash-lite` | |
-| `extract-lei-organica-pdf` | `gemini-2.5-flash` | |
+| `ai-search` | `gemini-3-flash-preview` | rotina, streaming SSE; nenhuma tela do site chama |
+| `analyze-contrato-risco` | `gemini-2.5-flash` | rotina; reserva da Claude e do OpenRouter |
+| `batch-categorize-leis` | `gemini-2.5-flash-lite` | rotina |
+| `chatbot` | `gemini-2.5-flash-lite` | só sem Claude e sem OpenRouter |
+| `enrich-processo-ia` | `gemini-2.5-flash-lite` | rotina, formato nativo |
+| `extract-lei-organica-pdf` | `gemini-2.5-flash` | rotina, PDF |
 | `optimize-description` | `gemini-2.5-flash-lite` | classificados |
-| `suggest-category` | `gemini-2.5-flash-lite` | classificados |
-| `summarize-artigo` | `gemini-3-flash-preview` | |
-| `summarize-atuacao` | `gemini-3-flash-preview` | |
-| `summarize-camara-contrato` | `gemini-2.5-flash-lite` | |
-| `summarize-contrato` | `gemini-3-flash-preview` | |
-| `summarize-decreto` | `gemini-2.5-flash-lite` | |
-| `summarize-generic` | `gemini-2.5-flash-lite` | |
+| `suggest-category` | `gemini-2.5-flash-lite` | rotina |
+| `summarize-artigo` | `gemini-2.5-flash` | |
+| `summarize-atuacao` | `gemini-2.5-flash` | |
+| `summarize-camara-contrato` | `gemini-2.5-flash-lite` | reserva da Claude e do OpenRouter |
+| `summarize-contrato` | `gemini-2.5-flash` e `gemini-2.5-flash-lite` | reserva da Claude e do OpenRouter |
+| `summarize-decreto` | `gemini-2.5-flash` e `gemini-2.5-flash-lite` | reserva da Claude e do OpenRouter |
+| `summarize-generic` | `gemini-2.5-flash` e `gemini-2.5-flash-lite` | reserva da Claude e do OpenRouter |
 | `summarize-imposto` | `gemini-2.5-flash-lite` | |
 | `summarize-lei-municipal` | `gemini-2.5-flash-lite` | |
-| `summarize-lei-organica` | `gemini-3-flash-preview` | |
-| `summarize-licitacao` | `gemini-3-flash-preview` | |
-| `summarize-obra` | `gemini-3-flash-preview` | |
+| `summarize-lei-organica` | `gemini-2.5-flash` | |
+| `summarize-licitacao` | `gemini-2.5-flash` | |
+| `summarize-obra` | `gemini-2.5-flash` | |
 | `summarize-portaria` | `gemini-2.5-flash-lite` | |
-| `summarize-secretario` | `gemini-3-flash-preview` | |
-| `summarize-servidor` | `gemini-3-flash-preview` | |
-| `sync-presenca-atas` | `gemini-2.5-flash` | |
-| `sync-presenca-centi` | `gemini-2.5-flash` | |
-| `transcribe-audio` | `gemini-2.5-flash` | reescrita; agora usa `inline_data` (Whisper não existe no Gemini) |
+| `summarize-secretario` | `gemini-2.5-flash` | |
+| `sync-presenca-atas` | `gemini-2.5-flash` | teto da rotina no cron, do público no painel |
+| `transcribe-audio` | `gemini-2.5-flash` | voz de Classificados; formato nativo, com o áudio contado antes |
 
 ## Functions ainda no Supabase do Lovable (não migradas aqui)
 
@@ -80,12 +68,51 @@ Bloqueios remanescentes Lovable nas 62: `auth-email-hook` (3 imports `@lovable.d
 ## Deploy
 
 ```bash
-# Após configurar GEMINI_API_KEY no Supabase:
-cd piracanjuba-next
-supabase link --project-ref oinweocqcptwxqsztlcl
-supabase functions deploy --no-verify-jwt   # (sem JWT mantém compatibilidade com chamadas atuais)
+supabase functions deploy <nome-da-função> --project-ref oinweocqcptwxqsztlcl
 ```
+
+Publicar uma função por vez, sem `--no-verify-jwt`: quem decide isso é o `supabase/config.toml`.
+
+## Quem pode chamar e quanto pode gastar
+
+A chave anon vai no JavaScript do site, então qualquer pessoa a tem. `verify_jwt` não protege nada sozinho.
+
+- **Rotina ou coleta:** `exigirRotina(req, corsHeaders)` de `_shared/service-role-auth.ts` na primeira linha do
+  handler. O cron manda o segredo pelos helpers `invoke_edge_function_secure` (lista própria) e
+  `invoke_edge_function` (só as rotinas da lista da migration `20261219230100`).
+- **Função pública com custo:** recebe só o id do registro, nunca texto, URL ou valor para o prompt. O corpo é lido
+  com `readAdminActionBody`/`readLimitedBody`, e o `aiGuard` vem antes de qualquer download ou geração.
+- **IA paga:** só por uma destas três saídas. Cada uma reserva em dólar o máximo que a chamada pode custar, não chama
+  com o teto atingido e troca a reserva pelo gasto real da resposta:
+  - Anthropic: `_shared/claude.ts`;
+  - OpenRouter: `fetchOpenRouter`, de `_shared/orcamento-ia.ts`;
+  - Gemini: `fetchGemini`, de `_shared/orcamento-ia.ts`. Devolve 402 com o teto atingido, 413 com texto ou áudio
+    demais e 400 com modelo sem preço. `rotina: true` só em função que exige o segredo do cron.
+- **Consulta de placa:** paga por consulta, chama `reservarGasto` antes do fornecedor.
+
+Tetos em dólar, por escopo. O público e a rotina são separados para um abuso no site não parar as coletas:
+
+| Escopo | Dia | Mês |
+|---|---|---|
+| `anthropic:publico` | 2 | 20 |
+| `anthropic:rotina` | 5 | 60 |
+| `openrouter:publico` | 1 | 10 |
+| `openrouter:rotina` | 1 | 15 |
+| `gemini:publico` | 0,50 | 5 |
+| `gemini:rotina` | 1 | 15 |
+| `placas:publico` | 3 | 30 |
+
+Onde fica cada coisa no banco:
+
+- `ai_gasto_tetos`: os tetos acima. Muda por `UPDATE`, sem deploy; o valor do banco é o que vale.
+- `ai_gasto_diario`: gasto, pedidos e bloqueios por dia, escopo e função.
+- `ai_gasto_reservas`: reservas ainda sem o gasto real. O acerto apaga a linha. Erro HTTP do provedor acerta em zero;
+  em prazo estourado ou queda de rede a linha fica, porque a chamada pode ter sido cobrada.
+- `ai_gasto_avisos`: avisos já enviados ao operador, um de teto perto e um de bloqueio por dia e escopo.
+
+O teste `tests/funcoes-protegidas.test.ts` cobra essas regras e falha quando aparece função nova sem dono.
 
 ## Rollback
 
-Se algo der errado, basta apontar `LOVABLE_API_KEY` de volta no projeto antigo (`uulpqmylqnonbxozdbtb`) — as functions antigas continuam intactas no repositório `gianlucaferro/piracanjuba` (Lovable).
+Republicar a função a partir do commit anterior. Se a mudança veio com migration, voltar primeiro o site, depois as
+funções e só então rodar o arquivo de mesmo nome em `supabase/rollbacks/`.

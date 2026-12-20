@@ -65,9 +65,10 @@ async function load(slug, client) {
     createClient: () => client,
     buildBenefitContextRows: () => [],
     safeSourceUrl,
-    fetch: async (_url, options) => {
+    exigirRotina: () => null,
+    fetchGemini: async (_fn, _modelo, corpo) => {
       // Intercepta a etapa de envio: nenhum socket ou provedor de IA é chamado.
-      prompts.push(JSON.parse(options.body).messages[0].content);
+      prompts.push(corpo.messages[0].content);
       return new Response("simulado", { status: 200 });
     },
   };

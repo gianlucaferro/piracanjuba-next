@@ -1,6 +1,12 @@
 // Helpers reutilizaveis do FireCrawl para edge functions
 // Docs: https://docs.firecrawl.dev/
 
+/** Quantidade pedida na URL da coleta, entre 1 e 10: cada resultado é uma leitura paga. */
+export function limiteColeta(valor: string | null, padrao: number): number {
+  const numero = Number.parseInt(valor ?? "", 10);
+  return numero >= 1 ? Math.min(numero, 10) : padrao;
+}
+
 const FIRECRAWL_BASE = "https://api.firecrawl.dev/v1";
 
 export interface FirecrawlScrapeOptions {

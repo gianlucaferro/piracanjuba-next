@@ -54,6 +54,38 @@ type Classificado = {
   foto_perfil: string | null;
 };
 
+// ===== GRAVAÇÃO DE VOZ =====
+
+// A 32 kbit/s a fala segue clara, e 4 minutos dão 0,96 MB. Sem taxa fixa, há navegador que grava a 128.
+const GRAVACAO: MediaRecorderOptions = { mimeType: "audio/webm", audioBitsPerSecond: 32_000 };
+const MAX_GRAVACAO_MS = 4 * 60_000;
+
+/** Grava até o limite: um microfone esquecido ligado viraria um áudio que a transcrição recusa. */
+function iniciarGravacao(gravador: MediaRecorder) {
+  const limite = setTimeout(() => {
+    toast.info("A gravação parou no limite de 4 minutos.");
+    gravador.stop();
+  }, MAX_GRAVACAO_MS);
+  gravador.addEventListener("stop", () => clearTimeout(limite));
+  gravador.start();
+}
+
+/** Formulário fechado com o microfone ligado: solta o microfone e não manda o áudio para transcrever. */
+function descartarGravacao(gravador: MediaRecorder | null) {
+  if (!gravador || gravador.state === "inactive") return;
+  gravador.onstop = null;
+  gravador.stop();
+  gravador.stream.getTracks().forEach((trilha) => trilha.stop());
+}
+
+/** A mensagem que a função mandou. A do cliente do Supabase é em inglês e igual para qualquer recusa. */
+async function erroDaFuncao(erro: unknown, padrao: string): Promise<string> {
+  const resposta = (erro as { context?: unknown } | null)?.context;
+  if (!(resposta instanceof Response)) return padrao;
+  const corpo = await resposta.json().catch(() => null);
+  return typeof corpo?.error === "string" ? corpo.error : padrao;
+}
+
 // ===== CONSTANTS =====
 
 const CATEGORIAS = [
@@ -798,6 +830,7 @@ function NovoAnuncioForm({
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  useEffect(() => () => descartarGravacao(mediaRecorderRef.current), []);
 
   const toggleMic = async () => {
     if (recording && mediaRecorderRef.current) {
@@ -808,7 +841,7 @@ function NovoAnuncioForm({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      const mediaRecorder = new MediaRecorder(stream, GRAVACAO);
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
 
@@ -817,6 +850,7 @@ function NovoAnuncioForm({
       };
 
       mediaRecorder.onstop = async () => {
+        setRecording(false);
         stream.getTracks().forEach((t) => t.stop());
         const audioBlob = new Blob(chunksRef.current, { type: "audio/webm" });
         if (audioBlob.size < 100) return;
@@ -835,13 +869,13 @@ function NovoAnuncioForm({
             toast.success("Áudio transcrito!");
           }
         } catch (e: unknown) {
-          toast.error(getErrorMessage(e, "Erro ao transcrever áudio."));
+          toast.error(await erroDaFuncao(e, "Erro ao transcrever áudio."));
         } finally {
           setTranscribing(false);
         }
       };
 
-      mediaRecorder.start();
+      iniciarGravacao(mediaRecorder);
       setRecording(true);
       toast.info("Gravando... Clique novamente para parar.");
     } catch {
@@ -2180,6 +2214,7 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
   const [buscaTranscribing, setBuscaTranscribing] = useState(false);
   const buscaMediaRef = useRef<MediaRecorder | null>(null);
   const buscaChunksRef = useRef<Blob[]>([]);
+  useEffect(() => () => descartarGravacao(buscaMediaRef.current), []);
   const [uploadingProfilePhoto, setUploadingProfilePhoto] = useState(false);
   const profileBarInputRef = useRef<HTMLInputElement>(null);
 
@@ -2259,11 +2294,12 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      const mr = new MediaRecorder(stream, GRAVACAO);
       buscaMediaRef.current = mr;
       buscaChunksRef.current = [];
       mr.ondataavailable = (e) => { if (e.data.size > 0) buscaChunksRef.current.push(e.data); };
       mr.onstop = async () => {
+        setBuscaRecording(false);
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(buscaChunksRef.current, { type: "audio/webm" });
         if (blob.size < 100) return;
@@ -2274,10 +2310,10 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
           const { data: res, error } = await supabase.functions.invoke("transcribe-audio", { body: formData });
           if (error) throw error;
           if (res?.text) { setBusca(res.text); setVisibleCount(PAGE_SIZE); toast.success("Busca por voz aplicada!"); }
-        } catch { toast.error("Erro na busca por voz."); }
+        } catch (e: unknown) { toast.error(await erroDaFuncao(e, "Erro na busca por voz.")); }
         finally { setBuscaTranscribing(false); }
       };
-      mr.start();
+      iniciarGravacao(mr);
       setBuscaRecording(true);
       toast.info("Fale o que deseja buscar...");
     } catch { toast.error("Não foi possível acessar o microfone."); }

@@ -60,8 +60,7 @@ export default function DespesasTab() {
   }, [despesas]);
 
   const handleClick = (d: CamaraDespesa) => {
-    const conteudo = `- Credor: ${d.credor || "não informado"}\n- Descrição: ${d.descricao || "não informada"}\n- Elemento: ${d.elemento || "não informado"}\n- Valor: ${d.valor ? formatCurrency(d.valor) : "não informado"}\n- Data pagamento: ${d.data_pagamento || "não informada"}\n- Ano: ${ano}`;
-    requestSummary(d.id, "Despesa da Câmara", conteudo, `Despesa — ${d.credor || "Sem credor"}`);
+    requestSummary("despesa_camara", d.id, `Despesa - ${d.credor || "Sem credor"}`);
   };
 
   const handleExportCSV = () => {

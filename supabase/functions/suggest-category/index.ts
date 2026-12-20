@@ -1,4 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,6 +39,8 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   try {
     const { name } = await req.json();
@@ -53,20 +57,11 @@ serve(async (req) => {
       });
     }
 
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${GEMINI_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "gemini-2.5-flash-lite",
-          messages: [
-            {
-              role: "system",
-              content: `Você é um classificador de negócios de uma cidade pequena brasileira. Dado o nome de um estabelecimento comercial, retorne APENAS o nome exato de uma das categorias abaixo que melhor se encaixa. Se não tiver certeza, retorne "null" (sem aspas).
+    const response = await fetchGemini("suggest-category", "gemini-2.5-flash-lite", {
+      messages: [
+        {
+          role: "system",
+          content: `Você é um classificador de negócios de uma cidade pequena brasileira. Dado o nome de um estabelecimento comercial, retorne APENAS o nome exato de uma das categorias abaixo que melhor se encaixa. Se não tiver certeza, retorne "null" (sem aspas).
 
 Categorias válidas:
 ${CATEGORIES.join("\n")}
@@ -96,16 +91,14 @@ Regras:
 - Pintores, entregas, terraplanagem, escavações, taxistas, eletricistas → Serviços Gerais
 - Eletrônica, informática, celulares, operadoras → Tecnologia
 - Responda APENAS o nome da categoria ou null. Nada mais.`,
-            },
-            {
-              role: "user",
-              content: name.trim(),
-            },
-          ],
-          max_tokens: 30,
-        }),
-      }
-    );
+        },
+        {
+          role: "user",
+          content: name.trim(),
+        },
+      ],
+      max_tokens: 30,
+    }, { rotina: true });
 
     if (!response.ok) {
       return new Response(JSON.stringify({ category: null }), {

@@ -68,6 +68,12 @@ type Portaria = Database["public"]["Tables"]["portarias"]["Row"];
 type LeiMunicipal = Database["public"]["Tables"]["leis_municipais"]["Row"];
 type SyncLog = Database["public"]["Tables"]["sync_log"]["Row"];
 
+/** Em erro HTTP, o corpo da resposta vem em `error.context`. Null: a função nem respondeu. */
+async function lerErroDaFuncao(erro: unknown): Promise<{ error?: string; error_code?: string } | null> {
+  const contexto = (erro as { context?: unknown } | null)?.context;
+  return contexto instanceof Response ? await contexto.json().catch(() => ({})) : null;
+}
+
 /**
  * Foto de pessoa com fallback gracioso: se a URL for nula OU falhar ao carregar,
  * mostra o ícone de pessoa em vez de deixar uma caixa vazia.
@@ -517,12 +523,7 @@ function GastosTab() {
               <p className="text-sm text-muted-foreground">{dataCurta(d.data)}</p>
               <button
                 onClick={() =>
-                  requestSummary(
-                    d.id,
-                    "Despesa da Prefeitura",
-                    `- Favorecido: ${d.favorecido || "não informado"}\n- Descrição: ${d.descricao || "não informada"}\n- Data: ${dataCurta(d.data) ?? "não informada"}\n- Valor: ${d.valor != null ? formatCurrency(d.valor) : "não informado"}`,
-                    `Despesa - ${d.favorecido || "Sem favorecido"}`,
-                  )
+                  requestSummary("despesa_prefeitura", d.id, `Despesa - ${d.favorecido || "Sem favorecido"}`)
                 }
                 className="text-xs text-primary/70 hover:text-primary flex items-center gap-1 mt-1"
               >
@@ -664,40 +665,21 @@ function ContratosTab({ ativo }: { ativo: boolean }) {
     return () => { cancelled = true; };
   }, [data, aditivosReady, loteServidor, aditivos, cnpjData, aditivosPorContrato, gruposIndex]);
 
-  const fetchResumoContrato = async (c: Contrato, forceRefresh = false) => {
+  const fetchResumoContrato = async (c: Contrato) => {
     setResumo(null);
     setResumoError(null);
     setLoadingResumo(true);
 
-    const isOutlier = suspeitos.has(c.id);
-    let outlierContext = "";
-    if (isOutlier && data) {
-      const values = data.map(ct => ct.valor).filter((v): v is number => v !== null && v > 0).sort((a, b) => a - b);
-      const mid = Math.floor(values.length / 2);
-      const median = values.length % 2 === 0 ? (values[mid - 1] + values[mid]) / 2 : values[mid];
-      const medianFormatted = median.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-      const ratio = c.valor ? (c.valor / median).toFixed(1) : "N/A";
-      outlierContext = `A mediana dos contratos é ${medianFormatted}. Este contrato tem valor ${ratio}x acima da mediana. Total de contratos analisados: ${values.length}.`;
-    }
-
     try {
       const { data: respData, error } = await supabase.functions.invoke("summarize-contrato", {
-        body: {
-          contrato_id: c.id,
-          is_outlier: isOutlier,
-          outlier_context: outlierContext,
-          force_refresh: forceRefresh,
-        },
+        body: { contrato_id: c.id },
       });
-      // Edge function pode retornar { error, error_code } no body em vez de throw
-      const body = (respData ?? (error as { context?: { body?: Record<string, unknown> } })?.context?.body) as
-        | { resumo?: string; error?: string; error_code?: string; cached?: boolean }
-        | undefined;
+      const body: { resumo?: string; error?: string; error_code?: string } | null = respData ?? (await lerErroDaFuncao(error));
       if (body?.resumo) {
         setResumo(body.resumo);
         setResumoError(null);
-      } else if (body?.error_code) {
-        setResumoError({ code: body.error_code, message: body.error ?? "Não foi possível gerar o resumo." });
+      } else if (body) {
+        setResumoError({ code: body.error_code ?? "unknown", message: body.error ?? "Não foi possível gerar o resumo no momento." });
       } else if (error) {
         setResumoError({
           code: "network",
@@ -974,7 +956,7 @@ function ContratosTab({ ativo }: { ativo: boolean }) {
                   {selectedContrato && (
                     <button
                       type="button"
-                      onClick={() => fetchResumoContrato(selectedContrato, true)}
+                      onClick={() => fetchResumoContrato(selectedContrato)}
                       className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
                       disabled={loadingResumo}
                     >
@@ -2074,7 +2056,8 @@ function DecretosTab() {
       setResumoCache((prev) => ({ ...prev, [decreto.id]: data?.resumo || "Não foi possível gerar o resumo." }));
     } catch (e) {
       console.error(e);
-      setResumoCache((prev) => ({ ...prev, [decreto.id]: "Erro ao gerar resumo." }));
+      const recusa = await lerErroDaFuncao(e);
+      setResumoCache((prev) => ({ ...prev, [decreto.id]: recusa?.error ?? "Erro ao gerar resumo." }));
     } finally { setLoadingResumo(null); }
   };
 

@@ -170,7 +170,7 @@ export async function lerPresenca(
   const conferidos = await exemplos();
   // PDF que a biblioteca não abre segue como veio.
   const folha = await enquadrarFolha(pdfBase64).catch(() => pdfBase64);
-  const resposta = await ler({ fn, prompt: PROMPT, pdfBase64: folha, schema: SCHEMA, effort: "medium", exemplos: conferidos });
+  const resposta = await ler({ fn, prompt: PROMPT, pdfBase64: folha, schema: SCHEMA, effort: "medium", exemplos: conferidos, rotina: true });
   if (!resposta) return null;
   const { linhas, titulo_na_folha, data_na_folha } = JSON.parse(resposta) as {
     linhas: Array<{ nome: string; assinou: boolean }>;

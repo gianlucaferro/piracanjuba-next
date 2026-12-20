@@ -42,8 +42,7 @@ export function ProjetosContent() {
   }, [projetos, search, statusFilter, origemFilter]);
 
   const handleProjetoClick = (p: Projeto) => {
-    const conteudo = `- Tipo: ${p.tipo}\n- Número: ${p.numero}/${p.ano}\n- Autor: ${p.autor_texto}\n- Origem: ${p.origem}\n- Status: ${p.status}\n- Data: ${p.data}\n- Ementa: ${p.ementa}${p.resumo_simples ? `\n- Resumo existente: ${p.resumo_simples}` : ""}`;
-    requestSummary(p.id, "Projeto de Lei", conteudo, `${p.tipo} nº ${p.numero}/${p.ano}`);
+    requestSummary("projeto", p.id, `${p.tipo} nº ${p.numero}/${p.ano}`);
   };
 
   return (

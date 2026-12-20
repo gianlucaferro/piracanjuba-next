@@ -234,10 +234,9 @@ function AtuacaoParlamentarPage({ embutido = false }: { embutido?: boolean }) {
     try {
       if (item.source === "atuacao") {
         if (item.id.startsWith("centi-")) {
-          // Centi-sourced item: use generic summarizer
-          const conteudo = `- Tipo: ${item.tipo}\n- Número: ${item.numero}/${item.ano}\n- Data: ${item.data}\n- Descrição: ${item.descricao}\n- Autor: ${item.autor_texto}`;
+          // Item do Centi: vem de camara_atos, com o prefixo posto em src/data/api.ts
           const { data, error } = await supabase.functions.invoke("summarize-generic", {
-            body: { tipo: item.tipo, conteudo },
+            body: { origem: "ato_camara", id: item.id.slice("centi-".length) },
           });
           if (error) throw error;
           setResumo(data?.resumo || data?.error || "Não foi possível gerar o resumo.");

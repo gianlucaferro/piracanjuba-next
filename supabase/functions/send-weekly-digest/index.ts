@@ -1,5 +1,16 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
+
+// O cadastro de inscritos é público: o teto limita o estrago de uma lista inflada.
+const MAX_ENVIOS = 200;
+const DIA = 24 * 60 * 60 * 1000;
+
+/** Segunda-feira da semana resumida, em UTC: a mesma em toda execução da semana, para o índice único do registro valer. */
+function semanaResumida(agora: Date): string {
+  const hoje = Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate());
+  return new Date(hoje - ((agora.getUTCDay() + 6) % 7 + 7) * DIA).toISOString();
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,6 +22,8 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
   const EMAIL_FROM = Deno.env.get("EMAIL_FROM") ?? "Piracanjuba.AI <contato@piracanjuba.ai>";
@@ -184,7 +197,8 @@ serve(async (req) => {
     const { data: subscribers, error: subError } = await supabase
       .from("subscriptions")
       .select("id, email")
-      .eq("is_paused", false);
+      .eq("is_paused", false)
+      .order("created_at");
 
     if (subError) throw subError;
 
@@ -195,18 +209,47 @@ serve(async (req) => {
       });
     }
 
-    console.log(`Sending digest to ${subscribers.length} subscriber(s)...`);
+    // Quem recebeu há menos de 6 dias sai da fila. Entre execuções simultâneas, quem decide é a reserva abaixo.
+    const { data: recentes, error: logError } = await supabase
+      .from("email_digest_log")
+      .select("subscription_id")
+      .neq("status", "error")
+      .gte("sent_at", new Date(now.getTime() - 6 * DIA).toISOString());
+    if (logError) throw logError;
+    const jaReceberam = new Set((recentes ?? []).map((linha) => linha.subscription_id));
+    const naFila = subscribers.filter((sub) => !jaReceberam.has(sub.id));
+    const pendentes = naFila.slice(0, MAX_ENVIOS);
+    const semEnvio = naFila.length - pendentes.length;
+    if (semEnvio) console.error(`Resumo semanal: ${semEnvio} inscrito(s) acima do teto de ${MAX_ENVIOS} ficaram sem envio`);
+
+    console.log(`Enviando o resumo a ${pendentes.length} de ${subscribers.length} inscrito(s)`);
 
     let sentCount = 0;
     let errorCount = 0;
+    const semana = semanaResumida(now);
+    for (const sub of pendentes) {
+      // Reserva antes de enviar: o índice único do registro só aceita uma linha por inscrito e semana.
+      const { data: reserva, error: reservaError } = await supabase
+        .from("email_digest_log")
+        .insert({ subscription_id: sub.id, period_start: semana, period_end: periodEnd, status: "sending" })
+        .select("id")
+        .single();
+      if (reservaError?.code === "23505") continue;
+      if (reservaError) {
+        console.error(`Sem registro de envio para o inscrito ${sub.id}: ${reservaError.code}`);
+        errorCount++;
+        continue;
+      }
 
-    for (const sub of subscribers) {
+      let falha = "";
       try {
         const res = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${RESEND_API_KEY}`,
+            // Se a resposta se perder depois do aceite, a nova tentativa em 24 horas não manda outro.
+            "Idempotency-Key": `resumo-semanal/${sub.id}/${semana}`,
           },
           body: JSON.stringify({
             from: EMAIL_FROM,
@@ -216,31 +259,22 @@ serve(async (req) => {
           }),
         });
 
-        const resData = await res.json();
-
-        if (!res.ok) {
-          console.error(`Failed to send to ${sub.email}:`, resData);
-          errorCount++;
-          await supabase.from("email_digest_log").insert({
-            subscription_id: sub.id,
-            period_start: periodStart,
-            period_end: periodEnd,
-            status: "error",
-            error_message: JSON.stringify(resData),
-          });
-        } else {
-          sentCount++;
-          await supabase.from("email_digest_log").insert({
-            subscription_id: sub.id,
-            period_start: periodStart,
-            period_end: periodEnd,
-            status: "sent",
-          });
-        }
+        if (!res.ok) falha = `HTTP ${res.status}: ${(await res.text()).slice(0, 500)}`;
       } catch (err) {
-        console.error(`Error sending to ${sub.email}:`, err);
-        errorCount++;
+        falha = err instanceof Error ? err.name : "erro";
       }
+      if (falha) {
+        console.error(`Falha no envio ao inscrito ${sub.id}: ${falha.slice(0, 8)}`);
+        errorCount++;
+      } else {
+        sentCount++;
+      }
+      // `error` libera a semana para a próxima execução tentar de novo.
+      const { error: registroError } = await supabase
+        .from("email_digest_log")
+        .update(falha ? { status: "error", error_message: falha } : { status: "sent" })
+        .eq("id", reserva.id);
+      if (registroError) console.error(`Registro de envio do inscrito ${sub.id} não foi atualizado`);
     }
 
     console.log(`Digest complete: ${sentCount} sent, ${errorCount} errors`);
@@ -251,6 +285,7 @@ serve(async (req) => {
         total_subscribers: subscribers.length,
         sent: sentCount,
         errors: errorCount,
+        sem_envio: semEnvio,
         novidades: totalNovidades,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -258,7 +293,7 @@ serve(async (req) => {
   } catch (error) {
     console.error("Digest error:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

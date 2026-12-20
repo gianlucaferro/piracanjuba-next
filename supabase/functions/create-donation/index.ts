@@ -1,4 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { origemDeRetorno } from "../_shared/doacao.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0?target=denonext";
 
 const corsHeaders = {
@@ -18,21 +20,21 @@ serve(async (req) => {
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2023-10-16" });
 
-    const { amount, mode } = await req.json();
+    const { amount, mode } = await readAdminActionBody(req, 1_024);
 
     // Validate amount (minimum R$2.00 = 200 centavos)
     const amountCents = Math.round(Number(amount) * 100);
     if (!amountCents || amountCents < 200 || amountCents > 1000000) {
-      throw new Error("Valor inválido. Mínimo R$2,00, máximo R$10.000,00.");
+      return new Response(JSON.stringify({ error: "Valor inválido. Mínimo R$2,00, máximo R$10.000,00." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      });
     }
 
     // Validate mode
     const paymentMode = mode === "subscription" ? "subscription" : "payment";
 
-    const origin =
-      req.headers.get("origin") ||
-      Deno.env.get("SITE_URL") ||
-      "https://piracanjuba.ai";
+    const origin = origemDeRetorno(req.headers.get("origin"));
 
     const lineItem: Stripe.Checkout.SessionCreateParams.LineItem = {
       price_data: {
@@ -70,7 +72,7 @@ serve(async (req) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro desconhecido";
     console.error("[CREATE-DONATION] Error:", message);
-    return new Response(JSON.stringify({ error: message }), {
+    return new Response(JSON.stringify({ error: "Não foi possível iniciar o pagamento. Tente novamente." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });

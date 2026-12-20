@@ -1,12 +1,10 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
-import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { aiGuard, clientIp, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import {
   corsHeaders,
-  geminiChat,
   openrouterChat,
   hasOpenRouter,
-  MODELS,
   GeminiUpstreamError,
   geminiErrorToResponse,
   jsonError,
@@ -14,6 +12,7 @@ import {
 import { buildBenefitContextRows } from "../_shared/beneficios-context.ts";
 import { artigosCitadosNaPergunta, linhasDosArtigosCitados, rotuloArtigoLeiOrganica } from "../_shared/lei-organica.ts";
 import { claudeChatStream } from "../_shared/claude.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 import { normalizeChatSources, recordPeriods, safeSourceUrl, streamWithSources, type ChatSource } from "../_shared/chatbot-sources.ts";
 
 // Chatbot público do Piracanjuba.ai.
@@ -692,8 +691,7 @@ Deno.serve(async (req) => {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     // Rate limit por IP (janela de 60s) + log de uso.
-    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "0.0.0.0";
-    const ipHash = await hashIp(ip);
+    const ipHash = await hashIp(clientIp(req));
     const since = new Date(Date.now() - 60_000).toISOString();
     const { count, error: rateError } = await sb
       .from("chatbot_consultas")
@@ -741,8 +739,8 @@ ${contexto}`;
     // Reserva: OpenRouter (Gemini direto satura no free-tier e devolve 429), com o modelo
     // barato travado dentro de openrouterChat.
     const resp = hasOpenRouter()
-      ? await openrouterChat({ messages, temperature: 0.3, maxTokens: 4_096, stream: true })
-      : await geminiChat({ model: MODELS.flashLite, messages, temperature: 0.3, maxTokens: 4_096, stream: true });
+      ? await openrouterChat({ fn: "chatbot", messages, temperature: 0.3, maxTokens: 4_096, stream: true })
+      : await fetchGemini("chatbot", "gemini-2.5-flash-lite", { messages, temperature: 0.3, max_tokens: 4_096, stream: true });
     if (!resp.ok) {
       return geminiErrorToResponse(new GeminiUpstreamError(resp.status, await resp.text()));
     }

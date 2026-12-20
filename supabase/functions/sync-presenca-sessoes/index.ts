@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hasClaude } from "../_shared/claude.ts";
+import { baixarPdfOficial } from "../_shared/pdf-oficial.ts";
 import {
   conferirFolha,
   lerPresenca,
@@ -8,6 +9,7 @@ import {
   sessoesPendentes,
   type VereadorCadastro,
 } from "../_shared/presenca-folha.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -39,13 +41,6 @@ function toIsoDate(d: string | null): string | null {
   const m = d.match(/(\d{2})\/(\d{2})\/(\d{4})/);
   if (m) return `${m[3]}-${m[2]}-${m[1]}`;
   return null;
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let bin = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  return btoa(bin);
 }
 
 interface Sessao {
@@ -84,21 +79,10 @@ async function scrapeSessoes(tipoCodigo: number): Promise<Sessao[]> {
   return out;
 }
 
-async function baixarPdfBase64(url: string): Promise<string | null> {
-  try {
-    const resp = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(25000) });
-    if (!resp.ok) return null;
-    const buf = new Uint8Array(await resp.arrayBuffer());
-    if (buf.length < 100 || buf.length > 15_000_000) return null;
-    if (!new TextDecoder("latin1").decode(buf.subarray(0, 5)).startsWith("%PDF")) return null;
-    return toBase64(buf);
-  } catch (_e) {
-    return null;
-  }
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json().catch(() => ({}));
@@ -164,13 +148,13 @@ Deno.serve(async (req) => {
 
     for (const sessao of pendentes) {
       try {
-        const b64 = await baixarPdfBase64(sessao.documento_url!);
-        if (!b64) {
-          errors.push(`PDF nao baixou: ${sessao.titulo.slice(0, 40)}`);
-          continue;
-        }
+        const pdf = await baixarPdfOficial(sessao.documento_url!, {
+          timeoutMs: 25_000, // o portal oscila, e a rotina pode esperar mais que o visitante
+          aoRecusar: (motivo) => errors.push(`PDF nao baixou (${motivo}): ${sessao.titulo.slice(0, 40)}`),
+        });
+        if (!pdf) continue;
         // Falha ou leitura incompleta deixa a sessão pendente para a próxima rodada.
-        const lida = await lerPresenca(b64);
+        const lida = await lerPresenca(pdf.base64);
         if (!lida) {
           errors.push(`IA sem dados: ${sessao.titulo.slice(0, 40)}`);
           continue;

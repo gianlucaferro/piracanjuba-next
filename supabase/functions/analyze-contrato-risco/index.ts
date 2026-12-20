@@ -1,8 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hasCronOrServiceRoleAuth } from "../_shared/service-role-auth.ts";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
-import { aiGuard } from "../_shared/ratelimit.ts";
 import { CLAUDE_MODEL, claudeText, hasClaude } from "../_shared/claude.ts";
+import { fetchGemini, fetchOpenRouter, OPENROUTER_MODEL } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -95,11 +95,6 @@ Deno.serve(async (req) => {
     // delay curto) e, sem OPENROUTER_API_KEY, Gemini. body.provider="gemini" força o free tier.
     const useClaude = body?.provider !== "gemini" && hasClaude();
     const useOR = body?.provider !== "gemini" && Deno.env.get("OPENROUTER_API_KEY");
-    const aiUrl = useOR
-      ? "https://openrouter.ai/api/v1/chat/completions"
-      : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-    const aiKey = useOR ? Deno.env.get("OPENROUTER_API_KEY")! : lovableKey;
-    const aiModel = useOR ? "google/gemini-2.5-flash-lite" : "gemini-2.5-flash";
     const reservaDelayMs = useOR ? 300 : 4500; // o Gemini gratuito aceita ~13 pedidos por minuto
 
     // 1. Fetch contracts that haven't been analyzed yet (or all if force)
@@ -251,57 +246,45 @@ ${contratoAditivos.length > 0 ? `- Aditivos: ${contratoAditivos.length} termos, 
 
 NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falsos negativos neste contexto.`;
 
-        const guard = await aiGuard(supabase, req, "analyze-contrato-risco");
-        if (!guard.allowed) {
-          stoppedReason = guard.reason ?? "unavailable";
-          errors.push(guard.reason === "unavailable" ? "Quota de IA temporariamente indisponível." : "Limite de IA atingido.");
-          break;
-        }
+        // Sem aiGuard: a quota dele é dos visitantes. Aqui o limite é o teto de gasto da rotina.
         const claude = useClaude
-          ? await claudeText({ fn: "analyze-contrato-risco", prompt, schema: RISCO_SCHEMA, effort: "medium", timeoutMs: 25_000 })
+          ? await claudeText({ fn: "analyze-contrato-risco", prompt, schema: RISCO_SCHEMA, effort: "medium", timeoutMs: 25_000, rotina: true })
           : null;
         let classificacao = claude;
         if (!classificacao) {
-          const aiResponse = await fetch(aiUrl, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${aiKey}`,
-              "Content-Type": "application/json",
-              ...(useOR ? { "HTTP-Referer": "https://piracanjuba.ai", "X-Title": "Piracanjuba.ai" } : {}),
-            },
-            body: JSON.stringify({
-              model: aiModel,
-              max_tokens: 4_096,
-              messages: [
-                { role: "system", content: "Você é um analista de contratos públicos. Responda sempre usando a função fornecida." },
-                { role: "user", content: prompt },
-              ],
-              tools: [
-                {
-                  type: "function",
-                  function: {
-                    name: "classificar_risco",
-                    description: "Classifica o risco de irregularidade de um contrato público.",
-                    parameters: RISCO_SCHEMA,
-                  },
+          const pedido = {
+            max_tokens: 4_096,
+            messages: [
+              { role: "system", content: "Você é um analista de contratos públicos. Responda sempre usando a função fornecida." },
+              { role: "user", content: prompt },
+            ],
+            tools: [
+              {
+                type: "function",
+                function: {
+                  name: "classificar_risco",
+                  description: "Classifica o risco de irregularidade de um contrato público.",
+                  parameters: RISCO_SCHEMA,
                 },
-              ],
-              tool_choice: { type: "function", function: { name: "classificar_risco" } },
-              // Trava de custo: no OpenRouter, nao cai pra outro provider/modelo mais caro.
-              ...(useOR ? { provider: { allow_fallbacks: false } } : {}),
-            }),
-            signal: AbortSignal.timeout(60_000),
-          });
+              },
+            ],
+            tool_choice: { type: "function", function: { name: "classificar_risco" } },
+          };
+          const aiResponse = useOR
+            ? await fetchOpenRouter("analyze-contrato-risco", pedido, { rotina: true })
+            : await fetchGemini("analyze-contrato-risco", "gemini-2.5-flash", pedido, { rotina: true });
 
           if (!aiResponse.ok) {
             const errText = await aiResponse.text();
             if (aiResponse.status === 429) {
               console.warn("Rate limited, stopping batch.");
               errors.push("Rate limited pela API de IA. Tente novamente em alguns minutos.");
+              stoppedReason = "rate";
               break;
             }
             if (aiResponse.status === 402) {
-              errors.push("Créditos de IA insuficientes.");
+              errors.push("Créditos de IA insuficientes ou teto de gasto atingido.");
+              stoppedReason = "budget";
               break;
             }
             errors.push(`AI error ${aiResponse.status}: ${errText.slice(0, 200)}`);
@@ -333,7 +316,7 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
             risco_alto: riscoAlto,
             score: result.score || 0,
             fatores: result.fatores || [],
-            modelo_versao: claude ? CLAUDE_MODEL : aiModel,
+            modelo_versao: claude ? CLAUDE_MODEL : (useOR ? OPENROUTER_MODEL : "gemini-2.5-flash"),
             analisado_em: new Date().toISOString(),
           }, { onConflict: "orgao,contrato_numero,contrato_vigencia_inicio,contrato_empresa" });
 
@@ -348,7 +331,8 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
         // limite apertado (300ms), pra fechar o backfill rapido.
         await new Promise(r => setTimeout(r, claude ? 300 : reservaDelayMs));
       } catch (e) {
-        errors.push(`Contrato ${(contrato as any).numero}: ${(e as Error).message}`);
+        console.error(`Contrato ${(contrato as any).numero}:`, e);
+        errors.push(`Contrato ${(contrato as any).numero}: falha na análise`);
       }
     }
 
@@ -363,12 +347,12 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
         errors: errors.slice(0, 10),
         stopped_reason: stoppedReason,
       }),
-      { status: stoppedReason === "unavailable" ? 503 : stoppedReason ? 429 : 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: stoppedReason ? 429 : 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (e) {
     console.error("analyze-contrato-risco error:", e);
     return new Response(
-      JSON.stringify({ success: false, error: e instanceof Error ? e.message : "Erro desconhecido" }),
+      JSON.stringify({ success: false, error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

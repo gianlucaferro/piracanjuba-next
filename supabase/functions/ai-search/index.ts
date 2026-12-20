@@ -2,6 +2,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildBenefitContextRows } from "../_shared/beneficios-context.ts";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const OFFICIAL_WORKS_PREFIX = "prefeitura:nucleogov:obra:%";
 
@@ -12,6 +14,9 @@ const corsHeaders = {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  // Nenhuma tela do site chama esta busca (conferido em 2026-12-19): aberta, só serviria para gastar.
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
   if (req.method !== "POST") return new Response(null, { status: 405, headers: { ...corsHeaders, Allow: "POST, OPTIONS" } });
 
   try {
@@ -219,23 +224,14 @@ ${beneficiosContext}
 ${arrecadacao?.map(a => `- [${a.tipo}] ${a.categoria}: R$ ${a.valor?.toLocaleString("pt-BR")} (${a.competencia})`).join("\n") || "Sem dados"}
 ${extraContext}`;
 
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${GEMINI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gemini-3-flash-preview",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: question },
-        ],
-        stream: true,
-        max_tokens: 4_096,
-      }),
-      signal: AbortSignal.timeout(60_000),
-    });
+    const response = await fetchGemini("ai-search", "gemini-3-flash-preview", {
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: question },
+      ],
+      stream: true,
+      max_tokens: 4_096,
+    }, { rotina: true });
 
     if (!response.ok) {
       if (response.status === 429) {

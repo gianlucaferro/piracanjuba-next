@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,7 +26,6 @@ const CATEGORIAS = [
 
 async function categorizeLei(
   lei: { id: string; numero: string; ementa: string; data_publicacao: string | null },
-  lovableKey: string
 ): Promise<{ id: string; resumo: string; categoria: string }> {
   const prompt = `Você é um assistente que analisa leis municipais de Piracanjuba-GO.
 
@@ -40,18 +41,10 @@ Responda EXATAMENTE neste formato:
 RESUMO: [seu resumo aqui]
 CATEGORIA: [categoria escolhida]`;
 
-  const aiResp = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${lovableKey}`,
-    },
-    body: JSON.stringify({
-      model: "gemini-2.5-flash-lite",
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 400,
-    }),
-  });
+  const aiResp = await fetchGemini("batch-categorize-leis", "gemini-2.5-flash-lite", {
+    messages: [{ role: "user", content: prompt }],
+    max_tokens: 400,
+  }, { rotina: true });
 
   if (!aiResp.ok) {
     const status = aiResp.status;
@@ -61,33 +54,35 @@ CATEGORIA: [categoria escolhida]`;
     throw new Error(`AI error: ${status}`);
   }
 
-  const aiData = await aiResp.json();
-  const content = aiData.choices?.[0]?.message?.content?.trim() || "";
+  const escolha = (await aiResp.json()).choices?.[0];
+  const content = (escolha?.finish_reason === "stop" && escolha.message?.content?.trim()) || "";
 
   let resumo = "";
   let categoria = "Outros";
 
-  const resumoMatch = content.match(/RESUMO:\s*([\s\S]*?)(?=\nCATEGORIA:|$)/i);
+  const resumoMatch = content.match(/RESUMO:[ \t*]*([\s\S]*?)(?=\n[\s*]*CATEGORIA:|$)/i);
   if (resumoMatch) resumo = resumoMatch[1].trim();
 
-  const catMatch = content.match(/CATEGORIA:\s*(.+)/i);
+  const catMatch = [...content.matchAll(/CATEGORIA:[\s*]*(.+)/gi)].at(-1);
   if (catMatch) {
     const parsed = catMatch[1].trim();
     const found = CATEGORIAS.find(c => parsed.toLowerCase().includes(c.toLowerCase()));
     categoria = found || parsed;
   }
 
-  if (!resumo) resumo = "Não foi possível gerar o resumo.";
+  // Sem gravar, a lei continua sem categoria e volta na próxima execução.
+  if (!resumo) throw new Error("Resposta vazia ou cortada");
 
   return { id: lei.id, resumo, categoria };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const lovableKey = Deno.env.get("GEMINI_API_KEY")!;
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
@@ -118,7 +113,7 @@ Deno.serve(async (req) => {
       const batch = leis.slice(i, i + BATCH);
 
       const results = await Promise.allSettled(
-        batch.map(lei => categorizeLei(lei, lovableKey))
+        batch.map(lei => categorizeLei(lei))
       );
 
       for (const result of results) {
@@ -154,7 +149,7 @@ Deno.serve(async (req) => {
   } catch (error) {
     console.error("Error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Erro interno" }),
+      JSON.stringify({ error: error instanceof Error ? error.message : "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

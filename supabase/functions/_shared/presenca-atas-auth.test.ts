@@ -11,6 +11,11 @@ const { createPresencaAtasHandler } = await import(
   "../sync-presenca-atas/index.ts"
 );
 Deno.serve = originalServe;
+// A saída do Gemini lê a chave e o banco do ambiente, não das dependências do handler.
+Object.defineProperty(Deno, "env", {
+  configurable: true,
+  value: { get: (nome: string) => (nome === "GEMINI_API_KEY" ? "mock-gemini" : undefined) },
+});
 
 function equal(actual: unknown, expected: unknown) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -49,7 +54,10 @@ function fixture(
         SUPABASE_URL: "https://example.test",
         GEMINI_API_KEY: "mock-gemini",
       })[name],
-    fetch: (async () => {
+    fetch: (async (url: string | URL | Request) => {
+      if (String(url).includes("/rpc/ai_gasto_")) {
+        return Response.json({ permitido: true, id: "reserva" });
+      }
       calls.push("ai");
       if (options.aiResponse === undefined) {
         throw new Error("IA inesperada no teste");

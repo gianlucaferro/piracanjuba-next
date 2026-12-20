@@ -153,7 +153,7 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
 
   const fonte = dadosAno[0];
 
-  const handleCardClick = useCallback(async (label: string, valor: number, anterior: number) => {
+  const handleCardClick = useCallback(async (label: string) => {
     if (expandedCard === label) {
       setExpandedCard(null);
       return;
@@ -164,15 +164,8 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
 
     setLoadingResumo(label);
     try {
-      const perCapita = valor > 0 ? valor / POPULACAO_IBGE : undefined;
       const { data, error } = await supabase.functions.invoke("summarize-imposto", {
-        body: {
-          categoria: label,
-          valorAtual: valor,
-          valorAnterior: anterior,
-          anoAtual: anoSelecionado,
-          perCapita,
-        },
+        body: { categoria: label, anoAtual: anoSelecionado },
       });
       if (error) throw error;
       setResumos(prev => ({ ...prev, [label]: data.resumo }));
@@ -198,13 +191,14 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
         {cards.map(c => {
           const Icon = c.icon;
           const v = variacao(c.valor, c.anterior);
-          const isExpanded = expandedCard === c.label;
+          const temValor = c.valor > 0;
+          const isExpanded = temValor && expandedCard === c.label;
           const isLoading = loadingResumo === c.label;
           return (
             <Card
               key={c.label}
-              className={`relative overflow-hidden cursor-pointer transition-all hover:ring-1 hover:ring-primary/30 ${isExpanded ? "ring-1 ring-primary/50" : ""}`}
-              onClick={() => handleCardClick(c.label, c.valor, c.anterior)}
+              className={`relative overflow-hidden transition-all ${temValor ? "cursor-pointer hover:ring-1 hover:ring-primary/30" : ""} ${isExpanded ? "ring-1 ring-primary/50" : ""}`}
+              onClick={temValor ? () => handleCardClick(c.label) : undefined}
             >
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
@@ -224,7 +218,7 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
                     <div className="p-2 rounded-lg bg-primary/10">
                       <Icon className="w-5 h-5 text-primary" />
                     </div>
-                    <ChevronDown className={`w-3 h-3 text-muted-foreground transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                    {temValor && <ChevronDown className={`w-3 h-3 text-muted-foreground transition-transform ${isExpanded ? "rotate-180" : ""}`} />}
                   </div>
                 </div>
 
@@ -996,7 +990,7 @@ export default function Arrecadacao() {
 
         {!isLoading && !error && dados.length > 0 && (
           <>
-            <CardsResumo dados={dados} anoSelecionado={anoAtivo} />
+            <CardsResumo key={anoAtivo} dados={dados} anoSelecionado={anoAtivo} />
             <GraficosSection dados={dados} anoSelecionado={anoAtivo} />
             <TabelaDetalhada dados={dados} />
             <SecaoIPVA dados={dados} />

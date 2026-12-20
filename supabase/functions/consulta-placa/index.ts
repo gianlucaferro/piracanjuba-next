@@ -1,6 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { reservarGasto } from "../_shared/orcamento-ia.ts";
+import { aiGuard, clientIpHash, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { dadosVeiculoDaPlaca, melhorFipeDaPlaca } from "../_shared/placa-veiculo.ts";
+
+// Valor de referência para o teto diário. O preço real por consulta depende do plano contratado.
+const USD_POR_CONSULTA = 0.05;
+// O teto do dia é de todos: um visitante só não pode gastá-lo com placas que não existem.
+const MAX_POR_VISITANTE = 10;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,13 +15,19 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+const limiteAtingido = () =>
+  new Response(
+    JSON.stringify({ error: "O limite de consultas por placa de hoje foi atingido. Preencha manualmente." }),
+    { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+  );
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    const { placa } = await req.json();
+    const { placa } = await readAdminActionBody(req, 1_024);
 
     if (!placa || typeof placa !== "string") {
       return new Response(
@@ -47,6 +60,15 @@ Deno.serve(async (req) => {
       );
     }
 
+    // O registro de gasto já conta os pedidos do dia por rótulo: o do visitante leva um pedaço do hash do IP.
+    const fn = `consulta-placa:${(await clientIpHash(req)).slice(0, 12)}`;
+    const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    const { data: uso } = await sb.from("ai_gasto_diario").select("pedidos")
+      .eq("dia", dia).eq("escopo", "placas:publico").eq("funcao", fn).maybeSingle();
+    if ((uso?.pedidos ?? 0) >= MAX_POR_VISITANTE) return limiteAtingido();
+    const reserva = await reservarGasto({ provedor: "placas", fn, usd: USD_POR_CONSULTA });
+    if (!reserva) return limiteAtingido();
+
     let resposta: unknown = null;
     let semResultado = false;
     try {
@@ -61,6 +83,8 @@ Deno.serve(async (req) => {
         // 401 = placa inválida, 406 = sem resultados, 402 e 429 = token ou limite do plano.
         // O corpo não vai para o log.
         semResultado = res.status === 401 || res.status === 406;
+        // Recusa não é consulta feita. No 406, no prazo e na queda de rede ela pode ter sido: a reserva fica.
+        if ([401, 402, 429].includes(res.status) || res.status >= 500) await reserva.acertar(0);
         console.warn(`wdapi2 returned ${res.status}`);
         await res.body?.cancel();
       }
@@ -86,10 +110,10 @@ Deno.serve(async (req) => {
       JSON.stringify(fipe ? { veiculo, fipe } : { veiculo }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (e: any) {
+  } catch (e) {
     console.error("consulta-placa error:", e);
     return new Response(
-      JSON.stringify({ error: e.message || "Erro interno" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

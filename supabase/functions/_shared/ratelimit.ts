@@ -8,13 +8,27 @@ import { corsHeaders } from "./ai.ts";
 
 const SALT = Deno.env.get("RATELIMIT_SALT") ?? "pba-ai-guard-v1";
 
-export async function clientIpHash(req: Request): Promise<string> {
+/**
+ * Endereço de quem chama. O da Cloudflare vem primeiro: o início do x-forwarded-for o visitante pode
+ * escrever. IPv6 vale pelos primeiros 64 bits, porque uma casa troca o resto à vontade.
+ */
+export function clientIp(req: Request): string {
   const ip = (
-    req.headers.get("x-forwarded-for")?.split(",")[0] ??
-    req.headers.get("cf-connecting-ip") ??
-    req.headers.get("x-real-ip") ??
+    req.headers.get("cf-connecting-ip") ||
+    req.headers.get("x-forwarded-for")?.split(",")[0] ||
+    req.headers.get("x-real-ip") ||
     "desconhecido"
-  ).trim();
+  ).trim().toLowerCase();
+  const ipv4 = /(?:\d{1,3}\.){3}\d{1,3}/.exec(ip)?.[0];
+  // Começo em "::" é faixa reservada, sem casa: ali o endereço inteiro é que distingue.
+  if (ipv4 || !ip.includes(":") || ip.startsWith("::")) return ipv4 ?? ip;
+  const [inicio, fim] = ip.split("::").map((lado) => lado.split(":").filter(Boolean));
+  const grupos = fim ? [...inicio, ...Array(Math.max(0, 8 - inicio.length - fim.length)).fill("0"), ...fim] : inicio;
+  return grupos.slice(0, 4).map((grupo) => grupo.replace(/^0+(?=.)/, "")).join(":");
+}
+
+export async function clientIpHash(req: Request): Promise<string> {
+  const ip = clientIp(req);
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${SALT}`));
   return Array.from(new Uint8Array(buf)).slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }

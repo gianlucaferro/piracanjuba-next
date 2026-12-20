@@ -1,4 +1,5 @@
 /// <reference lib="deno.ns" />
+import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import {
   baixarPdfPresenca,
   NOMES_PRESENCAS,
@@ -89,14 +90,15 @@ Deno.test("recusa tabela vazia, data impossível, outro tipo de documento e dest
   );
 });
 Deno.test("exige PDF real e conserva HTTP para diagnóstico do arquivo específico", async () => {
-  const pdf = new Uint8Array(120);
-  pdf.set(new TextEncoder().encode("%PDF-"));
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  const pdf = new Uint8Array(await doc.save());
   const fetched: string[] = [];
   const out = await baixarPdfPresenca(rawUrl, (url) => {
     fetched.push(String(url));
     return Promise.resolve(new Response(pdf));
   });
-  equal([out.length, fetched[0]], [120, lista.pdfUrl]);
+  equal([out.length, fetched[0]], [pdf.length, lista.pdfUrl]);
   await rejects(
     () =>
       baixarPdfPresenca(
@@ -112,6 +114,17 @@ Deno.test("exige PDF real e conserva HTTP para diagnóstico do arquivo específi
         () => Promise.resolve(new Response("<html>erro</html>")),
       ),
     "não é PDF",
+  );
+  await rejects(
+    () =>
+      baixarPdfPresenca(rawUrl, (_, init) =>
+        Promise.resolve(
+          // Sem redirect manual, o fetch seguiria sozinho para fora do portal.
+          init?.redirect === "manual"
+            ? new Response(null, { status: 302, headers: { location: "https://example.com/lista.pdf" } })
+            : new Response(pdf),
+        )),
+    "fora dos portais oficiais",
   );
 });
 Deno.test("aliases do cadastro devem ser unívocos e abranger todos os vereadores configurados", async () => {

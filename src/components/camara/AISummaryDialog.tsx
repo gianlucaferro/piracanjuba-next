@@ -6,6 +6,11 @@ import { Sparkles, Loader2 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 const supabase = createBrowserSupabaseClient();
 
+/** Registros que a função summarize-generic resume (supabase/functions/_shared/resumo-registro.ts). */
+export type OrigemResumo =
+  | "despesa_prefeitura" | "despesa_camara" | "diaria_camara" | "ato_camara"
+  | "licitacao_camara" | "projeto" | "orcamento_camara";
+
 interface AISummaryDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -48,7 +53,8 @@ export function useAISummary() {
   const [loading, setLoading] = useState(false);
   const cache = useRef<Record<string, string>>({});
 
-  const requestSummary = useCallback(async (id: string, tipo: string, conteudo: string, title: string, extra?: React.ReactNode, documento_url?: string) => {
+  // Só o registro vai no pedido: a função busca o texto e o documento no banco.
+  const requestSummary = useCallback(async (origem: OrigemResumo, id: string, title: string, extra?: React.ReactNode) => {
     setSelectedItem({ id, title, extra });
 
     if (cache.current[id]) {
@@ -60,10 +66,8 @@ export function useAISummary() {
     setResumo(null);
     setLoading(true);
     try {
-      const body: Record<string, string> = { tipo, conteudo };
-      if (documento_url) body.documento_url = documento_url;
       const { data, error } = await supabase.functions.invoke("summarize-generic", {
-        body,
+        body: { origem, id },
       });
       if (error) throw error;
       const r = data?.resumo || data?.error || "Não foi possível gerar o resumo.";

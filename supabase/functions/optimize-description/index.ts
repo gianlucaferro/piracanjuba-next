@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,15 +10,20 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const campo = (valor: unknown, max: number) => (typeof valor === "string" ? valor.trim().slice(0, max) : "");
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { titulo, descricao, categoria } = await req.json();
+    const corpo = await readAdminActionBody(req, 24_576);
+    const titulo = campo(corpo.titulo, 150);
+    const descricao = campo(corpo.descricao, 6_000);
+    const categoria = campo(corpo.categoria, 60);
 
-    if ((!descricao || !descricao.trim()) && (!titulo || !titulo.trim())) {
+    if (!descricao && !titulo) {
       return new Response(
         JSON.stringify({ error: "Informe um título ou descrição para otimizar." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -37,27 +44,18 @@ serve(async (req) => {
     if (!guard.allowed) return guardBlockedResponse(guard);
 
     const userInput = [
-      titulo ? `Título: ${titulo.trim()}` : "",
-      descricao ? `Descrição do vendedor: ${descricao.trim()}` : "",
+      titulo ? `Título: ${titulo}` : "",
+      descricao ? `Descrição do vendedor: ${descricao}` : "",
       categoria ? `Categoria: ${categoria}` : "",
     ]
       .filter(Boolean)
       .join("\n");
 
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${GEMINI_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "gemini-2.5-flash-lite",
-          messages: [
-            {
-              role: "system",
-              content: `Você é um especialista em anúncios de classificados online para uma cidade pequena do interior de Goiás (Piracanjuba). Sua tarefa é otimizar a descrição de um anúncio de compra e venda.
+    const response = await fetchGemini("optimize-description", "gemini-2.5-flash-lite", {
+      messages: [
+        {
+          role: "system",
+          content: `Você é um especialista em anúncios de classificados online para uma cidade pequena do interior de Goiás (Piracanjuba). Sua tarefa é otimizar a descrição de um anúncio de compra e venda.
 
 Regras:
 - Reescreva a descrição de forma profissional, clara e atrativa
@@ -71,17 +69,21 @@ Regras:
 - NÃO invente informações que o vendedor não mencionou
 - NÃO inclua preço nem dados de contato na descrição
 - Responda APENAS com o texto da descrição otimizada, sem explicações`,
-            },
-            {
-              role: "user",
-              content: userInput,
-            },
-          ],
-          max_tokens: 300,
-        }),
-      }
-    );
+        },
+        {
+          role: "user",
+          content: userInput,
+        },
+      ],
+      max_tokens: 300,
+    });
 
+    if (response.status === 402) {
+      return new Response(
+        JSON.stringify({ error: "O limite de textos por IA foi atingido. Escreva a descrição ou tente mais tarde." }),
+        { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
     if (!response.ok) {
       const errBody = await response.text();
       console.error("Gemini API error:", response.status, errBody);

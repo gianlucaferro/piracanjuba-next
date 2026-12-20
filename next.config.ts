@@ -2,14 +2,9 @@ import type { NextConfig } from "next";
 import { FICHAS_REBAIXADAS } from "./src/data/empresas-slugs.ts";
 
 const nextConfig: NextConfig = {
-  images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "oinweocqcptwxqsztlcl.supabase.co" },
-      { protocol: "https", hostname: "uulpqmylqnonbxozdbtb.supabase.co" }, // legado
-      { protocol: "https", hostname: "*.googleusercontent.com" },
-      { protocol: "https", hostname: "**" }, // imagens externas (vereadores, fontes, etc)
-    ],
-  },
+  // Sem remotePatterns: /_next/image só aceita arquivo do próprio site. Com "**" aqui, qualquer pessoa
+  // usava o otimizador para baixar e converter imagem de outro site, pago pela conta da Vercel.
+  // Imagem que vem do banco ou do Storage usa `unoptimized` no <Image>.
   // "piracanjuba.ai/suaempresa" é o endereço de exemplo do anúncio da página de empresa
   // (carrossel do Instagram, 2026-11-17); quem digitar o exemplo cai na página de venda.
   async redirects() {

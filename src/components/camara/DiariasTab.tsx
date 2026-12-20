@@ -38,8 +38,7 @@ export default function DiariasTab() {
   }, [filtered]);
 
   const handleClick = (d: CamaraDiaria) => {
-    const conteudo = `- Beneficiário: ${d.beneficiario || "não informado"}\n- Cargo: ${d.cargo || "não informado"}\n- Destino: ${d.destino || "não informado"}\n- Motivo: ${d.motivo || "não informado"}\n- Valor: ${d.valor ? formatCurrency(d.valor) : "não informado"}\n- Data: ${d.data || "não informada"}`;
-    requestSummary(d.id, "Diária da Câmara", conteudo, `Diária — ${d.beneficiario || "Sem beneficiário"}`);
+    requestSummary("diaria_camara", d.id, `Diária - ${d.beneficiario || "Sem beneficiário"}`);
   };
 
   const handleExportCSV = () => {

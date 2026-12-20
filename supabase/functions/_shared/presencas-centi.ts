@@ -1,3 +1,5 @@
+import { baixarPdfOficial } from "./pdf-oficial.ts";
+
 export const PRESENCAS_CENTI_URL =
   "https://camarapiracanjuba.centi.com.br/transparencia/atosadministrativos/10";
 export const PRESENCAS_UA = "piracanjuba.ai/1.0 (transparencia legislativa)";
@@ -141,20 +143,14 @@ export async function baixarPdfPresenca(
   url: string,
   fetcher: typeof fetch = fetch,
 ): Promise<Uint8Array> {
-  const target = urlPresenca(url);
-  const response = await fetcher(target, {
-    headers: { "User-Agent": PRESENCAS_UA },
-    signal: AbortSignal.timeout(25_000),
+  let motivo = "";
+  const pdf = await baixarPdfOficial(urlPresenca(url), {
+    fetchImpl: fetcher,
+    timeoutMs: 25_000, // o portal oscila, e a rotina pode esperar mais que o visitante
+    aoRecusar: (texto) => motivo = texto,
   });
-  if (!response.ok) throw new Error(`PDF HTTP ${response.status}`);
-  const body = new Uint8Array(await response.arrayBuffer());
-  if (
-    body.length < 100 || body.length > 15_000_000 ||
-    new TextDecoder().decode(body.subarray(0, 5)) !== "%PDF-"
-  ) {
-    throw new Error("Documento não é PDF válido ou excede 15 MB");
-  }
-  return body;
+  if (!pdf) throw new Error(motivo);
+  return pdf.bytes;
 }
 function mesmaSessao(lista: ListaPresenca, row: PresencaExistente) {
   return row.sessao_data === lista.data &&

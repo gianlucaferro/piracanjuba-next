@@ -6,6 +6,7 @@ import {
   isAdminSessionToken,
   readAdminActionBody,
 } from "../_shared/admin-session-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 import { hasCronOrServiceRoleAuth } from "../_shared/service-role-auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -45,6 +46,7 @@ async function extractAttendanceWithAI(
   ataText: string,
   apiKey: string | undefined,
   fetcher: typeof fetch,
+  rotina: boolean,
 ): Promise<string[]> {
   if (!apiKey) throw new Error("GEMINI_API_KEY not configured");
 
@@ -61,58 +63,48 @@ Regras:
 - Se não encontrar informação de presença, retorne "NENHUM_ENCONTRADO"
 - NÃO invente dados. Se o texto não mencionar presença, retorne "NENHUM_ENCONTRADO"`;
 
-  const response = await fetcher(
-    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
+  const response = await fetchGemini("sync-presenca-atas", "gemini-2.5-flash", {
+    messages: [
+      { role: "system", content: systemPrompt },
+      {
+        role: "user",
+        content: `Extraia os vereadores presentes desta ata:\n\n${
+          ataText.slice(0, 8000)
+        }`,
       },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash",
-        messages: [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: `Extraia os vereadores presentes desta ata:\n\n${
-              ataText.slice(0, 8000)
-            }`,
-          },
-        ],
-        tools: [
-          {
-            type: "function",
-            function: {
-              name: "report_attendance",
-              description:
-                "Report the list of vereadores present at the session",
-              parameters: {
-                type: "object",
-                properties: {
-                  presentes: {
-                    type: "array",
-                    items: { type: "string" },
-                    description: "List of vereador full names who were present",
-                  },
-                  trecho_fonte: {
-                    type: "string",
-                    description: "The text excerpt that mentions attendance",
-                  },
-                },
-                required: ["presentes"],
-                additionalProperties: false,
+    ],
+    tools: [
+      {
+        type: "function",
+        function: {
+          name: "report_attendance",
+          description:
+            "Report the list of vereadores present at the session",
+          parameters: {
+            type: "object",
+            properties: {
+              presentes: {
+                type: "array",
+                items: { type: "string" },
+                description: "List of vereador full names who were present",
+              },
+              trecho_fonte: {
+                type: "string",
+                description: "The text excerpt that mentions attendance",
               },
             },
+            required: ["presentes"],
+            additionalProperties: false,
           },
-        ],
-        tool_choice: {
-          type: "function",
-          function: { name: "report_attendance" },
         },
-      }),
+      },
+    ],
+    tool_choice: {
+      type: "function",
+      function: { name: "report_attendance" },
     },
-  );
+    max_tokens: 4_096,
+  }, { rotina, fetchImpl: fetcher });
 
   if (!response.ok) {
     const errText = await response.text();
@@ -274,6 +266,7 @@ export function createPresencaAtasHandler(
             ata_texto,
             deps.env("GEMINI_API_KEY"),
             deps.fetch,
+            privileged,
           );
         }
 

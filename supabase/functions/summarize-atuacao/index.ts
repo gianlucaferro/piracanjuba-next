@@ -1,5 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { readAdminActionBody, readLimitedBody } from "../_shared/admin-session-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
+
+// A página oficial é um texto curto; nada acima disto interessa ao resumo.
+const MAX_PAGINA = 2 * 1024 * 1024;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,9 +15,10 @@ const corsHeaders = {
 async function scrapePageContent(url: string): Promise<string> {
   const resp = await fetch(url, {
     headers: { "User-Agent": "seuvereador.ai/1.0 (transparencia legislativa)" },
+    signal: AbortSignal.timeout(20_000),
   });
   if (!resp.ok) throw new Error(`Failed to fetch page: ${resp.status}`);
-  const html = await resp.text();
+  const html = new TextDecoder().decode(await readLimitedBody(resp, MAX_PAGINA));
 
   // Extract main content - try to get the article/post content
   const contentMatch = html.match(
@@ -61,7 +67,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { atuacao_id } = await req.json();
+    const { atuacao_id } = await readAdminActionBody(req, 2_048);
     if (!atuacao_id) {
       return new Response(
         JSON.stringify({ error: "atuacao_id is required" }),
@@ -95,11 +101,17 @@ Deno.serve(async (req) => {
       );
     }
 
+    // O limite vem antes do download: pedido recusado não baixa nada.
+    const _g = await aiGuard(supabase, req, "summarize-atuacao");
+    if (!_g.allowed) return guardBlockedResponse(_g);
+
     // Scrape the source page
     let pageContent = "";
+    let leuPagina = true;
     try {
       pageContent = await scrapePageContent(atuacao.fonte_url);
     } catch (e) {
+      leuPagina = false;
       console.error("Scrape error:", e);
     }
 
@@ -116,23 +128,12 @@ Deno.serve(async (req) => {
       );
     }
 
-    const _g = await aiGuard(supabase, req, "summarize-atuacao");
-
-    if (!_g.allowed) return guardBlockedResponse(_g);
-
-
-    const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${GEMINI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash",
-        messages: [
-          {
-            role: "system",
-            content: `Você é um assistente de transparência legislativa da Câmara Municipal de Piracanjuba, GO.
+    const aiResponse = await fetchGemini("summarize-atuacao", "gemini-2.5-flash", {
+      max_tokens: 4_096,
+      messages: [
+        {
+          role: "system",
+          content: `Você é um assistente de transparência legislativa da Câmara Municipal de Piracanjuba, GO.
 Seu papel é explicar atos legislativos de forma clara e acessível para cidadãos comuns.
 Gere um resumo curto (3-5 frases) explicando:
 1. O que este ato pede ou propõe
@@ -141,13 +142,12 @@ Gere um resumo curto (3-5 frases) explicando:
 
 Use linguagem simples e direta. Não use jargões jurídicos. Seja objetivo.
 Se não houver informação suficiente, explique o que é possível entender a partir do título.`,
-          },
-          {
-            role: "user",
-            content: `Resuma esta ${atuacao.tipo} do vereador ${atuacao.autor_texto}:\n\n${context}`,
-          },
-        ],
-      }),
+        },
+        {
+          role: "user",
+          content: `Resuma esta ${atuacao.tipo} do vereador ${atuacao.autor_texto}:\n\n${context}`,
+        },
+      ],
     });
 
     if (!aiResponse.ok) {
@@ -160,7 +160,7 @@ Se não houver informação suficiente, explique o que é possível entender a p
       }
       if (status === 402) {
         return new Response(
-          JSON.stringify({ error: "Créditos de IA esgotados." }),
+          JSON.stringify({ error: "O limite de resumos por IA foi atingido. Tente mais tarde ou consulte a fonte oficial." }),
           { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -172,14 +172,23 @@ Se não houver informação suficiente, explique o que é possível entender a p
       );
     }
 
-    const aiData = await aiResponse.json();
-    const resumo = aiData.choices?.[0]?.message?.content || "Não foi possível gerar um resumo.";
+    const escolha = (await aiResponse.json()).choices?.[0];
+    const resumo = escolha?.message?.content?.trim();
+    // Falha não fica guardada como se fosse o resumo.
+    if (!resumo || escolha.finish_reason !== "stop") {
+      return new Response(
+        JSON.stringify({ error: "Não foi possível gerar o resumo agora." }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
-    // Cache the summary
-    await supabase
-      .from("atuacao_parlamentar")
-      .update({ resumo })
-      .eq("id", atuacao_id);
+    // Cache the summary. Sem a página oficial, o próximo pedido tenta de novo.
+    if (leuPagina) {
+      await supabase
+        .from("atuacao_parlamentar")
+        .update({ resumo })
+        .eq("id", atuacao_id);
+    }
 
     return new Response(
       JSON.stringify({ resumo, cached: false }),
@@ -188,7 +197,7 @@ Se não houver informação suficiente, explique o que é possível entender a p
   } catch (error) {
     console.error("Summarize error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Erro interno" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
