@@ -22,6 +22,7 @@ test("sync-saude-hiv não publica o total de mortes do município como óbitos p
   const contexto = {
     console: { log() {}, error() {} }, Request, Response, URL, Date,
     createClient: () => ({ from: tabela }),
+    exigirRotina: () => null, // a credencial da rotina tem teste próprio, funcoes-protegidas.test.ts
     Deno: { env: { get: () => "ficticio" }, serve: (rotina) => { contexto.rotina = rotina; } },
     // Toda fonte responde; a do IBGE traz as mortes do município, e a do SINAN, uma notificação.
     fetch: async (endereco) => {
