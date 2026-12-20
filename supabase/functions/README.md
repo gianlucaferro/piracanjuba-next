@@ -81,6 +81,9 @@ Ordem quando a mudança traz banco, funções e site, como a de 2026-12-19:
 4. as três funções que faltaram;
 5. a `20261219230500`, que fecha o que o site anterior ainda gravava.
 
+Quem usa o painel precisa recarregar a aba depois do passo 5, e de novo se houver volta: a aba antiga não conversa com a
+versão nova do envio de banner, nem mostra o aviso certo na consulta de CPF.
+
 O merge na `main` já publica o site pela Vercel: ele é o passo 3, e os passos 1 e 2 saem da branch do PR, antes dele.
 
 Antes do passo 1, rodar em produção esta consulta, só de leitura. O anúncio que aparecer aqui faz a `20261219230500`

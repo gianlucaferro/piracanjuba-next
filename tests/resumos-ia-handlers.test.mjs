@@ -218,6 +218,22 @@ for (const [slug, tabela, coluna, corpo, registro] of [
     for (let i = 0; i < 3; i++) assert.equal((await lida(await handler(pedido(corpo)))).resumo, "Resumo bom.");
     assert.equal(reservas.length, 1);
   });
+
+  // A da Lei Orgânica já era mais rígida e não mudou.
+  if (slug === "summarize-atuacao") test(`${slug}: lê a página mesmo com o tipo escrito de outro jeito`, async () => {
+    let prompt = "";
+    const { handler } = await carregar(slug, {
+      db: banco({ [tabela]: [{ id: "a", descricao: "Emenda", titulo: "Título", ...registro }] }),
+      rede: (url, init) => {
+        if (url.includes("fixture.invalid/pagina"))
+          return new Response(`<body>${"Texto da emenda. ".repeat(5)}</body>`, { headers: { "content-type": "application/xhtml+xml" } });
+        prompt = String(init?.body);
+        return gemini("Resumo bom.");
+      },
+    });
+    await handler(pedido(corpo));
+    assert.match(prompt, /Texto da emenda/);
+  });
 }
 
 // summarize-generic
