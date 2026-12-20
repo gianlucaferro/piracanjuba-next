@@ -104,6 +104,11 @@ const PRECO_TIPOS = [
 ];
 
 const MAX_FOTOS = 6;
+// Os mesmos limites de classificados_tamanhos no banco, que recusa o anúncio inteiro quando um campo passa.
+const MAX_TEXTO_CURTO = 200;
+const MAX_DESCRICAO = 10_000;
+// O banco só deixa a pessoa mudar o próprio anúncio nestes dois; o removido e o em análise ficam como estão.
+const STATUS_EDITAVEIS = ["ativo", "vendido"];
 const PAGE_SIZE = 20;
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
@@ -297,6 +302,21 @@ function parsePrecoInput(raw: string) {
 function formatStoredPrecoForInput(preco: number | null) {
   if (preco === null || preco === undefined) return "";
   return formatPrecoInput(preco.toString());
+}
+
+// ===== RECUSAS DO BANCO =====
+
+// O banco e o Storage recusam em inglês; só o teto de anúncios já vem escrito para a pessoa.
+const RECUSAS: [RegExp, string][] = [
+  [/row-level security/i, "O envio foi recusado. Se você já mandou muitas fotos hoje, tente amanhã; se não, saia da conta e entre de novo."],
+  [/permission denied/i, "Sua sessão expirou. Entre de novo na conta."],
+  [/check constraint/i, "Algum texto ficou longo demais ou o preço não é válido."],
+  [/maximum allowed size|mime type/i, "A foto passou de 5 MB ou está em um formato que não aceitamos."],
+];
+
+function mensagemDeRecusa(error: unknown, fallback: string) {
+  const mensagem = getErrorMessage(error, fallback);
+  return RECUSAS.find(([padrao]) => padrao.test(mensagem))?.[1] ?? mensagem;
 }
 
 // ===== CÓDIGO DE GERENCIAMENTO =====
@@ -639,24 +659,27 @@ function GerenciarComCodigo({ onClose }: { onClose: () => void }) {
     setEditing(false);
   };
 
+  // O banco só muda anúncio de quem entrou na conta: sem linha de volta, nada mudou.
+  const confirmar = ({ data, error }: { data: { id: string }[] | null; error: unknown }, aviso: string) => {
+    if (error || !data?.length) return toast.error("Não foi possível alterar este anúncio pelo código.");
+    toast.success(aviso);
+    invalidate();
+  };
+
   const marcarVendido = async () => {
     if (!item) return;
-    await supabase.from("classificados").update({ status: "vendido" }).eq("id", item.id);
-    toast.success("Marcado como vendido!");
-    invalidate();
+    confirmar(await supabase.from("classificados").update({ status: "vendido" }).eq("id", item.id).select("id"), "Marcado como vendido!");
   };
 
   const excluir = async () => {
     if (!item || !confirm(`Excluir "${item.titulo}"? Esta ação não pode ser desfeita.`)) return;
-    await supabase.from("classificados").delete().eq("id", item.id);
-    toast.success("Anúncio excluído!");
-    invalidate();
+    confirmar(await supabase.from("classificados").delete().eq("id", item.id).select("id"), "Anúncio excluído!");
   };
 
   const salvarEdicao = async () => {
     if (!item || !titulo.trim()) return toast.error("Título é obrigatório");
     setSaving(true);
-    const { error } = await supabase
+    const resposta = await supabase
       .from("classificados")
       .update({
         titulo: titulo.trim(),
@@ -664,11 +687,10 @@ function GerenciarComCodigo({ onClose }: { onClose: () => void }) {
         preco: precoTipo === "gratuito" ? 0 : parsePrecoInput(preco),
         preco_tipo: precoTipo,
       })
-      .eq("id", item.id);
+      .eq("id", item.id)
+      .select("id");
     setSaving(false);
-    if (error) return toast.error(error.message);
-    toast.success("Anúncio atualizado!");
-    invalidate();
+    confirmar(resposta, "Anúncio atualizado!");
   };
 
   return (
@@ -1049,7 +1071,7 @@ function NovoAnuncioForm({
       onSuccess();
       onClose();
     } catch (e: unknown) {
-      toast.error(getErrorMessage(e, "Erro ao publicar"));
+      toast.error(isAnon ? "Entre com sua conta para publicar." : mensagemDeRecusa(e, "Erro ao publicar"));
     } finally {
       setSubmitting(false);
     }
@@ -1121,7 +1143,7 @@ function NovoAnuncioForm({
       <div className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <Input placeholder="Seu nome *" value={nome} onChange={(e) => { setNome(e.target.value); setFieldErrors((p) => ({ ...p, nome: "" })); }} className={fieldErrors.nome ? "border-destructive" : ""} />
+            <Input placeholder="Seu nome *" maxLength={MAX_TEXTO_CURTO} value={nome} onChange={(e) => { setNome(e.target.value); setFieldErrors((p) => ({ ...p, nome: "" })); }} className={fieldErrors.nome ? "border-destructive" : ""} />
             {fieldErrors.nome && <p className="text-sm text-destructive mt-1">{fieldErrors.nome}</p>}
           </div>
           <div>
@@ -1161,6 +1183,7 @@ function NovoAnuncioForm({
             placeholder="Ex: Centro, Setor Oeste..."
             value={bairro}
             onChange={(e) => setBairro(e.target.value)}
+            maxLength={MAX_TEXTO_CURTO}
           />
           <p className="text-sm text-amber-600 dark:text-amber-400 mt-1">
             Apenas anúncios de Piracanjuba — anúncios de outras cidades poderão ser removidos.
@@ -1490,23 +1513,34 @@ function MeusAnuncioItem({
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const marcarVendido = async () => {
-    await supabase.from("classificados").update({ status: "vendido" }).eq("id", item.id);
-    toast.success("Marcado como vendido!");
+  // Sem linha de volta o banco não mudou nada: anúncio em análise, removido ou sessão vencida.
+  const conferir = ({ data, error }: { data: { id: string }[] | null; error: unknown }) => {
+    if (error) throw error;
+    if (!data?.length) throw new Error("Este anúncio não pode ser alterado agora.");
+  };
+  const mudar = async (mudanca: Partial<Classificado>) =>
+    conferir(await supabase.from("classificados").update(mudanca).eq("id", item.id).select("id"));
+
+  const agir = async (acao: () => Promise<void>, aviso: string) => {
+    try {
+      await acao();
+      toast.success(aviso);
+    } catch (e: unknown) {
+      toast.error(mensagemDeRecusa(e, "Erro ao salvar"));
+    }
     invalidate();
   };
 
-  const reativar = async () => {
-    await supabase.from("classificados").update({ status: "ativo" }).eq("id", item.id);
-    toast.success("Reativado!");
-    invalidate();
-  };
+  const marcarVendido = () => agir(() => mudar({ status: "vendido" }), "Marcado como vendido!");
+
+  const reativar = () => agir(() => mudar({ status: "ativo" }), "Reativado!");
 
   const excluir = async () => {
     if (!confirm(`Excluir "${item.titulo}"? Esta ação não pode ser desfeita.`)) return;
-    await supabase.from("classificados").delete().eq("id", item.id);
-    toast.success("Anúncio excluído");
-    invalidate();
+    await agir(
+      async () => conferir(await supabase.from("classificados").delete().eq("id", item.id).select("id")),
+      "Anúncio excluído",
+    );
   };
 
   const addNewFoto = (file: File) => {
@@ -1550,28 +1584,24 @@ function MeusAnuncioItem({
 
       const allFotos = [...fotos, ...uploadedUrls];
 
-      const { error } = await supabase
-        .from("classificados")
-        .update({
-          titulo: titulo.trim(),
-          descricao: descricao.trim() || null,
-          categoria,
-          preco: precoTipo === "gratuito"
-            ? 0
-            : parsePrecoInput(preco),
-          preco_tipo: precoTipo,
-          bairro: bairro.trim() || null,
-          fotos: allFotos,
-        })
-        .eq("id", item.id);
-      if (error) throw error;
+      await mudar({
+        titulo: titulo.trim(),
+        descricao: descricao.trim() || null,
+        categoria,
+        preco: precoTipo === "gratuito"
+          ? 0
+          : parsePrecoInput(preco),
+        preco_tipo: precoTipo,
+        bairro: bairro.trim() || null,
+        fotos: allFotos,
+      });
 
       toast.success("Anúncio atualizado!");
       setEditing(false);
       setNewFotos([]);
       invalidate();
     } catch (e: unknown) {
-      toast.error(getErrorMessage(e, "Erro ao salvar"));
+      toast.error(mensagemDeRecusa(e, "Erro ao salvar"));
     } finally {
       setSaving(false);
     }
@@ -1643,16 +1673,20 @@ function MeusAnuncioItem({
         </div>
       </div>
 
-      {/* Action buttons — ALWAYS visible, prominent */}
-      {!editing && (
+      {/* Em análise, o banco não deixa o dono mudar nem excluir o anúncio. */}
+      {!editing && item.status !== "denunciado" && (
         <div className="flex items-center gap-0 border-t bg-muted/30">
-          <button
-            onClick={() => { setEditing(true); }}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
-          >
-            <Pencil className="w-3.5 h-3.5" /> Editar
-          </button>
-          <div className="w-px h-6 bg-border" />
+          {STATUS_EDITAVEIS.includes(item.status) && (
+            <>
+              <button
+                onClick={() => { setEditing(true); }}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+              >
+                <Pencil className="w-3.5 h-3.5" /> Editar
+              </button>
+              <div className="w-px h-6 bg-border" />
+            </>
+          )}
           {item.status === "ativo" && (
             <>
               <button
@@ -1691,6 +1725,7 @@ function MeusAnuncioItem({
             placeholder="Título"
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
+            maxLength={MAX_TEXTO_CURTO}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -1699,6 +1734,7 @@ function MeusAnuncioItem({
                 placeholder="Ex: Centro, Setor Oeste..."
                 value={bairro}
                 onChange={(e) => setBairro(e.target.value)}
+                maxLength={MAX_TEXTO_CURTO}
               />
             </div>
             <div>
@@ -1727,6 +1763,7 @@ function MeusAnuncioItem({
               placeholder="Descrição do anúncio..."
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
+              maxLength={MAX_DESCRICAO}
               className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 min-h-[80px] resize-y"
             />
           </div>
@@ -2145,11 +2182,7 @@ function AnuncioCard({
             rel="noopener noreferrer"
             className="flex-1"
             onClick={() => {
-              supabase
-                .from("classificados")
-                .update({ whatsapp_clicks: (item.whatsapp_clicks || 0) + 1 })
-                .eq("id", item.id)
-                .then(() => {});
+              supabase.rpc("increment_classificado_whatsapp", { classificado_id: item.id }).then(() => {});
             }}
           >
             <Button size="sm" className="w-full bg-[#25D366] hover:bg-[#20BD5A] text-white text-sm h-8">
@@ -2227,6 +2260,7 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
         .from("classificados")
         .select("foto_perfil")
         .eq("user_id", user.id)
+        .in("status", STATUS_EDITAVEIS)
         .not("foto_perfil", "is", null)
         .order("created_at", { ascending: false })
         .limit(1);
@@ -2247,13 +2281,17 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
       if (upErr) throw upErr;
       const { data: urlData } = supabase.storage.from("classificados").getPublicUrl(path);
       const url = urlData.publicUrl;
-      queryClient.setQueryData(["classificados-profile-photo", user.id], url);
-      // Update all user's ads with new profile photo
-      await supabase
+      const { data: mudados, error } = await supabase
         .from("classificados")
         .update({ foto_perfil: url })
-        .eq("user_id", user.id);
-      toast.success("Foto de perfil atualizada!");
+        .eq("user_id", user.id)
+        .in("status", STATUS_EDITAVEIS)
+        .select("id");
+      if (error) throw error;
+      queryClient.setQueryData(["classificados-profile-photo", user.id], url);
+      // A foto fica gravada nos anúncios: sem nenhum para mudar, ela só existe nesta tela até a pessoa publicar.
+      if (mudados.length) toast.success("Foto de perfil atualizada!");
+      else toast.info("Você não tem anúncio no ar: a foto vai junto com o próximo que publicar nesta visita.");
     } catch {
       toast.error("Erro ao enviar foto de perfil.");
     } finally {
@@ -2391,7 +2429,8 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
 
   const handleDenunciar = async (id: string) => {
     if (!confirm("Deseja denunciar este anúncio como inapropriado?")) return;
-    await supabase.rpc("denunciar_classificado", { classificado_id: id });
+    const { error } = await supabase.rpc("denunciar_classificado", { classificado_id: id });
+    if (error) return toast.error("Não foi possível registrar a denúncia. Tente de novo.");
     toast.success("Denúncia registrada. Obrigado por ajudar a manter a comunidade segura.");
     queryClient.invalidateQueries({ queryKey: ["classificados"] });
   };

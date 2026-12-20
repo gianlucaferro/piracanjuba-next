@@ -422,10 +422,10 @@ export function articleJsonLd(opts: {
   };
 }
 
-/** Helper pra emitir schema como <script type="application/ld+json"> */
+/** Helper pra emitir schema como <script type="application/ld+json">, sem deixar um texto fechar a tag */
 export function jsonLdScript(data: unknown) {
   return {
-    __html: JSON.stringify(data),
+    __html: JSON.stringify(data).replace(/</g, "\\u003c"),
   };
 }
 

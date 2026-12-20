@@ -11,6 +11,7 @@
 //
 // Auditoria LGPD (art. 37): toda consulta deixa rastro em admin_cpf_consulta_log
 // com timestamp, CPF mascarado, justificativa obrigatoria, IP origem e User-Agent.
+// O CPF completo nao e gravado em lugar nenhum, nem no texto de erro ou da justificativa.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -67,13 +68,26 @@ function mascararCpf(cpf: string): string {
   return `***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`;
 }
 
+/** Mascara qualquer CPF dentro de um texto: o erro de rede traz a URL da consulta, com o número. */
+function semCpf(texto: string): string {
+  return texto.replace(/(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g, (cpf) => mascararCpf(cpf.replace(/\D/g, "")));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   let supabase: ReturnType<typeof createClient> | null = null;
   let cpfDigitos = "";
-  let cpfMascarado = "";
   let justificativa = "";
+  const registrar = async (campos: { status: string; nome_retornado?: string; erro_mensagem?: string; duracao_ms?: number }) => {
+    await supabase!.from("admin_cpf_consulta_log").insert({
+      ...campos,
+      cpf_mascarado: mascararCpf(cpfDigitos),
+      justificativa: semCpf(justificativa || "(sem justificativa - erro antes da validacao)"),
+      ip_origem: req.headers.get("x-forwarded-for") ?? null,
+      user_agent: req.headers.get("user-agent") ?? null,
+    });
+  };
 
   try {
     const body = await req.json();
@@ -127,20 +141,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    cpfMascarado = mascararCpf(cpfDigitos);
-
     const apiKey = Deno.env.get("CPFHUB_API_KEY");
     if (!apiKey) {
       const errMsg = "CPFHUB_API_KEY nao configurada no Supabase Secrets.";
-      await supabase.from("admin_cpf_consulta_log").insert({
-        cpf_mascarado: cpfMascarado,
-        cpf_completo: cpfDigitos,
-        status: "erro",
-        erro_mensagem: errMsg,
-        justificativa,
-        ip_origem: req.headers.get("x-forwarded-for") ?? null,
-        user_agent: req.headers.get("user-agent") ?? null,
-      });
+      await registrar({ status: "erro", erro_mensagem: errMsg });
       return new Response(JSON.stringify({ error: errMsg }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -159,16 +163,7 @@ Deno.serve(async (req) => {
 
     if (resp.status === 401 || resp.status === 403) {
       const errMsg = "API key CPFHub invalida ou sem creditos.";
-      await supabase.from("admin_cpf_consulta_log").insert({
-        cpf_mascarado: cpfMascarado,
-        cpf_completo: cpfDigitos,
-        status: "erro",
-        erro_mensagem: errMsg,
-        duracao_ms: duracaoMs,
-        justificativa,
-        ip_origem: req.headers.get("x-forwarded-for") ?? null,
-        user_agent: req.headers.get("user-agent") ?? null,
-      });
+      await registrar({ status: "erro", erro_mensagem: errMsg, duracao_ms: duracaoMs });
       return new Response(JSON.stringify({ error: errMsg }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -176,31 +171,14 @@ Deno.serve(async (req) => {
 
     if (resp.status === 429) {
       const errMsg = "Limite de consultas CPFHub atingido (50/mes no plano gratis).";
-      await supabase.from("admin_cpf_consulta_log").insert({
-        cpf_mascarado: cpfMascarado,
-        cpf_completo: cpfDigitos,
-        status: "limite_atingido",
-        erro_mensagem: errMsg,
-        duracao_ms: duracaoMs,
-        justificativa,
-        ip_origem: req.headers.get("x-forwarded-for") ?? null,
-        user_agent: req.headers.get("user-agent") ?? null,
-      });
+      await registrar({ status: "limite_atingido", erro_mensagem: errMsg, duracao_ms: duracaoMs });
       return new Response(JSON.stringify({ error: errMsg }), {
         status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     if (resp.status === 404) {
-      await supabase.from("admin_cpf_consulta_log").insert({
-        cpf_mascarado: cpfMascarado,
-        cpf_completo: cpfDigitos,
-        status: "nao_encontrado",
-        duracao_ms: duracaoMs,
-        justificativa,
-        ip_origem: req.headers.get("x-forwarded-for") ?? null,
-        user_agent: req.headers.get("user-agent") ?? null,
-      });
+      await registrar({ status: "nao_encontrado", duracao_ms: duracaoMs });
       return new Response(
         JSON.stringify({ success: false, message: "CPF nao encontrado na base CPFHub." }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -209,16 +187,7 @@ Deno.serve(async (req) => {
 
     if (!resp.ok) {
       const errMsg = `CPFHub HTTP ${resp.status}`;
-      await supabase.from("admin_cpf_consulta_log").insert({
-        cpf_mascarado: cpfMascarado,
-        cpf_completo: cpfDigitos,
-        status: "erro",
-        erro_mensagem: errMsg,
-        duracao_ms: duracaoMs,
-        justificativa,
-        ip_origem: req.headers.get("x-forwarded-for") ?? null,
-        user_agent: req.headers.get("user-agent") ?? null,
-      });
+      await registrar({ status: "erro", erro_mensagem: errMsg, duracao_ms: duracaoMs });
       return new Response(JSON.stringify({ error: errMsg }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -227,17 +196,8 @@ Deno.serve(async (req) => {
     const json = (await resp.json()) as CpfHubResponse;
 
     if (!json.success || !json.data) {
-      const errMsg = json.message ?? json.error ?? "CPF nao encontrado.";
-      await supabase.from("admin_cpf_consulta_log").insert({
-        cpf_mascarado: cpfMascarado,
-        cpf_completo: cpfDigitos,
-        status: "nao_encontrado",
-        erro_mensagem: errMsg,
-        duracao_ms: duracaoMs,
-        justificativa,
-        ip_origem: req.headers.get("x-forwarded-for") ?? null,
-        user_agent: req.headers.get("user-agent") ?? null,
-      });
+      const errMsg = semCpf(json.message ?? json.error ?? "CPF nao encontrado.");
+      await registrar({ status: "nao_encontrado", erro_mensagem: errMsg, duracao_ms: duracaoMs });
       return new Response(
         JSON.stringify({ success: false, message: errMsg }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -245,16 +205,7 @@ Deno.serve(async (req) => {
     }
 
     // Sucesso: log + retorno
-    await supabase.from("admin_cpf_consulta_log").insert({
-      cpf_mascarado: cpfMascarado,
-      cpf_completo: cpfDigitos,
-      nome_retornado: json.data.name,
-      status: "sucesso",
-      duracao_ms: duracaoMs,
-      justificativa,
-      ip_origem: req.headers.get("x-forwarded-for") ?? null,
-      user_agent: req.headers.get("user-agent") ?? null,
-    });
+    await registrar({ nome_retornado: json.data.name, status: "sucesso", duracao_ms: duracaoMs });
 
     return new Response(
       JSON.stringify({
@@ -273,20 +224,13 @@ Deno.serve(async (req) => {
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (e) {
-    console.error("admin-cpf-consulta error:", e);
+    const motivo = semCpf(e instanceof Error ? e.message : "Erro interno");
+    console.error("admin-cpf-consulta error:", motivo);
     if (supabase && cpfDigitos.length === 11) {
-      await supabase.from("admin_cpf_consulta_log").insert({
-        cpf_mascarado: cpfMascarado || mascararCpf(cpfDigitos),
-        cpf_completo: cpfDigitos,
-        status: "erro",
-        erro_mensagem: e instanceof Error ? e.message : "Erro interno",
-        justificativa: justificativa || "(sem justificativa - erro antes da validacao)",
-        ip_origem: req.headers.get("x-forwarded-for") ?? null,
-        user_agent: req.headers.get("user-agent") ?? null,
-      });
+      await registrar({ status: "erro", erro_mensagem: motivo });
     }
     return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : "Erro interno" }),
+      JSON.stringify({ error: "Erro interno. Tente novamente." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }

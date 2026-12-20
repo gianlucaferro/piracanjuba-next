@@ -76,28 +76,28 @@ const PLAN_INFO = {
 };
 
 // Helper: chama a edge function admin-anuncios-update com o token de sessao
-async function adminAnuncioAction(payload: Record<string, unknown>): Promise<void> {
+async function adminAnuncioAction<T = unknown>(payload: Record<string, unknown>): Promise<T> {
   const token = localStorage.getItem(SESSION_KEY) || "";
   const { data, error } = await supabase.functions.invoke("admin-anuncios-update", {
     body: { ...payload, admin_token: token },
   });
   if (error) throw new Error(error.message || "Erro de conexão");
   if (data?.error) throw new Error(data.error);
+  return data as T;
 }
 
 const uploadImage = async (nomeEmpresa: string, file: File): Promise<string> => {
-  const slug = nomeEmpresa.toLowerCase()
-    .normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-  const path = `${slug}-${Date.now()}.webp`;
   const compressed = await compressToWebP(file);
+  const envio = await adminAnuncioAction<{ path: string; token: string; public_url: string }>({
+    action: "create_upload_url",
+    nome_empresa: nomeEmpresa,
+  });
   const { error: uploadError } = await supabase.storage
     .from("anuncios")
-    .upload(path, compressed, { upsert: true, contentType: "image/webp" });
+    .uploadToSignedUrl(envio.path, envio.token, compressed, { contentType: "image/webp" });
   if (uploadError) throw uploadError;
-  const { data: urlData } = supabase.storage.from("anuncios").getPublicUrl(path);
   toast.success(`Imagem comprimida para ${(compressed.size / 1024).toFixed(0)}KB WebP`);
-  return urlData.publicUrl;
+  return envio.public_url;
 };
 
 export default function AnunciosAdmin() {

@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
 import { ANO_INICIAL_SICONFI } from "../_shared/siconfi-serie.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,6 +42,8 @@ function extractLegislativa(items: unknown[]): { dotacao: number; liquidada: num
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
   const json = { ...corsHeaders, "Content-Type": "application/json" };
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 

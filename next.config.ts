@@ -1,7 +1,44 @@
 import type { NextConfig } from "next";
 import { FICHAS_REBAIXADAS } from "./src/data/empresas-slugs.ts";
 
+// CSP parcial: script-src, connect-src e img-src dependem de teste em Report-Only e ficam de fora.
+// form-action aceita o WhatsApp por causa do formulário de /advagrario sem JavaScript (o wa.me
+// redireciona para api.whatsapp.com, e o Chrome confere também o redirecionamento).
+const CSP = [
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "form-action 'self' https://wa.me https://api.whatsapp.com",
+].join("; ");
+
+// Só o microfone é usado, na gravação do anúncio por voz (Compra e Venda).
+const PERMISSOES = [
+  "microphone=(self)",
+  ...["accelerometer", "camera", "display-capture", "geolocation", "gyroscope", "magnetometer", "midi", "payment", "serial", "usb"]
+    .map((recurso) => `${recurso}=()`),
+].join(", ");
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=63072000" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Permissions-Policy", value: PERMISSOES },
+        ],
+      },
+      {
+        // O cabeçalho daqui vence o da rota, e /descadastro/[token] define os dois mais fechados.
+        source: "/((?!descadastro/).*)",
+        headers: [
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Content-Security-Policy", value: CSP },
+        ],
+      },
+    ];
+  },
   // Sem remotePatterns: /_next/image só aceita arquivo do próprio site. Com "**" aqui, qualquer pessoa
   // usava o otimizador para baixar e converter imagem de outro site, pago pela conta da Vercel.
   // Imagem que vem do banco ou do Storage usa `unoptimized` no <Image>.

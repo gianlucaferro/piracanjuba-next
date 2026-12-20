@@ -37,11 +37,13 @@ async function load(fetcher, failWrite = false) {
     createClient: () => sb,
     Deno: { env: { get: () => "fixture-not-a-secret" }, serve: handler => { sandbox.handler = handler; } },
   };
-  for (const file of ["_shared/open-meteo-fetch.ts", "sync-inmet-clima/index.ts"]) {
+  for (const file of ["_shared/service-role-auth.ts", "_shared/open-meteo-fetch.ts", "sync-inmet-clima/index.ts"]) {
     const code = await readFile(`${root}supabase/functions/${file}`, "utf8");
     vm.runInNewContext(stripTypeScriptTypes(code.replace(/^import[\s\S]*?;\n/gm, "").replace(/^export /gm, "")), sandbox);
   }
-  return { sandbox, traces, log, handler: sandbox.handler };
+  // A coleta só atende quem traz o segredo do cron.
+  const handler = req => { req.headers.set("x-cron-secret", "fixture-not-a-secret"); return sandbox.handler(req); };
+  return { sandbox, traces, log, handler };
 }
 
 test("Open-Meteo recupera 503 com a mesma requisição e registra as tentativas", async () => {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
+import vm from "node:vm";
 
 // Toda função nova precisa dizer quem pode chamá-la. A chave anon é pública (vai no JavaScript do
 // site), então `verify_jwt` não conta como proteção. Motivo: abuso de 2026-12-14 a 2026-12-16.
@@ -82,18 +84,6 @@ const PUBLICAS = [
   "notify-expiring-ads", // desativada: só responde que não faz nada
 ];
 
-/** Coletas ainda sem autorização, que não usam serviço pago. Esta lista só pode diminuir. */
-const PENDENTES = [
-  "backfill-contrato-objeto", "backup-zap-pba", "enrich-camara-contratos", "enrich-contratos", "ingest-tse-receitas",
-  "sync-agro", "sync-arrecadacao", "sync-arrecadacao-comparativo", "sync-atividades-legislativas", "sync-atuacao", "sync-camara-atos", "sync-camara-despesas",
-  "sync-camara-siconfi", "sync-cde-subsidios", "sync-clima-historico", "sync-cnj-datajud", "sync-contas-publicas",
-  "sync-contratos-aditivos", "sync-decretos", "sync-despesas", "sync-diarias", "sync-economia-mensal", "sync-educacao",
-  "sync-executivo-secretarias", "sync-frota-veiculos", "sync-indicacoes-camara", "sync-indicadores-home", "sync-inep-escolas",
-  "sync-inmet-clima", "sync-lei-organica", "sync-obras", "sync-pncp-licitacoes", "sync-portarias", "sync-prestacao-contas", "sync-projetos",
-  "sync-remuneracao-vereadores", "sync-saude-estabelecimentos", "sync-saude-hiv", "sync-saude-sesgo", "sync-saude-srag",
-  "sync-seguranca", "sync-tse-eleicoes", "sync-vereadores", "sync-votacoes", "watchdog-dados-anuais",
-];
-
 /**
  * Quem pode falar com cada serviço pago. Arquivo fora da lista reprova: antes de entrar aqui, ele
  * precisa ter reserva de gasto ou exigir rotina ou painel.
@@ -135,6 +125,7 @@ const TRAVAS = [
   /!\(?(?:await )?(?:checkCentiAuth|hasCronOrServiceRoleAuth|hasServiceRoleAuth|hasAdminSessionAuth|validateAdmin)\(/,
   /const (\w+) = hasCronOrServiceRoleAuth\([^;]*\);[\s\S]*!\1\b/,
   /=== (?:CRON_SECRET|CENTI_INGEST_SECRET)\b/,
+  /if \(!secret \|\| req\.headers\.get\("x-ingest-secret"\) !== secret\) \{\s*return /,
   /serve\(create(?:SyncHealth|SendPush|FarmaciaAdmin|AdminSyncStatus|NucleoGovSync)Handler\(/,
   /from\("admin_sessions"\)/,
 ];
@@ -190,9 +181,8 @@ function problemas(fontes: Fontes): string[] {
   for (const nome of nomes(fontes)) {
     const codigo = ler(nome, fontes);
     const index = fontes[`${nome}/index.ts`] ?? "";
-    const pendente = PENDENTES.includes(nome);
-    if (!pendente && !visitantes.has(nome) && !TRAVAS.some((trava) => index.search(trava) >= 0)) achados.push(`${nome}: não confere quem chama`);
-    if ((pendente || PUBLICAS.includes(nome)) && GASTO.test(codigo)) achados.push(`${nome}: aberta e usa serviço pago`);
+    if (!visitantes.has(nome) && !TRAVAS.some((trava) => index.search(trava) >= 0)) achados.push(`${nome}: não confere quem chama`);
+    if (PUBLICAS.includes(nome) && GASTO.test(codigo)) achados.push(`${nome}: aberta e usa serviço pago`);
     if (visitantes.has(nome) && GASTO_DE_ROTINA.test(codigo)) achados.push(`${nome}: visitante usa serviço ou teto só de rotina`);
     if (visitantes.has(nome) && devolveErro(codigo)) achados.push(`${nome}: devolve o erro interno a quem chamou`);
 
@@ -211,7 +201,7 @@ function problemas(fontes: Fontes): string[] {
 }
 
 /** Ainda devolvem o erro interno. Esta lista só pode diminuir: ao corrigir, tire o nome daqui. */
-const ERRO_INTERNO_ABERTO = ["chatbot", "historia-fotos", "nepotismo-analise"];
+const ERRO_INTERNO_ABERTO = ["chatbot"];
 
 test("toda função confere quem chama, reserva o gasto e não vaza erro interno", () => {
   assert.deepEqual(problemas(FONTES), ERRO_INTERNO_ABERTO.map((nome) => `${nome}: devolve o erro interno a quem chamou`));
@@ -253,13 +243,13 @@ for (const [caso, fontes, esperado] of [
   ["Gemini chamado direto por uma função", { "summarize-obra/index.ts": "await fetch(`https://generativelanguage.googleapis.com/v1beta/models/x:generateContent`)" }, "summarize-obra/index.ts: fala com generativelanguage.googleapis.com fora da lista"],
   ["módulo de gasto que chama sem reservar", { "_shared/orcamento-ia.ts": FONTES["_shared/orcamento-ia.ts"].replace("await reservarGasto(pedido)", "await liberar(pedido)") }, "_shared/orcamento-ia.ts: saída paga sem reserva antes"],
   ["módulo de gasto com uma segunda saída", { "_shared/orcamento-ia.ts": `${FONTES["_shared/orcamento-ia.ts"]}\nawait fetchImpl(\`\${GEMINI_URL}/models/x:generateContent\`);` }, "_shared/orcamento-ia.ts: saída paga sem reserva antes"],
-  ["coleta aberta que passa a usar o Gemini", { "sync-agro/index.ts": `serve(async () => fetchGemini("sync-agro", MODELO, corpo));` }, "sync-agro: aberta e usa serviço pago"],
+  ["coleta aberta que passa a usar o Gemini", { "sync-agro/index.ts": `serve(async () => fetchGemini("sync-agro", MODELO, corpo));` }, "sync-agro: não confere quem chama"],
   ["segredo só no comentário", { "nova/index.ts": `import { firecrawlSearch } from "../_shared/firecrawl.ts";\n// confere x-cron-secret === CRON_SECRET\nserve(async (req) => firecrawlSearch("x"));` }, "nova: não confere quem chama"],
   ["segredo lido e não comparado", { "nova/index.ts": `serve(async (req) => chamar(Deno.env.get("CRON_SECRET")));` }, "nova: não confere quem chama"],
   ["trava trocada por comentário", { "nova/index.ts": ROTINA_CERTA.replace(/const negado[\s\S]*return negado;/, "/* const negado = exigirRotina(req, corsHeaders); if (negado) return negado; */") }, "nova: não confere quem chama"],
   ["trava chamada e ignorada", { "nova/index.ts": ROTINA_CERTA.replace("if (negado) return negado;", "") }, "nova: resultado de exigirRotina não é usado"],
   ["trava depois da rede", { "nova/index.ts": ROTINA_CERTA.replace("{\n", `{\n  const corpo = await req.json();\n`) }, "nova: exigirRotina vem depois de ler, abrir o banco ou chamar a rede"],
-  ["coleta aberta que passa a usar IA", { "sync-agro/index.ts": `serve(async () => claudeText({ prompt }));` }, "sync-agro: aberta e usa serviço pago"],
+  ["coleta aberta que passa a usar IA", { "sync-agro/index.ts": `serve(async () => claudeText({ prompt }));` }, "sync-agro: não confere quem chama"],
   ["visitante com leitura paga de página", { "chatbot/index.ts": `import { firecrawlScrape } from "../_shared/firecrawl.ts";` }, "chatbot: visitante usa serviço ou teto só de rotina"],
   ["visitante gastando do teto da rotina", { "chatbot/index.ts": `await fetchGemini("chatbot", MODELO, corpo, { rotina: true });` }, "chatbot: visitante usa serviço ou teto só de rotina"],
   ["limite de visitante ignorado", { "chatbot/index.ts": `const guard = await aiGuard(sb, req, "chatbot"); await claudeText({ prompt });` }, "chatbot: resultado de aiGuard não é usado"],
@@ -278,10 +268,6 @@ for (const [caso, fontes, esperado] of [
 test("tirar comentários preserva endereço, texto e expressão regular", () => {
   const fonte = 'const a = "https://x.test"; // fora\nconst b = `${c ? `//${d}` : "/*"}`; /* fora */ const e = f.replace(/["\'/]\\/\\//g, ""); const g = 4 / 2 / 1;';
   assert.equal(semComentarios(fonte), fonte.replace("// fora", "").replace("/* fora */", ""));
-});
-
-test("a lista de pendentes só tem função que existe e ainda está aberta", () => {
-  for (const nome of PENDENTES) assert.ok(funcoes.includes(nome) && !/exigirRotina\(/.test(ler(nome)), nome);
 });
 
 test("função pública com custo tem limite de uso e corpo com teto", () => {
@@ -316,4 +302,112 @@ test("chamada ao Gemini tem tamanho máximo de resposta", () => {
 test("o otimizador de imagens não aceita qualquer site", () => {
   const config = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
   assert.doesNotMatch(config, /hostname:\s*["']\*/);
+});
+
+// ---------- Comportamento das rotinas, com banco e rede falsos ----------
+
+type Passo = { tabela: string; op: string; dados: unknown; filtros: string[] };
+type Resposta = { data?: unknown };
+
+/** Guarda, na ordem, o que a função pediu ao banco e responde o que o teste mandar. */
+function bancoFalso(responder: (passo: Passo) => Resposta) {
+  const passos: Passo[] = [];
+  const from = (tabela: string) => {
+    const passo: Passo = { tabela, op: "select", dados: undefined, filtros: [] };
+    const consulta: object = new Proxy({}, {
+      get(_alvo, metodo: string) {
+        if (metodo === "then") {
+          return (ok: (valor: Resposta) => unknown, falha: (erro: unknown) => unknown) => {
+            passos.push(passo);
+            return Promise.resolve({ data: null, error: null, ...responder(passo) }).then(ok, falha);
+          };
+        }
+        return (...args: unknown[]) => {
+          if (["insert", "update", "upsert", "delete"].includes(metodo)) {
+            passo.op = metodo;
+            passo.dados = args[0];
+          } else if (metodo !== "select") passo.filtros.push([metodo, ...args].join(" "));
+          return consulta;
+        };
+      },
+    });
+    return consulta;
+  };
+  return { passos, from };
+}
+
+async function chamar(nome: string, { cabecalhos = { "x-cron-secret": "fixture-cron" }, banco = () => ({}), rede = () => new Response("", { status: 500 }) }: {
+  cabecalhos?: Record<string, string>; banco?: (passo: Passo) => Resposta; rede?: (url: string) => Response;
+} = {}) {
+  const db = bancoFalso(banco);
+  const pedidos: string[] = [];
+  let atender: ((req: Request) => Promise<Response>) | undefined;
+  const registrar = (handler: typeof atender) => { atender = handler; };
+  const ambiente: Record<string, string> = {
+    SUPABASE_URL: "https://fixture.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture-service", CRON_SECRET: "fixture-cron",
+  };
+  const contexto = vm.createContext({
+    console: { log() {}, warn() {}, error() {} }, Request, Response, Headers, URL, URLSearchParams, AbortSignal, TextDecoder, crypto, Uint8Array,
+    setTimeout: (retorno: () => void) => { retorno(); return 0; },
+    createClient: () => db, serve: registrar,
+    Deno: { env: { get: (chave: string) => ambiente[chave] }, serve: registrar },
+    fetch: async (url: unknown) => {
+      pedidos.push(String(url));
+      return rede(String(url));
+    },
+  });
+  const compartilhados = [...ler(nome).matchAll(/from "\.\.\/(_shared\/[\w-]+\.ts)"/g)].map((achado) => achado[1]);
+  for (const arquivo of [...compartilhados, `${nome}/index.ts`]) {
+    const fonte = stripTypeScriptTypes(readFileSync(new URL(arquivo, RAIZ), "utf8").replace(/^import[\s\S]*?;\n/gm, ""));
+    // Cada módulo no próprio escopo, como no Deno: dois arquivos podem ter constantes de mesmo nome.
+    const exportados = [...fonte.matchAll(/^export (?:async )?(?:function|const|class) (\w+)/gm)].map((achado) => achado[1]);
+    vm.runInContext(`(() => {${fonte.replace(/^export /gm, "")}\nObject.assign(globalThis, { ${exportados} }); })();`, contexto, { filename: arquivo });
+  }
+  assert.ok(atender, `${nome}: sem handler`);
+  const { status } = await atender(new Request("https://fixture.invalid/", { method: "POST", headers: cabecalhos }));
+  return { status, passos: db.passos, pedidos };
+}
+
+const rotinas = () => funcoes.filter((nome) => /exigirRotina\(/.test(ler(nome)));
+
+test("rotina recusa chamada sem credencial, sem tocar no banco nem na rede", async () => {
+  const semCredencial: Record<string, string>[] = [{}, { authorization: "Bearer chave-anon", apikey: "chave-anon" }, { "x-cron-secret": "errado" }];
+  assert.ok(rotinas().length > 45);
+  for (const nome of rotinas()) {
+    for (const cabecalhos of semCredencial) {
+      const { status, passos, pedidos } = await chamar(nome, { cabecalhos });
+      assert.deepEqual([status, passos.length, pedidos.length], [401, 0, 0], nome);
+    }
+  }
+});
+
+test("rotina na lista do segredo do cron existe e exige o segredo", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/20261219230300_cron_segredo_coletas.sql", import.meta.url), "utf8");
+  const lista = [...(sql.match(/any \(array\[([^\]]+)\]\)/)?.[1] ?? "").matchAll(/'([a-z0-9-]+)'/g)].map((achado) => achado[1]);
+  assert.ok(lista.length > 30);
+  assert.deepEqual(lista.filter((nome) => !rotinas().includes(nome)), []);
+});
+
+test("página do site não dispara coleta", () => {
+  const SRC = new URL("../src/", import.meta.url);
+  const paginas = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((nome) => /\.tsx?$/.test(nome));
+  const disparam = paginas.filter((nome) =>
+    rotinas().some((rotina) => readFileSync(new URL(nome, SRC), "utf8").includes(`invoke("${rotina}"`)));
+  assert.deepEqual(disparam, []);
+});
+
+const gravacoes = (passos: Passo[], tabela: string) => passos.filter((passo) => passo.tabela === tabela && passo.op !== "select");
+
+test("sync-infraestrutura-mensal só renova a data dos indicadores e registra a execução", async () => {
+  const banco = (existentes: unknown) => ({ tabela, op }: Passo) => ({ data: tabela === "sync_log" ? { id: "log" } : op === "select" ? existentes : null });
+  const certo = await chamar("sync-infraestrutura-mensal", { banco: banco([{ id: 1 }, { id: 2 }]) });
+  assert.equal(certo.status, 200);
+  const [renovar] = gravacoes(certo.passos, "infraestrutura_indicadores");
+  assert.deepEqual([renovar.op, Object.keys(renovar.dados as object), renovar.filtros], ["update", ["updated_at"], ["gte id 00000000-0000-0000-0000-000000000000"]]);
+  const [inicio, fim] = gravacoes(certo.passos, "sync_log").map(({ dados }) => dados as { tipo?: string; status: string; detalhes: Record<string, unknown>; finished_at?: string });
+  assert.deepEqual([inicio.tipo, inicio.status, inicio.detalhes.fonte], ["infraestrutura_mensal", "running", "snapshots-manuais"]);
+  assert.deepEqual([fim.status, fim.detalhes.registros_existentes, fim.detalhes.acao], ["success", 2, "timestamp_refresh"]);
+  assert.ok(fim.finished_at && fim.detalhes.mensagem);
+  const vazio = await chamar("sync-infraestrutura-mensal", { banco: banco([]) });
+  assert.deepEqual(gravacoes(vazio.passos, "infraestrutura_indicadores"), []);
 });

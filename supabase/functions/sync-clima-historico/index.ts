@@ -12,6 +12,7 @@
 // Cron weekly: domingo 04:00 UTC chama com action=current. Anos passados ja
 // estao imutaveis na tabela, so o ano corrente e' refreshado.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -64,6 +65,8 @@ async function fetchYearPrecipitation(
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const url = new URL(req.url);
   const action = url.searchParams.get("action") ?? "current";

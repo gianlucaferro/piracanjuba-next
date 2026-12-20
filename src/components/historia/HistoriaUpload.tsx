@@ -8,6 +8,7 @@ import NextImage from "next/image";
 
 import { useState, useCallback } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { getFunctionErrorMessage } from "@/components/admin/request-error";
 import { ImagePlus, Loader2, Check, X, Send, Camera } from "lucide-react";
 
 const supabase = createBrowserSupabaseClient();
@@ -109,7 +110,7 @@ export default function HistoriaUpload() {
             autorNome: autor.trim() || null,
           },
         });
-        if (error || data?.error) throw new Error(data?.error || "Falha no envio.");
+        if (error || data?.error) throw new Error(data?.error || (await getFunctionErrorMessage(error, "Falha no envio.")));
         enviados += 1;
         setProgress(enviados);
       }

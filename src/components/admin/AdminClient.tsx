@@ -26,6 +26,7 @@ import ConsultaCpfAdmin from "@/components/admin/ConsultaCpfAdmin";
 import NepotismoAdmin from "@/components/admin/NepotismoAdmin";
 import HistoriaFotosAdmin from "@/components/admin/HistoriaFotosAdmin";
 import { OnibusAdmin } from "@/components/admin/OnibusAdmin";
+import { getFunctionErrorMessage } from "@/components/admin/request-error";
 
 const SESSION_KEY = "pba_admin_token";
 
@@ -286,7 +287,7 @@ export default function Admin() {
         body: { email, password },
       });
       if (error || data?.error) {
-        setLoginError(data?.error || "Erro ao fazer login.");
+        setLoginError(data?.error || (await getFunctionErrorMessage(error, "Erro ao fazer login.")));
         return;
       }
       if (data?.token) {
@@ -301,9 +302,15 @@ export default function Admin() {
   }
 
   function logout() {
+    const token = localStorage.getItem(SESSION_KEY);
     localStorage.removeItem(SESSION_KEY);
     setAuthed(false);
     queryClient.clear();
+    if (!token) return;
+    // O token vale 24 h: sem encerrar no servidor, uma cópia dele continuaria abrindo o painel.
+    void supabase.functions.invoke("admin-login", { body: { action: "sair", admin_token: token } }).then(({ error }) => {
+      if (error) toast.error("Você saiu neste aparelho, mas a sessão não foi encerrada no servidor. Ela vence em até 24 horas.");
+    });
   }
 
   function invalidateAll() {

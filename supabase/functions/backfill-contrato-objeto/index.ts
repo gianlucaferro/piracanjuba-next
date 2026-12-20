@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 // Backfill do campo "objeto" dos contratos da prefeitura a partir da pagina de
 // detalhe do portal Centi. O sync diario nao captura o objeto (so a lista, que
@@ -35,6 +36,8 @@ function parseObjeto(html: string): string | null {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null);
+  const negado = exigirRotina(req, {});
+  if (negado) return negado;
   try {
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,

@@ -1,9 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { type MotivoRecusa, reservarTentativa } from "../_shared/admin-tentativas.ts";
+import { clientIpHash } from "../_shared/ratelimit.ts";
 
 // Fotos da história enviadas pelos moradores (página /historia-pba).
-// - action "upload": público, rate-limited por IP. Recebe a imagem já convertida
-//   para WebP (base64) no navegador, salva no bucket privado e cria um registro
-//   pendente para o operador moderar.
+// - action "upload": público, com limite por origem e por dia (painel_tentativa_reservar).
+//   Recebe a imagem já convertida no navegador para WebP (o Safari manda PNG), em base64,
+//   salva no bucket privado e cria um registro pendente para o operador moderar.
 // - actions "list" / "set_status" / "delete": exigem admin_token (admin_sessions).
 
 const cors = {
@@ -13,10 +16,16 @@ const cors = {
 const json = { ...cors, "Content-Type": "application/json" };
 
 const BUCKET = "historia-fotos";
-const UPLOAD_RATE_MAX = 6; // uploads por IP a cada 10 min
-const MAX_BYTES = 4_000_000; // ~4MB já em WebP
+const MAX_BYTES = 4_000_000; // ~4MB já convertida
+const MAX_CORPO = 5_700_000; // MAX_BYTES em base64, mais os textos
 
 type SB = ReturnType<typeof createClient>;
+
+const RECUSA_DE_ENVIO: Record<MotivoRecusa, string> = {
+  origem: "Você chegou ao limite de fotos por dia. Tente novamente amanhã.",
+  total: "O limite de fotos recebidas por dia foi atingido. Tente novamente amanhã.",
+  indisponivel: "O envio de fotos está temporariamente indisponível. Tente novamente mais tarde.",
+};
 
 const erro = (msg: string, status = 400): Response => new Response(JSON.stringify({ error: msg }), { status, headers: json });
 const ok = (payload: unknown): Response => new Response(JSON.stringify(payload), { headers: json });
@@ -41,48 +50,78 @@ function base64ToBytes(b64: string): Uint8Array {
   return bytes;
 }
 
+/** Texto opcional cortado no tamanho. O banco recusa a ficha com caractere nulo ou emoji cortado ao meio. */
+function textoDaFicha(valor: unknown, maximo: number): string | null {
+  return typeof valor === "string" ? valor.replaceAll("\0", "").slice(0, maximo).toWellFormed() : null;
+}
+
+/** Formato pelos primeiros bytes, sem confiar no que o navegador declara. */
+function formatoDaFoto(bytes: Uint8Array): { extensao: string; tipo: string } | null {
+  const texto = (inicio: number, fim: number) => String.fromCharCode(...bytes.subarray(inicio, fim));
+  if (texto(0, 4) === "RIFF" && texto(8, 12) === "WEBP") return { extensao: "webp", tipo: "image/webp" };
+  if (texto(0, 3) === "\xff\xd8\xff") return { extensao: "jpg", tipo: "image/jpeg" };
+  if (texto(0, 8) === "\x89PNG\r\n\x1a\n") return { extensao: "png", tipo: "image/png" };
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
 
+  let body: Record<string, unknown>;
+  try {
+    body = await readAdminActionBody(req, MAX_CORPO);
+  } catch (e) {
+    return e instanceof AdminBodyTooLargeError ? erro("Imagem muito grande.", 413) : erro("Pedido inválido.");
+  }
+
   try {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const body = await req.json().catch(() => ({} as Record<string, unknown>));
     const action = body.action;
 
-    // --- Upload público (rate-limited) ---
+    // --- Upload público (com limite) ---
     if (action === "upload") {
       const b64 = typeof body.webpBase64 === "string" ? body.webpBase64 : "";
       if (!b64) return erro("Imagem ausente.");
-      const bytes = base64ToBytes(b64);
-      if (bytes.length < 100) return erro("Imagem inválida.");
-      if (bytes.length > MAX_BYTES) return erro("Imagem muito grande.", 413);
-
-      const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "0.0.0.0";
-      const ipHash = (await sha256hex("pba-hist::" + ip)).slice(0, 20);
-      const since = new Date(Date.now() - 10 * 60_000).toISOString();
-      const { count } = await sb
-        .from("historia_fotos")
-        .select("id", { count: "exact", head: true })
-        .eq("ip_hash", ipHash)
-        .gte("created_at", since);
-      if ((count ?? 0) >= UPLOAD_RATE_MAX) {
-        return erro("Você enviou muitas fotos em pouco tempo. Tente novamente mais tarde.", 429);
+      let bytes: Uint8Array;
+      try {
+        bytes = base64ToBytes(b64);
+      } catch {
+        return erro("Imagem inválida.");
       }
+      if (bytes.length > MAX_BYTES) return erro("Imagem muito grande.", 413);
+      const formato = formatoDaFoto(bytes);
+      if (bytes.length < 100 || !formato) return erro("Imagem inválida.");
+
+      const ipHash = await clientIpHash(req);
+      const vaga = await reservarTentativa(sb, "historia-fotos", ipHash);
+      if (!vaga.permitida) return erro(RECUSA_DE_ENVIO[vaga.motivo], vaga.status);
 
       const id = crypto.randomUUID();
-      const path = `pendente/${id}.webp`;
-      const up = await sb.storage.from(BUCKET).upload(path, bytes, { contentType: "image/webp", upsert: false });
-      if (up.error) return erro("Falha ao salvar a imagem.", 500);
+      const path = `pendente/${id}.${formato.extensao}`;
+      const up = await sb.storage.from(BUCKET).upload(path, bytes, { contentType: formato.tipo, upsert: false });
+      if (up.error) {
+        await vaga.devolver();
+        return erro("Falha ao salvar a imagem.", 500);
+      }
 
-      await sb.from("historia_fotos").insert({
+      const { error: fichaErr, status } = await sb.from("historia_fotos").insert({
         id,
         storage_path: path,
-        original_name: typeof body.originalName === "string" ? body.originalName.slice(0, 200) : null,
-        descricao: typeof body.descricao === "string" ? body.descricao.slice(0, 500) : null,
-        autor_nome: typeof body.autorNome === "string" ? body.autorNome.slice(0, 120) : null,
+        original_name: textoDaFicha(body.originalName, 200),
+        descricao: textoDaFicha(body.descricao, 500),
+        autor_nome: textoDaFicha(body.autorNome, 120),
         status: "pendente",
         ip_hash: ipHash,
       });
+      if (fichaErr) {
+        console.error("historia-fotos: falha ao gravar a ficha:", fichaErr.message);
+        // Só a recusa do banco (4xx com código) garante que a ficha não entrou: aí a foto sai e a vaga volta.
+        if (fichaErr.code && status >= 400 && status < 500) {
+          await sb.storage.from(BUCKET).remove([path]);
+          await vaga.devolver();
+        }
+        return erro("Não foi possível registrar a foto. Tente novamente em alguns minutos.", 500);
+      }
       return ok({ success: true });
     }
 
@@ -117,6 +156,7 @@ Deno.serve(async (req) => {
 
     return erro("Ação desconhecida.");
   } catch (e) {
-    return erro(e instanceof Error ? e.message : "Erro interno.", 500);
+    console.error("historia-fotos:", e);
+    return erro("Erro interno.", 500);
   }
 });

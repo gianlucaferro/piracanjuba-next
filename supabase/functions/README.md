@@ -73,13 +73,40 @@ supabase functions deploy <nome-da-função> --project-ref oinweocqcptwxqsztlcl
 
 Publicar uma função por vez, sem `--no-verify-jwt`: quem decide isso é o `supabase/config.toml`.
 
+Ordem quando a mudança traz banco, funções e site, como a de 2026-12-19:
+
+1. as migrations, menos a `20261219230500`;
+2. as funções, menos `sync-lei-organica`, `sync-decretos` e `sync-portarias`;
+3. o site;
+4. as três funções que faltaram;
+5. a `20261219230500`, que fecha o que o site anterior ainda gravava.
+
+Quem usa o painel precisa recarregar a aba depois do passo 5, e de novo se houver volta: a aba antiga não conversa com a
+versão nova do envio de banner, nem mostra o aviso certo na consulta de CPF.
+
+O merge na `main` já publica o site pela Vercel: ele é o passo 3, e os passos 1 e 2 saem da branch do PR, antes dele.
+
+Antes do passo 1, rodar em produção esta consulta, só de leitura. O anúncio que aparecer aqui faz a `20261219230500`
+parar sem aplicar nada: lista de fotos nula, item nulo nela ou imagem de fora do bucket `classificados`.
+
+```sql
+select id, status, fotos, foto_perfil from public.classificados
+ where fotos is null
+    or exists (select from (select unnest(fotos) union all select foto_perfil where foto_perfil is not null) as i (imagem)
+                where (imagem ~ '^https://oinweocqcptwxqsztlcl\.supabase\.co/storage/v1/object/public/classificados/[A-Za-z0-9_-]+\.[a-z]+$') is not true);
+```
+
+As três funções do passo 4 esperam o site porque o anterior tem em `/prefeitura` um botão Atualizar para cada uma, que
+usa só a chave anon: com a versão nova delas, ele responde 401. O site novo não tem esses botões.
+
 ## Quem pode chamar e quanto pode gastar
 
 A chave anon vai no JavaScript do site, então qualquer pessoa a tem. `verify_jwt` não protege nada sozinho.
 
 - **Rotina ou coleta:** `exigirRotina(req, corsHeaders)` de `_shared/service-role-auth.ts` na primeira linha do
   handler. O cron manda o segredo pelos helpers `invoke_edge_function_secure` (lista própria) e
-  `invoke_edge_function` (só as rotinas da lista da migration `20261219230100`).
+  `invoke_edge_function` (lista na migration mais recente que recria o helper, hoje `20261219230300`). Para incluir
+  uma rotina, copie essa lista: partir de uma antiga deixa as outras coletas sem o segredo.
 - **Função pública com custo:** recebe só o id do registro, nunca texto, URL ou valor para o prompt. O corpo é lido
   com `readAdminActionBody`/`readLimitedBody`, e o `aiGuard` vem antes de qualquer download ou geração.
 - **IA paga:** só por uma destas três saídas. Cada uma reserva em dólar o máximo que a chamada pode custar, não chama
@@ -114,5 +141,12 @@ O teste `tests/funcoes-protegidas.test.ts` cobra essas regras e falha quando apa
 
 ## Rollback
 
-Republicar a função a partir do commit anterior. Se a mudança veio com migration, voltar primeiro o site, depois as
-funções e só então rodar o arquivo de mesmo nome em `supabase/rollbacks/`.
+Mudança só de função: republicar a partir do commit anterior.
+
+Mudança com banco, funções e site: a ordem do Deploy de baixo para cima, com o arquivo de mesmo nome em
+`supabase/rollbacks/` no lugar de cada migration. A volta começa pela `20261219230500`, porque o site anterior ainda
+grava o que ela fecha, e as outras migrations ficam para o fim, porque as funções novas param sem elas e o site novo
+chama o contador do WhatsApp, que só sai com a volta da `20261219230400`.
+
+O site volta com a reversão do commit na `main`. Só promover a implantação anterior na Vercel não basta: com a `main` na
+versão nova, o próximo merge, de qualquer landing, publica o site novo outra vez.

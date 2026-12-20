@@ -486,17 +486,14 @@ export default function AnuncioDetalhe({ initialAnuncio }: AnuncioDetalheClientP
   // Track WhatsApp click
   const trackWhatsAppClick = () => {
     if (!item) return;
-    supabaseBrowser()
-      .from("classificados")
-      .update({ whatsapp_clicks: (item.whatsapp_clicks || 0) + 1 })
-      .eq("id", item.id)
-      .then(() => {});
+    supabaseBrowser().rpc("increment_classificado_whatsapp", { classificado_id: item.id }).then(() => {});
   };
 
   const handleDenunciar = async () => {
     if (!item) return;
     if (!confirm("Deseja denunciar este anúncio como inapropriado?")) return;
-    await supabaseBrowser().rpc("denunciar_classificado", { classificado_id: item.id });
+    const { error } = await supabaseBrowser().rpc("denunciar_classificado", { classificado_id: item.id });
+    if (error) return toast.error("Não foi possível registrar a denúncia. Tente de novo.");
     toast.success("Denúncia registrada.");
   };
 

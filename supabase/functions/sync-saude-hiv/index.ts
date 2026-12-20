@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -97,50 +98,12 @@ async function syncFromDEMAS(sb: any, errors: string[]) {
   return inserted;
 }
 
-// ========== TabNet DATASUS scraping (fallback) ==========
-async function syncFromTabNet(sb: any, startYear: number, endYear: number, errors: string[]) {
+// ========== SINAN (fallback) ==========
+async function syncFromSinan(sb: any, startYear: number, endYear: number, errors: string[]) {
   let inserted = 0;
 
-  // TabNet doesn't have a clean JSON API, so we try the IBGE SIDRA approach
-  // for HIV-related mortality data (Table 5457 - deaths by ICD-10 chapter)
-  try {
-    // ICD-10 B20-B24 = HIV/AIDS
-    const url = `https://apisidra.ibge.gov.br/values/t/2681/n6/${GEOCODE_IBGE}/v/allxp/p/last%208`;
-    console.log(`Trying SIDRA mortality table: ${url}`);
-
-    const resp = await fetch(url, { headers: { "User-Agent": UA } });
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data && data.length > 1) {
-        for (let i = 1; i < data.length; i++) {
-          const row = data[i];
-          const ano = parseInt(row["D3C"] || row["D2C"]);
-          const valor = parseFloat(row["V"]);
-          if (isNaN(ano) || isNaN(valor) || ano < 2010) continue;
-
-          await upsertIndicador(sb, {
-            categoria: "hiv",
-            indicador: "obitos_anual",
-            ano,
-            mes: null,
-            semana_epidemiologica: null,
-            valor,
-            valor_texto: `${valor} óbitos em ${ano}`,
-            fonte: "IBGE/SIDRA",
-            fonte_url: "https://sidra.ibge.gov.br/tabela/2681",
-          }, errors);
-          inserted++;
-        }
-      }
-    } else {
-      const text = await resp.text();
-      console.log(`SIDRA HIV mortality: HTTP ${resp.status} - ${text.substring(0, 100)}`);
-    }
-  } catch (e) {
-    console.log(`SIDRA HIV error: ${e.message}`);
-  }
-
-  // Also try inserting annual aggregates from known Boletim Epidemiológico data
+  // Óbitos por HIV vêm da SES-GO (sync-saude-hiv-casos). O IBGE só tem o total de mortes do município.
+  // Try inserting annual aggregates from known Boletim Epidemiológico data
   // This provides a baseline even if APIs are unavailable
   try {
     // Fetch from open data portal (dados.gov.br) for Goiás HIV notifications
@@ -232,6 +195,8 @@ async function syncFromTabNet(sb: any, startYear: number, endYear: number, error
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -252,8 +217,8 @@ Deno.serve(async (req) => {
     // 1. Try DEMAS open data API
     totalInserted += await syncFromDEMAS(sb, errors);
 
-    // 2. Try TabNet / SINAN / SIDRA fallbacks
-    totalInserted += await syncFromTabNet(sb, startYear, endYear, errors);
+    // 2. Try SINAN fallback
+    totalInserted += await syncFromSinan(sb, startYear, endYear, errors);
 
     const result = { totalInserted, errors: errors.slice(0, 10) };
     console.log("Result:", JSON.stringify(result));

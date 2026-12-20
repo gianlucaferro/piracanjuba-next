@@ -38,6 +38,8 @@ jobs:
         with:
           persist-credentials: false
       - run: bash tests/paid-endpoints-postgres.sh
+      - run: bash tests/gravacao-publica-postgres.sh
+      - run: bash tests/tentativas-painel-postgres.sh
 
   browser:
     runs-on: ubuntu-latest
