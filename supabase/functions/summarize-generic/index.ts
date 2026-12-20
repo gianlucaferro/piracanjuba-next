@@ -141,6 +141,8 @@ Deno.serve(async (req) => {
       const grande = error instanceof AdminBodyTooLargeError;
       return responder({ error: grande ? "Pedido muito grande." : "Pedido inválido." }, grande ? 413 : 400);
     }
+    // Aba aberta antes da troca do formato: com 200, a tela antiga mostra o texto de `error`.
+    if (typeof corpo.conteudo === "string") return responder({ error: "O site foi atualizado. Recarregue a página para ver o resumo." });
     const pedido = lerPedidoResumo(corpo);
     if (!pedido) return responder({ error: "Atualize a página e tente de novo." }, 400);
 

@@ -221,7 +221,11 @@ for (const [nome, claude, saldo, modelo, rotas] of [
     });
     const response = await context.handler(request({ desde: "2025-01-01" }, { "x-cron-secret": "fixture-cron" }));
     assert.deepEqual(calls.fetch.map((chamada) => String(chamada.url).split("/").pop()), rotas);
-    if (!modelo) return assert.equal(gravados.length, 0);
+    if (!modelo) {
+      const { success, stopped_reason, analyzed } = await response.json();
+      assert.deepEqual([response.status, success, stopped_reason, analyzed, gravados.length], [429, false, "budget", 0, 0]);
+      return;
+    }
     assert.equal(response.status, 200);
     assert.equal((await response.json()).flagged, 1);
     assert.equal(gravados.length, 1);

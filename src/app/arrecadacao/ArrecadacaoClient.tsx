@@ -193,11 +193,12 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
           const v = variacao(c.valor, c.anterior);
           const isExpanded = expandedCard === c.label;
           const isLoading = loadingResumo === c.label;
+          const temValor = c.valor > 0;
           return (
             <Card
               key={c.label}
-              className={`relative overflow-hidden cursor-pointer transition-all hover:ring-1 hover:ring-primary/30 ${isExpanded ? "ring-1 ring-primary/50" : ""}`}
-              onClick={() => handleCardClick(c.label)}
+              className={`relative overflow-hidden transition-all ${temValor ? "cursor-pointer hover:ring-1 hover:ring-primary/30" : ""} ${isExpanded ? "ring-1 ring-primary/50" : ""}`}
+              onClick={temValor ? () => handleCardClick(c.label) : undefined}
             >
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
@@ -217,7 +218,7 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
                     <div className="p-2 rounded-lg bg-primary/10">
                       <Icon className="w-5 h-5 text-primary" />
                     </div>
-                    <ChevronDown className={`w-3 h-3 text-muted-foreground transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                    {temValor && <ChevronDown className={`w-3 h-3 text-muted-foreground transition-transform ${isExpanded ? "rotate-180" : ""}`} />}
                   </div>
                 </div>
 

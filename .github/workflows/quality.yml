@@ -30,6 +30,15 @@ jobs:
       - run: npm test
       - run: npm run test:sync
 
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash tests/paid-endpoints-postgres.sh
+
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -21,7 +21,7 @@ import { CLAUDE_MODEL, claudeText, hasClaude } from "../_shared/claude.ts";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
 import { fetchOpenRouter, OPENROUTER_MODEL } from "../_shared/orcamento-ia.ts";
 import { baixarPdfOficial, type PdfOficial, urlOficial } from "../_shared/pdf-oficial.ts";
-import { avisoValorAtipico } from "../_shared/valor-atipico.ts";
+import { avisoValorAtipico, medianaDe } from "../_shared/valor-atipico.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -313,6 +313,11 @@ Deno.serve(async (req) => {
       });
     }
 
+    const comValor = () => supabase.from("contratos").select("valor", { count: "exact" }).gt("valor", 0);
+    const { count: totalContratos } = await comValor().limit(1);
+    const mediana = await medianaDe(totalContratos, (de, ate) => comValor().order("valor").order("id").range(de, ate));
+    const valorAtipico = avisoValorAtipico(contrato.valor, mediana, totalContratos ?? 0);
+
     // ===== 1) CHECK CACHE =====
     // Hash captura tudo que afeta o resumo. Se nada mudou, retorna cache.
     const contextoBase = JSON.stringify({
@@ -322,8 +327,9 @@ Deno.serve(async (req) => {
       vigencia: [contrato.vigencia_inicio, contrato.vigencia_fim],
       empresa: contrato.empresa,
       status: contrato.status,
-      // Fixo em false: preserva os resumos em cache feitos sem texto do cliente e refaz os que tiveram.
-      is_outlier: false,
+      // Quem cruza a linha do valor atípico ganha resumo novo. O valor não é `true` para não
+      // reaproveitar os resumos antigos, em que a comparação vinha pronta do navegador.
+      is_outlier: valorAtipico ? "servidor" : false,
       v: PROMPT_VERSAO,
     });
     const ctxHash = await hashContexto(contextoBase);
@@ -417,11 +423,6 @@ Inclua no resumo uma seção "📋 Aditivos" com o total e o valor consolidado.`
     if (pdfText) extra += trechoPdf(pdfText);
     if (pdf) extra += avisoAnexo;
 
-    // Mediana: o contrato do meio na ordem de valor, sem trazer a tabela inteira.
-    const comValor = () => supabase.from("contratos").select("valor", { count: "exact" }).gt("valor", 0);
-    const { count: totalContratos } = await comValor().limit(1);
-    const { data: doMeio } = await comValor().order("valor").range(Math.floor((totalContratos ?? 0) / 2), Math.floor((totalContratos ?? 0) / 2));
-    const valorAtipico = avisoValorAtipico(contrato.valor, doMeio?.[0]?.valor, totalContratos ?? 0);
     let outlierSection = "";
     if (valorAtipico) {
       outlierSection = `\n\n⚠️ VALOR ATÍPICO: ${valorAtipico}

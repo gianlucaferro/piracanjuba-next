@@ -210,7 +210,10 @@ serve(async (req) => {
       .gte("sent_at", new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString());
     if (logError) throw logError;
     const jaReceberam = new Set((recentes ?? []).map((linha) => linha.subscription_id));
-    const pendentes = subscribers.filter((sub) => !jaReceberam.has(sub.id)).slice(0, MAX_ENVIOS);
+    const naFila = subscribers.filter((sub) => !jaReceberam.has(sub.id));
+    const pendentes = naFila.slice(0, MAX_ENVIOS);
+    const semEnvio = naFila.length - pendentes.length;
+    if (semEnvio) console.error(`Resumo semanal: ${semEnvio} inscrito(s) acima do teto de ${MAX_ENVIOS} ficaram sem envio`);
 
     console.log(`Enviando o resumo a ${pendentes.length} de ${subscribers.length} inscrito(s)`);
 
@@ -268,6 +271,7 @@ serve(async (req) => {
         total_subscribers: subscribers.length,
         sent: sentCount,
         errors: errorCount,
+        sem_envio: semEnvio,
         novidades: totalNovidades,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }

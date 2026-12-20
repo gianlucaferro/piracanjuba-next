@@ -4,6 +4,7 @@ FROM unnest(ARRAY['anon','authenticated']) papel;
 SELECT public.fixture_assert(has_function_privilege('service_role','public.invoke_edge_function(text)','EXECUTE'),'rotina interna preservada');
 TRUNCATE public.fixture_requests;
 SELECT public.invoke_edge_function('send-weekly-digest');
+SELECT public.fixture_assert(count(*)=1,'o e-mail semanal gera um pedido só') FROM public.fixture_requests;
 SELECT public.fixture_assert(url LIKE '%.supabase.co/functions/v1/send-weekly-digest' AND headers->>'x-cron-secret'='fixture-internal'
   AND headers->>'Authorization' LIKE 'Bearer %' AND body='{}'::jsonb AND timeout_ms=60000,'cron manda o segredo só ao projeto') FROM public.fixture_requests;
 TRUNCATE public.fixture_requests;

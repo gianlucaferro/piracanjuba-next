@@ -54,5 +54,5 @@ run_sql -c "SELECT public.fixture_assert(to_regclass('public.ai_gasto_diario') I
 run_sql < "$root/supabase/migrations/20261219230100_cron_envia_segredo.sql"
 run_sql < "$root/tests/sql/cron-segredo-assertions.sql"
 run_sql < "$root/supabase/rollbacks/20261219230100_cron_envia_segredo.sql"
-run_sql -c "SELECT public.invoke_edge_function('send-weekly-digest'); SELECT public.fixture_assert(NOT headers ? 'x-cron-secret','volta restaura o helper antigo') FROM public.fixture_requests ORDER BY id DESC LIMIT 1;"
+run_sql -c "TRUNCATE public.fixture_requests; SELECT public.invoke_edge_function('send-weekly-digest'); SELECT public.fixture_assert(count(*)=1 AND NOT bool_or(headers ? 'x-cron-secret') AND bool_and(url LIKE '%/send-weekly-digest'),'volta restaura o helper antigo') FROM public.fixture_requests;"
 printf 'PostgreSQL: ACLs, wrappers, quotas, função opcional, teto de gasto, segredo do cron, voltas e reservas concorrentes aprovados.\n'

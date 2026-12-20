@@ -87,6 +87,7 @@ export async function reservarGasto(pedido: PedidoReserva): Promise<Reserva | nu
           p_dia: saldo.dia, p_escopo: escopo, p_funcao: fn, p_reservado: usd, p_real: usdReal,
         }, fetchImpl);
         await resposta.body?.cancel();
+        if (!resposta.ok) throw new Error();
       } catch {
         // Sem o acerto, fica valendo a reserva, que é maior que o gasto.
         console.error(`${fn}: gasto real de IA não foi registrado`);

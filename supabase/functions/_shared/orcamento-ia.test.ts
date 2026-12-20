@@ -68,6 +68,21 @@ Deno.test("acerto: troca a reserva pelo gasto real, uma vez só, e não derruba 
     assertEquals(chamadas[1].body, { p_dia: "2026-12-19", p_escopo: "anthropic:publico", p_funcao: "chatbot", p_reservado: 0.1, p_real: 0.004 });
   }));
 
+Deno.test("acerto: recusa do banco vai para o log e a reserva continua valendo", () =>
+  comAmbiente({}, async () => {
+    const original = console.error;
+    const erros: string[] = [];
+    console.error = (...partes: unknown[]) => erros.push(partes.join(" "));
+    try {
+      const { impl } = rede((url) => url.endsWith("reservar") ? permitido() : new Response("", { status: 503 }));
+      const reserva = (await reservarGasto({ provedor: "anthropic", fn: "chatbot", usd: 0.1, fetchImpl: impl }))!;
+      await reserva.acertar(0.004);
+    } finally {
+      console.error = original;
+    }
+    assertEquals(erros, ["chatbot: gasto real de IA não foi registrado"]);
+  }));
+
 Deno.test("aviso: o banco pede uma vez e o operador recebe escopo e função, sem dado do pedido", () =>
   comAmbiente({ RESEND_API_KEY: "re", ADMIN_EMAIL: "dono@teste.br" }, async () => {
     const { chamadas, impl } = rede((url) =>

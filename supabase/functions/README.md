@@ -102,4 +102,5 @@ O teste `tests/funcoes-protegidas.test.ts` cobra essas regras e falha quando apa
 
 ## Rollback
 
-Se algo der errado, basta apontar `LOVABLE_API_KEY` de volta no projeto antigo (`uulpqmylqnonbxozdbtb`) — as functions antigas continuam intactas no repositório `gianlucaferro/piracanjuba` (Lovable).
+Republicar a função a partir do commit anterior. Se a mudança veio com migration, voltar primeiro o site, depois as
+funções e só então rodar o arquivo de mesmo nome em `supabase/rollbacks/`.

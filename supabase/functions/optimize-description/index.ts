@@ -17,9 +17,9 @@ serve(async (req) => {
   }
 
   try {
-    const corpo = await readAdminActionBody(req, 16_384);
+    const corpo = await readAdminActionBody(req, 24_576);
     const titulo = campo(corpo.titulo, 150);
-    const descricao = campo(corpo.descricao, 3_000);
+    const descricao = campo(corpo.descricao, 6_000);
     const categoria = campo(corpo.categoria, 60);
 
     if (!descricao && !titulo) {

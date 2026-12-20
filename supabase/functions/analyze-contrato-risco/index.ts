@@ -290,10 +290,12 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
             if (aiResponse.status === 429) {
               console.warn("Rate limited, stopping batch.");
               errors.push("Rate limited pela API de IA. Tente novamente em alguns minutos.");
+              stoppedReason = "rate";
               break;
             }
             if (aiResponse.status === 402) {
-              errors.push("Créditos de IA insuficientes.");
+              errors.push("Créditos de IA insuficientes ou teto de gasto atingido.");
+              stoppedReason = "budget";
               break;
             }
             errors.push(`AI error ${aiResponse.status}: ${errText.slice(0, 200)}`);
