@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { NOTA_PNTP, temSelo, type NivelPntp } from "@/data/notaTransparencia";
+import { ehRepasseDoGoverno } from "@/lib/emendas";
 import { pageMetadata } from "@/lib/seo";
 import {
   fetchIndicadores,
@@ -93,7 +94,9 @@ export default async function HomePage() {
   const [indicadores, contratos, emendas] = await Promise.all([
     fetchIndicadores().catch(() => []),
     fetchContratosResumo().catch(() => null),
-    fetchEmendas(new Date().getFullYear()).catch(() => []),
+    fetchEmendas(new Date().getFullYear())
+      .then((lista) => lista.filter((e) => !ehRepasseDoGoverno(e.parlamentar_nome)))
+      .catch(() => []),
   ]);
 
   const indicadorMap = new Map(indicadores.map((i) => [i.chave, i]));

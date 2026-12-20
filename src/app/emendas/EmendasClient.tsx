@@ -68,12 +68,14 @@ export default function EmendasClient({ emendas }: { emendas: Emenda[] }) {
         </div>
         <div className="flex gap-1 overflow-x-auto">
           {["todos", ...anos.map(String)].map((y) => (
-            <button key={y} onClick={() => setAno(y)} className={`rounded-md border px-3 py-2 text-sm whitespace-nowrap ${ano === y ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
+            <button key={y} onClick={() => setAno(y)} className={`shrink-0 rounded-md border px-3 py-2 text-sm whitespace-nowrap ${ano === y ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
               {y === "todos" ? "Todos os anos" : y}
             </button>
           ))}
+        </div>
+        <div className="flex gap-1 overflow-x-auto">
           {["todas", ...esferas].map((e) => (
-            <button key={e} onClick={() => setEsfera(e)} className={`rounded-md border px-3 py-2 text-sm whitespace-nowrap capitalize ${esfera === e ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
+            <button key={e} onClick={() => setEsfera(e)} className={`shrink-0 rounded-md border px-3 py-2 text-sm whitespace-nowrap capitalize ${esfera === e ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
               {e === "todas" ? "Todas as esferas" : e}
             </button>
           ))}
@@ -82,7 +84,7 @@ export default function EmendasClient({ emendas }: { emendas: Emenda[] }) {
             ["empenhado", "Maior empenhado"],
             ["pago", "Maior pago"],
           ].map(([id, label]) => (
-            <button key={id} onClick={() => setSort(id as typeof sort)} className={`rounded-md border px-3 py-2 text-sm whitespace-nowrap inline-flex items-center gap-1 ${sort === id ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
+            <button key={id} onClick={() => setSort(id as typeof sort)} className={`shrink-0 rounded-md border px-3 py-2 text-sm whitespace-nowrap inline-flex items-center gap-1 ${sort === id ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
               <ArrowUpDown className="w-3 h-3" />
               {label}
             </button>

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { anosParaSubstituir, nomeDoParlamentar, semRepeticao, valorDaFonte } from "../_shared/emendas.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +17,7 @@ const corsHeaders = {
  * Strategy:
  * 1. Discover available datastore resources from the CKAN package
  * 2. For each resource with datastore_active=true, query for PIRACANJUBA
- * 3. Delete stale estadual CKAN-sourced records, then insert fresh data
+ * 3. Replace, year by year, only what the source brings complete (never lose payments already confirmed)
  */
 
 const CKAN_BASE = "https://dadosabertos.go.gov.br/api/3/action";
@@ -39,13 +40,6 @@ type CkanRecord = {
   "Descricao Despesa": string;
   [key: string]: unknown;
 };
-
-function parseNumber(val: unknown): number {
-  if (val == null || val === "") return 0;
-  const s = String(val).replace(/\./g, "").replace(",", ".");
-  const n = parseFloat(s);
-  return isNaN(n) ? 0 : n;
-}
 
 function cleanObjeto(obj: string, descricao: string, funcao: string): string {
   // If objeto is vague ("A definir", "Custeio", etc.), enrich from descricao
@@ -71,18 +65,6 @@ function cleanObjeto(obj: string, descricao: string, funcao: string): string {
   }
 
   return result || "A definir";
-}
-
-function formatAutorNome(raw: string): string {
-  // CKAN uses uppercase: "AMAURI RIBEIRO" → "Amauri Ribeiro"
-  if (!raw) return raw;
-  return raw
-    .split(" ")
-    .map(w => {
-      if (["DA", "DE", "DO", "DAS", "DOS", "E"].includes(w)) return w.toLowerCase();
-      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
-    })
-    .join(" ");
 }
 
 async function fetchCkanRecords(resourceId: string): Promise<CkanRecord[]> {
@@ -159,62 +141,55 @@ Deno.serve(async (req) => {
       allRecords.push(...records);
     }
 
-    // 3. Deduplicate by (Numero Emenda + Exercicio Ano) - keep latest
-    const deduped = new Map<string, CkanRecord>();
-    for (const r of allRecords) {
-      const key = `${r["Numero Emenda"]}|${r["Exercicio (Ano)"]}`;
-      deduped.set(key, r);
-    }
-
-    const uniqueRecords = [...deduped.values()];
+    // 3. Deduplicate by emenda, year and process - keep latest
+    const uniqueRecords = semRepeticao(allRecords);
     console.log(`Total unique records after dedup: ${uniqueRecords.length} (from ${allRecords.length} raw)`);
 
     // 4. Transform into our table format
     const emendas = uniqueRecords.map(r => ({
-      parlamentar_nome: formatAutorNome(r["Autor (Deputado)"]),
+      parlamentar_nome: nomeDoParlamentar(r["Autor (Deputado)"]),
       parlamentar_esfera: "estadual" as const,
       ano: parseInt(r["Exercicio (Ano)"]) || new Date().getFullYear(),
-      valor_empenhado: parseNumber(r["Valor Empenho"]),
-      valor_pago: parseNumber(r["OP (Saldo)"]),
+      valor_empenhado: valorDaFonte(r["Valor Empenho"]),
+      valor_pago: valorDaFonte(r["OP (Saldo)"]),
       objeto: cleanObjeto(r["Objeto"], r["Descricao Despesa"], r["Funcao (Nome)"]),
       fonte_url: FONTE_URL_PREFIX,
       atualizado_em: new Date().toISOString(),
     }));
 
-    // 5. Delete existing estadual emendas sourced from CKAN (will be replaced)
-    const { error: deleteErr } = await supabase
+    // 5. Compare with what is stored and replace only the years the source brings complete
+    const { data: atuais, error: atuaisErr } = await supabase
       .from("emendas_parlamentares")
-      .delete()
+      .select("id, ano, valor_pago")
       .eq("parlamentar_esfera", "estadual")
       .like("fonte_url", "%dadosabertos.go.gov.br%");
+    if (atuaisErr) throw new Error(`Erro ao ler as emendas atuais: ${atuaisErr.message}`);
 
-    if (deleteErr) {
-      console.error("Error deleting stale CKAN records:", deleteErr);
-      // Also try sislog source
-    }
+    const { trocar, manter } = anosParaSubstituir(atuais || [], emendas);
+    if (manter.length > 0) console.warn(`Fonte incompleta, anos mantidos como estão: ${manter.join(", ")}`);
 
-    // Also delete sislog-sourced estadual records (will be replaced by CKAN data)
-    await supabase
-      .from("emendas_parlamentares")
-      .delete()
-      .eq("parlamentar_esfera", "estadual")
-      .like("fonte_url", "%sislog.go.gov.br%");
-
-    // 6. Insert fresh records in batches of 50
+    // 6. Insert the new rows of each year first; the old ones leave only if the insert worked
     let inserted = 0;
-    const batchSize = 50;
-    for (let i = 0; i < emendas.length; i += batchSize) {
-      const batch = emendas.slice(i, i + batchSize);
-      const { error: insertErr } = await supabase
-        .from("emendas_parlamentares")
-        .insert(batch);
-
+    const falhas: string[] = [];
+    for (const ano of trocar) {
+      const novas = emendas.filter((e) => e.ano === ano);
+      const { error: insertErr } = await supabase.from("emendas_parlamentares").insert(novas);
       if (insertErr) {
-        console.error(`Insert error batch ${i}:`, insertErr);
-      } else {
-        inserted += batch.length;
+        console.error(`Insert error ${ano}:`, insertErr);
+        falhas.push(`${ano}: ${insertErr.message}`);
+        continue;
+      }
+      inserted += novas.length;
+
+      const antigas = (atuais || []).filter((e) => e.ano === ano).map((e) => e.id);
+      if (antigas.length === 0) continue;
+      const { error: deleteErr } = await supabase.from("emendas_parlamentares").delete().in("id", antigas);
+      if (deleteErr) {
+        console.error(`Delete error ${ano}:`, deleteErr);
+        falhas.push(`${ano}: ${deleteErr.message}`);
       }
     }
+    if (falhas.length > 0) throw new Error(`Emendas gravadas em parte: ${falhas.join("; ")}`);
 
     // 7. Log sync status
     const { error: logError } = await supabase.from("sync_log").insert({
@@ -226,6 +201,8 @@ Deno.serve(async (req) => {
         raw_records: allRecords.length,
         unique_records: uniqueRecords.length,
         inserted: inserted,
+        anos_trocados: trocar,
+        anos_mantidos: manter,
         source: "dadosabertos.go.gov.br CKAN API",
         parlamentares: [...new Set(emendas.map(e => e.parlamentar_nome))],
       },
@@ -241,6 +218,8 @@ Deno.serve(async (req) => {
         raw_records: allRecords.length,
         unique_records: uniqueRecords.length,
         inserted,
+        anos_trocados: trocar,
+        anos_mantidos: manter,
         parlamentares: [...new Set(emendas.map(e => e.parlamentar_nome))],
         message: "Emendas estaduais sincronizadas com sucesso via API CKAN Dados Abertos GO.",
       }),
@@ -248,16 +227,18 @@ Deno.serve(async (req) => {
     );
   } catch (error) {
     console.error("Error:", error);
+    const mensagem = error instanceof Error ? error.message : String(error);
 
-    await supabase.from("sync_log").insert({
+    const { error: logError } = await supabase.from("sync_log").insert({
       tipo: "emendas",
       status: "error",
       finished_at: new Date().toISOString(),
-      detalhes: { error: error.message },
-    }).catch(() => {});
+      detalhes: { error: mensagem },
+    });
+    if (logError) console.error("Sync log error:", logError);
 
     return new Response(
-      JSON.stringify({ error: error.message || "Erro interno" }),
+      JSON.stringify({ error: mensagem || "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
