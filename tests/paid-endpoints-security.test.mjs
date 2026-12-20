@@ -28,7 +28,7 @@ async function sandbox({ slug, client = {}, fetcher, env = {}, extra = {} } = {}
     },
     ...extra,
   });
-  for (const name of ["_shared/service-role-auth.ts", "_shared/admin-session-auth.ts", "_shared/ratelimit.ts", ...(slug === "summarize-servidor" ? ["_shared/servidor-resumo.ts"] : []), ...(slug ? [slug + "/index.ts"] : [])]) {
+  for (const name of ["_shared/service-role-auth.ts", "_shared/admin-session-auth.ts", "_shared/ratelimit.ts", "_shared/orcamento-ia.ts", ...(slug === "summarize-servidor" ? ["_shared/servidor-resumo.ts"] : []), ...(slug ? [slug + "/index.ts"] : [])]) {
     const text = await readFile(new URL(name, base), "utf8");
     const stripped = text.replace(/^import[\s\S]*?;\n/gm, "").replace(/^export /gm, "");
     vm.runInContext(stripTypeScriptTypes(stripped), context, { filename: name });
@@ -194,9 +194,11 @@ test("análise administrativa sinaliza 503 sem pagar quando quota fica indispon�
   assert.equal(calls.fetch.length + calls.claude, 0);
 });
 
-for (const [nome, claude, modelo, chamadasReserva] of [
-  ["Claude respondeu", JSON.stringify({ risco_alto: true, score: 95, fatores: ["Aditivos acima de 100%"] }), "claude-sonnet-5-5", 0],
-  ["Claude falhou e a reserva respondeu", null, "google/gemini-2.5-flash-lite", 1],
+const dentroDoTeto = { permitido: true, dia: "2026-12-19" };
+for (const [nome, claude, saldo, modelo, rotas] of [
+  ["Claude respondeu", JSON.stringify({ risco_alto: true, score: 95, fatores: ["Aditivos acima de 100%"] }), dentroDoTeto, "claude-sonnet-5-5", []],
+  ["Claude falhou e a reserva respondeu", null, dentroDoTeto, "google/gemini-2.5-flash-lite", ["ai_gasto_reservar", "completions"]],
+  ["com o teto atingido, a reserva não é chamada", null, { permitido: false }, null, ["ai_gasto_reservar"]],
 ]) {
   test("análise administrativa: " + nome, async () => {
     const gravados = [];
@@ -213,13 +215,15 @@ for (const [nome, claude, modelo, chamadasReserva] of [
     const { context, calls } = await sandbox({
       slug: "analyze-contrato-risco", client,
       env: { OPENROUTER_API_KEY: "fixture-or" },
-      fetcher: () => Response.json({ choices: [{ message: { tool_calls: [{ function: { arguments: JSON.stringify(reserva) } }] } }] }),
+      fetcher: (url) => Response.json(String(url).endsWith("/rpc/ai_gasto_reservar") ? saldo
+        : { choices: [{ message: { tool_calls: [{ function: { arguments: JSON.stringify(reserva) } }] } }] }),
       extra: { claudeText: async () => claude },
     });
     const response = await context.handler(request({ desde: "2025-01-01" }, { "x-cron-secret": "fixture-cron" }));
+    assert.deepEqual(calls.fetch.map((chamada) => String(chamada.url).split("/").pop()), rotas);
+    if (!modelo) return assert.equal(gravados.length, 0);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).flagged, 1);
-    assert.equal(calls.fetch.length, chamadasReserva);
     assert.equal(gravados.length, 1);
     assert.equal(gravados[0].modelo_versao, modelo);
     assert.equal(gravados[0].risco_alto, true);
