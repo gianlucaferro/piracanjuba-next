@@ -148,7 +148,8 @@ export async function buscarRegistro(db: BancoLeitura, pedido: PedidoResumo): Pr
     conteudo: [...linhas, ...(origem.nota ? [`- ${origem.nota}`] : [])].join("\n"),
     documentoUrl: texto(linha.documento_url),
     sessao: origem.sessao?.(linha) ?? false,
-    resumoPronto: texto(linha.resumo_ia),
+    // Sem o corte dos campos: este texto volta inteiro para a tela, não entra em pedido.
+    resumoPronto: typeof linha.resumo_ia === "string" ? linha.resumo_ia.trim() || null : null,
   };
 }
 

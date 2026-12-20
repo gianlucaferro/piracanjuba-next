@@ -107,9 +107,11 @@ Deno.serve(async (req) => {
 
     // Scrape the source page
     let pageContent = "";
+    let leuPagina = true;
     try {
       pageContent = await scrapePageContent(atuacao.fonte_url);
     } catch (e) {
+      leuPagina = false;
       console.error("Scrape error:", e);
     }
 
@@ -180,11 +182,13 @@ Se não houver informação suficiente, explique o que é possível entender a p
       );
     }
 
-    // Cache the summary
-    await supabase
-      .from("atuacao_parlamentar")
-      .update({ resumo })
-      .eq("id", atuacao_id);
+    // Cache the summary. Sem a página oficial, o próximo pedido tenta de novo.
+    if (leuPagina) {
+      await supabase
+        .from("atuacao_parlamentar")
+        .update({ resumo })
+        .eq("id", atuacao_id);
+    }
 
     return new Response(
       JSON.stringify({ resumo, cached: false }),

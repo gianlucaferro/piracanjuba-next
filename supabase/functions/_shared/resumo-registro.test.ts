@@ -79,6 +79,12 @@ Deno.test("registro inexistente devolve null e falha do banco não vira registro
   await assertRejects(() => buscarRegistro(banco("x", "id", "", null, { message: "fora" }), { origem: "ato_camara", id: ID }));
 });
 
+Deno.test("registro: resumo já gravado volta inteiro, mesmo longo", async () => {
+  const resumo = "Resumo longo. ".repeat(200).trim();
+  const registro = await buscarRegistro(banco("camara_atos", "id", ID, { resumo_ia: resumo }), { origem: "ato_camara", id: ID });
+  assertEquals(registro?.resumoPronto, resumo);
+});
+
 Deno.test("registro: campo do banco gigante é cortado antes de virar pedido", async () => {
   const db = banco("despesas", "id", ID, { favorecido: "A".repeat(50_000), descricao: "B".repeat(50_000), data: "2026-01-02", valor: 1 });
   const registro = (await buscarRegistro(db, { origem: "despesa_prefeitura", id: ID }))!;

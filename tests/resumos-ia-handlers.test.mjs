@@ -188,6 +188,28 @@ test("processo: resumo cortado não é gravado e o que existia continua", async 
   assert.equal(db.tabelas.processo_judicial[0].resumo_ia, "Resumo antigo.");
 });
 
+for (const [slug, tabela, coluna, corpo, registro] of [
+  ["summarize-atuacao", "atuacao_parlamentar", "resumo", { atuacao_id: "a" }, { fonte_url: "https://fixture.invalid/pagina" }],
+  ["summarize-lei-organica", "lei_organica", "resumo_ia", { lei_id: "a" }, { documento_url: "https://fixture.invalid/pagina" }],
+]) {
+  test(`${slug}: resumo feito sem a página oficial aparece, mas não fica guardado como definitivo`, async () => {
+    let noAr = false;
+    const db = banco({ [tabela]: [{ id: "a", descricao: "Emenda", titulo: "Título", ...registro }] });
+    const { handler } = await carregar(slug, {
+      db,
+      rede: (url) => {
+        if (!url.includes("fixture.invalid/pagina")) return gemini("Resumo bom.");
+        if (!noAr) throw new Error("prazo");
+        return new Response(`<body>${"Texto da emenda. ".repeat(5)}</body>`, { headers: { "content-type": "text/html" } });
+      },
+    });
+    assert.deepEqual([(await lida(await handler(pedido(corpo)))).resumo, db.gravacoes.length], ["Resumo bom.", 0]);
+    noAr = true;
+    assert.equal((await handler(pedido(corpo))).status, 200);
+    assert.equal(db.tabelas[tabela][0][coluna], "Resumo bom.");
+  });
+}
+
 // summarize-generic
 const ATO = "0b8f5f1e-6a0c-4d55-9c3e-2f6f3f1f0a11";
 const PDF = { base64: "JVBERi0=", paginas: 7, bytes: new Uint8Array(8) };
@@ -551,6 +573,17 @@ test("classificados: a gravação para sozinha em 4 minutos, e parar antes desar
   contexto.iniciarGravacao(curto);
   curto.stop();
   assert.deepEqual([relogio.fim, avisos.length], [null, 1]);
+
+  // Fechar o formulário com o microfone ligado: para tudo, e o áudio não é enviado.
+  let enviado = false, solto = false;
+  const cancelado = Object.assign(gravador(), { onstop: () => { enviado = true; }, stream: { getTracks: () => [{ stop: () => { solto = true; } }] } });
+  cancelado.addEventListener("stop", () => cancelado.onstop?.());
+  contexto.iniciarGravacao(cancelado);
+  contexto.descartarGravacao(cancelado);
+  assert.deepEqual([cancelado.state, enviado, solto, relogio.fim], ["inactive", false, true, null]);
+  contexto.descartarGravacao(null);
+  contexto.descartarGravacao(curto);
+  assert.equal(tela.match(/useEffect\(\(\) => \(\) => descartarGravacao\(/g)?.length, 2);
 
   // O cliente do Supabase guarda a resposta da função em `context`; a mensagem dele é em inglês.
   const recusa = Object.assign(new Error("Edge Function returned a non-2xx status code"), { context: Response.json({ error: "Áudio muito longo." }, { status: 413 }) });

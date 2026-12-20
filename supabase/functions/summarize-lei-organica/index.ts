@@ -55,12 +55,14 @@ Deno.serve(async (req) => {
 
     // Try to fetch PDF content if available
     let pdfContent = "";
+    let leuDocumento = !lei.documento_url;
     if (lei.documento_url) {
       try {
         const pdfResp = await fetch(lei.documento_url, {
           headers: { "User-Agent": "piracanjuba.ai/1.0" },
           signal: AbortSignal.timeout(20_000),
         });
+        leuDocumento = pdfResp.ok;
         if (pdfResp.ok) {
           const contentType = pdfResp.headers.get("content-type") || "";
           if (contentType.includes("text/html")) {
@@ -80,6 +82,7 @@ Deno.serve(async (req) => {
           }
         }
       } catch (e) {
+        leuDocumento = false;
         console.error("PDF fetch error:", e);
       }
     }
@@ -152,8 +155,8 @@ Sempre contextualize o que é a Lei Orgânica para ajudar o cidadão a entender 
       );
     }
 
-    // Cache the summary
-    await supabase.from("lei_organica").update({ resumo_ia: resumo }).eq("id", lei_id);
+    // Cache the summary. Sem o documento oficial, o próximo pedido tenta de novo.
+    if (leuDocumento) await supabase.from("lei_organica").update({ resumo_ia: resumo }).eq("id", lei_id);
 
     return new Response(
       JSON.stringify({ resumo, cached: false }),

@@ -70,6 +70,14 @@ function iniciarGravacao(gravador: MediaRecorder) {
   gravador.start();
 }
 
+/** Formulário fechado com o microfone ligado: solta o microfone e não manda o áudio para transcrever. */
+function descartarGravacao(gravador: MediaRecorder | null) {
+  if (!gravador || gravador.state === "inactive") return;
+  gravador.onstop = null;
+  gravador.stop();
+  gravador.stream.getTracks().forEach((trilha) => trilha.stop());
+}
+
 /** A mensagem que a função mandou. A do cliente do Supabase é em inglês e igual para qualquer recusa. */
 async function erroDaFuncao(erro: unknown, padrao: string): Promise<string> {
   const resposta = (erro as { context?: unknown } | null)?.context;
@@ -822,6 +830,7 @@ function NovoAnuncioForm({
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  useEffect(() => () => descartarGravacao(mediaRecorderRef.current), []);
 
   const toggleMic = async () => {
     if (recording && mediaRecorderRef.current) {
@@ -2205,6 +2214,7 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
   const [buscaTranscribing, setBuscaTranscribing] = useState(false);
   const buscaMediaRef = useRef<MediaRecorder | null>(null);
   const buscaChunksRef = useRef<Blob[]>([]);
+  useEffect(() => () => descartarGravacao(buscaMediaRef.current), []);
   const [uploadingProfilePhoto, setUploadingProfilePhoto] = useState(false);
   const profileBarInputRef = useRef<HTMLInputElement>(null);
 

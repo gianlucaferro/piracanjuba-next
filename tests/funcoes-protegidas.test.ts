@@ -120,7 +120,8 @@ const SAIDAS_RESERVADAS: Record<string, RegExp> = {
   "_shared/orcamento-ia.ts": /\b(?:fetch|fetchImpl)\((?!`\$\{Deno\.env\.get\("SUPABASE_URL"\)\}|"https:\/\/api\.resend\.com\/|`\$\{GEMINI_URL\}\/models\/\$\{modelo\}:countTokens`)/g,
   "consulta-placa/index.ts": /\bfetch\(/g,
 };
-const RESERVA = /const (\w+) = await reservarGasto\([\s\S]*?if \(!\1\)|if \(!await reservarGasto\(/;
+/** Só vale se a recusa sai da função antes da chamada paga. */
+const RESERVA = /const (\w+) = await reservarGasto\([\s\S]*?if \(!\1\)\s*\{?\s*(?:return|throw)\b|if \(!await reservarGasto\([^;]*?\)\)\s*\{?\s*(?:return|throw)\b/;
 
 /** Gasto que só rotina ou painel podem fazer, e o que o visitante só faz com limite de uso. */
 const GASTO_DE_ROTINA = /\/firecrawl\.ts"|\brotina: true\b/;
@@ -147,6 +148,8 @@ function trecho(codigo: string, inicio: number): string {
   const fecha = abre === "{" ? "}" : ")";
   let nivel = 0;
   for (let i = inicio; i < codigo.length; i++) {
+    // Chave ou parêntese dentro de texto entre aspas não abre nem fecha bloco.
+    if (codigo[i] === '"' || codigo[i] === "'") i += (/^(["'])(?:\\.|(?!\1)[^\\\n])*\1/.exec(codigo.slice(i, i + 2_000))?.[0].length ?? 1) - 1;
     if (codigo[i] === abre) nivel++;
     if (codigo[i] === fecha && --nivel === 0) return codigo.slice(inicio, i + 1);
   }
@@ -243,6 +246,7 @@ test("o verificador aprova o código certo", () => {
 for (const [caso, fontes, esperado] of [
   ["consulta de placa sem reserva", { "consulta-placa/index.ts": PLACA_CERTA.replace("!await reservarGasto(", "!podeConsultar(") }, "consulta-placa/index.ts: saída paga sem reserva antes"],
   ["reserva feita e ignorada", { "consulta-placa/index.ts": PLACA_CERTA.replace(/if \(!(await reservarGasto\([^)]*\))\) return limite\(\);/, "const reserva = $1;") }, "consulta-placa/index.ts: saída paga sem reserva antes"],
+  ["reserva negada que só vai para o log", { "consulta-placa/index.ts": PLACA_CERTA.replace("return limite();", `console.warn("sem saldo");`) }, "consulta-placa/index.ts: saída paga sem reserva antes"],
   ["segunda chamada paga com uma reserva só", { "consulta-placa/index.ts": PLACA_CERTA.replace("try {", "await fetch(outra); try {") }, "consulta-placa/index.ts: saída paga sem reserva antes"],
   ["IA paga em arquivo auxiliar", { "nova/index.ts": ROTINA_CERTA, "nova/ia.ts": `fetch("https://api.anthropic.com/v1/messages")` }, "nova/ia.ts: fala com api.anthropic.com fora da lista"],
   ["IA paga em módulo comum", { "_shared/outra.ts": "const URL_IA = `https://openrouter.ai/api/v1`;" }, "_shared/outra.ts: fala com openrouter.ai/api fora da lista"],
@@ -260,6 +264,7 @@ for (const [caso, fontes, esperado] of [
   ["visitante gastando do teto da rotina", { "chatbot/index.ts": `await fetchGemini("chatbot", MODELO, corpo, { rotina: true });` }, "chatbot: visitante usa serviço ou teto só de rotina"],
   ["limite de visitante ignorado", { "chatbot/index.ts": `const guard = await aiGuard(sb, req, "chatbot"); await claudeText({ prompt });` }, "chatbot: resultado de aiGuard não é usado"],
   ["erro na resposta", { "chatbot/index.ts": `try { x(); } catch (e) { return json({ error: (e as Error).message }, 500); }` }, "chatbot: devolve o erro interno a quem chamou"],
+  ["erro depois de um texto com chave", { "chatbot/index.ts": `try { x(); } catch (e) { console.error("}"); return json({ error: e.message }); }` }, "chatbot: devolve o erro interno a quem chamou"],
   ["erro por variável", { "chatbot/index.ts": `try { x(); } catch (erro) { const msg = erro instanceof Error ? erro.message : "?"; return json({ error: msg }); }` }, "chatbot: devolve o erro interno a quem chamou"],
   ["erro por função, depois do log", { "chatbot/index.ts": "try { x(); } catch (err) { console.error(err.message); return jsonError(`Falha: ${err}`); }" }, "chatbot: devolve o erro interno a quem chamou"],
   ["erro em promessa", { "chatbot/index.ts": `await x().catch((e) => json({ error: e.message }));` }, "chatbot: devolve o erro interno a quem chamou"],
