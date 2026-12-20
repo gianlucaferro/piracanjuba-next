@@ -33,6 +33,7 @@ function banco(tabelas, { unico, erro } = {}) {
     const api = {
       select: () => api, order: () => api, limit: () => api,
       eq: filtro((linha, coluna, valor) => linha[coluna] === valor),
+      is: filtro((linha, coluna, valor) => (linha[coluna] ?? null) === valor),
       neq: filtro((linha, coluna, valor) => linha[coluna] !== valor),
       in: filtro((linha, coluna, valores) => valores.includes(linha[coluna])),
       gte: filtro((linha, coluna, valor) => linha[coluna] === undefined || linha[coluna] >= valor),
@@ -69,7 +70,7 @@ async function carregar(slug, { db = banco({}), rede, env = {}, modulos = [], ex
       const corpo = opcoes?.body ? JSON.parse(opcoes.body) : null;
       if (String(url).endsWith("/rpc/ai_gasto_reservar")) return reservas.push(corpo), Response.json({ permitido, id: "r" });
       if (String(url).endsWith("/rpc/ai_gasto_acertar")) return acertos.push(corpo.p_real), Response.json(null);
-      chamadas.push({ url: String(url), corpo });
+      chamadas.push({ url: String(url), corpo, cabecalhos: opcoes?.headers });
       if (!rede) throw new Error("Rede não permitida neste teste");
       return rede(String(url), opcoes, chamadas.length);
     },
@@ -139,6 +140,35 @@ for (const [slug, tabela, corpo, bom] of [
     });
   }
 }
+
+test("lei: resposta só com a categoria não vira o resumo", async () => {
+  const db = banco({ leis_municipais: [{ id: "a", numero: "1", ementa: "Ementa", data_publicacao: "2026-01-02", resumo_ia: null, categoria: null }] });
+  const { handler } = await carregar("summarize-lei-municipal", { db, rede: () => gemini("RESUMO:\nCATEGORIA: Saúde") });
+  assert.deepEqual([(await handler(pedido({ lei_id: "a" }))).status, db.gravacoes.length], [502, 0]);
+});
+
+for (const [nome, resposta] of [["cortada", gemini("RESUMO: Esta norma autoriza o", "length")], ["só com a categoria", gemini("RESUMO:\nCATEGORIA: Saúde")]]) {
+  test(`leis em lote: resposta ${nome} deixa a lei pendente para a próxima execução`, async () => {
+    const db = banco({ leis_municipais: [{ id: "a", numero: "1", ementa: "Ementa", data_publicacao: "2026-01-02", categoria: null }] });
+    const { handler } = await carregar("batch-categorize-leis", { db, rede: () => resposta });
+    const corpo = await lida(await handler(pedido({}, ROTINA)));
+    assert.deepEqual([corpo.processed, corpo.errors, db.gravacoes.length], [0, 1, 0]);
+  });
+}
+
+test("processo: resumo cortado não é gravado e o que existia continua", async () => {
+  const db = banco({ processo_judicial: [{ id: "p", numero_processo: "1", visivel_publico: true, pessoa_publica_id: "x", polo: "réu", resumo_ia: "Resumo antigo." }], pessoa_publica: [{ id: "x", nome: "Fulana" }] });
+  const { handler, chamadas } = await carregar("enrich-processo-ia", {
+    db, env: { ESCAVADOR_TOKEN: "fixture", GEMINI_API_KEY: "fixture" }, modulos: ["_shared/centi-auth.ts", "_shared/escavador-processo.ts"], extra: { setTimeout: (seguir) => seguir() },
+    rede: (url) => url.includes("escavador")
+      ? Response.json({ items: [{ data: "2026-12-01", tipo: "ANDAMENTO", conteudo: "Conclusos para despacho." }] })
+      : url.endsWith(":countTokens") ? Response.json({ totalTokens: 500 })
+      : Response.json({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: "O processo trata de" }] } }] }),
+  });
+  assert.equal((await handler(pedido({ processo_id: "p" }, ROTINA))).status, 200);
+  assert.ok(chamadas.some(({ url }) => url.endsWith(":generateContent")));
+  assert.equal(db.tabelas.processo_judicial[0].resumo_ia, "Resumo antigo.");
+});
 
 // summarize-generic
 const ATO = "0b8f5f1e-6a0c-4d55-9c3e-2f6f3f1f0a11";
@@ -285,7 +315,7 @@ async function transcricao({ segundos = 60, contagem = () => Response.json({ tot
   };
   return { ...carregado, enviar };
 }
-const falado = (text, usageMetadata) => Response.json({ candidates: [{ content: { parts: [{ text }] } }], usageMetadata });
+const falado = (text, usageMetadata, finishReason = "STOP") => Response.json({ candidates: [{ finishReason, content: { parts: [{ text }] } }], usageMetadata });
 
 test("transcrição: a reserva vem da contagem do Gemini, não do tamanho do arquivo, e o acerto do consumo real", async () => {
   // Quatro minutos a 128 kbit/s, como grava uma aba aberta antes do limite, e a 32 kbit/s.
@@ -302,6 +332,12 @@ test("transcrição: a reserva vem da contagem do Gemini, não do tamanho do arq
     assert.ok(reservas[0].p_usd >= maximo && reservas[0].p_usd < maximo * 1.05, String(reservas[0].p_usd));
     assert.deepEqual(acertos, [0.00261]);
   }
+});
+
+test("transcrição: texto cortado não volta como se estivesse inteiro", async () => {
+  const { enviar } = await transcricao({ rede: () => falado("Vendo bicicleta aro", undefined, "MAX_TOKENS") });
+  const resposta = await enviar(1_000);
+  assert.deepEqual([resposta.status, resposta.text], [413, undefined]);
 });
 
 test("transcrição: com o teto atingido, responde 402 e só a contagem gratuita saiu", async () => {
@@ -404,6 +440,29 @@ test("resumo semanal: duas execuções ao mesmo tempo mandam um e-mail por inscr
   assert.deepEqual(db.tabelas.email_digest_log.map((linha) => linha.status), ["sent", "sent"]);
   assert.equal((await lida(await handler(pedido({}, ROTINA)))).sent, 0);
   assert.equal(chamadas.length, 2);
+});
+
+test("resumo semanal: a chave do envio se repete na mesma semana, para o Resend não mandar de novo se a resposta se perder", async () => {
+  const { handler, chamadas } = await carregar("send-weekly-digest", { db: inscritos(), rede: (_url, _opcoes, n) => { if (n <= 2) throw new Error("queda"); return Response.json({ id: "e" }); } });
+  for (let i = 0; i < 2; i++) await handler(pedido({}, ROTINA));
+  const chaves = chamadas.map(({ cabecalhos }) => cabecalhos["Idempotency-Key"]);
+  assert.match(chaves[0], /^resumo-semanal\/s[12]\/\d{4}-\d{2}-\d{2}/);
+  assert.deepEqual([chaves[0], chaves[1], new Set(chaves).size], [chaves[2], chaves[3], 2]);
+});
+
+test("limite por visitante: o endereço vem da rede, não do cabeçalho que o visitante escreve, e o IPv6 conta pela casa", async () => {
+  const contexto = vm.createContext({ Deno: { env: { get() {} } }, TextEncoder, Uint8Array, crypto: webcrypto, corsHeaders: {} });
+  const fonte = (await readFile(new URL("_shared/ratelimit.ts", FUNCOES), "utf8")).replace(/^import[\s\S]*?;\n/gm, "").replace(/^export /gm, "");
+  vm.runInContext(stripTypeScriptTypes(fonte), contexto);
+  const origem = (cabecalhos) => contexto.clientIpHash(new Request("https://fixture.invalid", { headers: cabecalhos }));
+  const base = await origem({ "cf-connecting-ip": "203.0.113.7" });
+  assert.equal(await origem({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9" }), base);
+  assert.equal(await origem({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }), base);
+  assert.equal(await origem({ "cf-connecting-ip": "::ffff:203.0.113.7" }), base);
+  assert.notEqual(await origem({ "cf-connecting-ip": "203.0.113.8" }), base);
+  const casa = await origem({ "cf-connecting-ip": "2001:db8:1:2::1" });
+  assert.equal(await origem({ "cf-connecting-ip": "2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd" }), casa);
+  assert.notEqual(await origem({ "cf-connecting-ip": "2001:db8:1:3::1" }), casa);
 });
 
 test("resumo semanal: falha de envio libera o inscrito para a próxima execução", async () => {

@@ -248,6 +248,8 @@ serve(async (req) => {
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${RESEND_API_KEY}`,
+            // Se a resposta se perder depois do aceite, a nova tentativa em 24 horas não manda outro.
+            "Idempotency-Key": `resumo-semanal/${sub.id}/${semana}`,
           },
           body: JSON.stringify({
             from: EMAIL_FROM,

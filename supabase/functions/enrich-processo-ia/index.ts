@@ -161,10 +161,11 @@ async function gerarResumoGemini(prompt: string): Promise<string | null> {
     const cand = data.candidates?.[0];
     const finish = cand?.finishReason;
     const text = cand?.content?.parts?.[0]?.text;
-    if (!text && finish) {
-      console.warn("Gemini retornou sem texto. finishReason:", finish);
+    if (!text || finish !== "STOP") {
+      console.warn("Gemini sem resposta inteira. finishReason:", finish);
+      return null;
     }
-    return text ? String(text).trim() : null;
+    return String(text).trim();
   } catch (e) {
     console.error("Gemini fetch error:", e);
     return null;

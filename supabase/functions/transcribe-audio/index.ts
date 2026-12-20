@@ -55,7 +55,9 @@ serve(async (req) => {
     if (resposta.status === 413) return jsonError(MUITO_LONGO, 413);
     if (!resposta.ok) throw new GeminiUpstreamError(resposta.status, await resposta.text());
 
-    const partes: Array<{ text?: string }> = (await resposta.json()).candidates?.[0]?.content?.parts ?? [];
+    const candidato = (await resposta.json()).candidates?.[0];
+    if (candidato?.finishReason === "MAX_TOKENS") return jsonError(MUITO_LONGO, 413);
+    const partes: Array<{ text?: string }> = candidato?.content?.parts ?? [];
     const text = partes.map((parte) => parte.text ?? "").join("").trim();
     if (!text) {
       return jsonOk({ error: "Não foi possível identificar a fala. Tente novamente." });

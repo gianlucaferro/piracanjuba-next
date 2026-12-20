@@ -54,13 +54,13 @@ CATEGORIA: [categoria escolhida]`;
     throw new Error(`AI error: ${status}`);
   }
 
-  const aiData = await aiResp.json();
-  const content = aiData.choices?.[0]?.message?.content?.trim() || "";
+  const escolha = (await aiResp.json()).choices?.[0];
+  const content = (escolha?.finish_reason === "stop" && escolha.message?.content?.trim()) || "";
 
   let resumo = "";
   let categoria = "Outros";
 
-  const resumoMatch = content.match(/RESUMO:\s*([\s\S]*?)(?=\nCATEGORIA:|$)/i);
+  const resumoMatch = content.match(/RESUMO:\s*([\s\S]*?)(?=\s*CATEGORIA:|$)/i);
   if (resumoMatch) resumo = resumoMatch[1].trim();
 
   const catMatch = content.match(/CATEGORIA:\s*(.+)/i);
@@ -70,7 +70,8 @@ CATEGORIA: [categoria escolhida]`;
     categoria = found || parsed;
   }
 
-  if (!resumo) resumo = "Não foi possível gerar o resumo.";
+  // Sem gravar, a lei continua sem categoria e volta na próxima execução.
+  if (!resumo) throw new Error("Resposta vazia ou cortada");
 
   return { id: lei.id, resumo, categoria };
 }

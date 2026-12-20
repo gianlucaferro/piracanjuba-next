@@ -111,7 +111,7 @@ CATEGORIA: [categoria escolhida]`;
     let resumo = lei.resumo_ia || "";
     let categoria = lei.categoria || "";
 
-    const resumoMatch = content.match(/RESUMO:\s*([\s\S]*?)(?=\nCATEGORIA:|$)/i);
+    const resumoMatch = content.match(/RESUMO:\s*([\s\S]*?)(?=\s*CATEGORIA:|$)/i);
     if (resumoMatch) resumo = resumoMatch[1].trim();
 
     const catMatch = content.match(/CATEGORIA:\s*(.+)/i);

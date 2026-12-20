@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
-import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { aiGuard, clientIp, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import {
   corsHeaders,
   openrouterChat,
@@ -691,8 +691,7 @@ Deno.serve(async (req) => {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     // Rate limit por IP (janela de 60s) + log de uso.
-    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "0.0.0.0";
-    const ipHash = await hashIp(ip);
+    const ipHash = await hashIp(clientIp(req));
     const since = new Date(Date.now() - 60_000).toISOString();
     const { count, error: rateError } = await sb
       .from("chatbot_consultas")
