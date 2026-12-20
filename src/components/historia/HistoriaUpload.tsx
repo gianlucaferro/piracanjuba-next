@@ -3,8 +3,8 @@
 import NextImage from "next/image";
 
 // Envio de fotos da história pelos moradores. Converte QUALQUER formato (inclusive
-// HEIC do iPhone) para WebP no próprio navegador (JPEG no Safari) e manda para a
-// edge function historia-fotos, que guarda como pendente para o operador moderar.
+// HEIC do iPhone) para WebP no próprio navegador e manda para a edge function
+// historia-fotos, que guarda como pendente para o operador moderar no admin.
 
 import { useState, useCallback } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -47,12 +47,9 @@ async function fileToWebp(file: File): Promise<{ base64: string; previewUrl: str
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas indisponível.");
   ctx.drawImage(img, 0, 0, w, h);
-  const converter = (tipo: string) => new Promise<Blob>((res, rej) =>
-    canvas.toBlob((b) => (b ? res(b) : rej(new Error("Falha ao converter."))), tipo, 0.82),
+  const blob = await new Promise<Blob>((res, rej) =>
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error("Falha ao converter."))), "image/webp", 0.82),
   );
-  let blob = await converter("image/webp");
-  // O Safari não grava WebP pelo canvas e devolve PNG, que numa foto grande passa do limite da função.
-  if (blob.type !== "image/webp") blob = await converter("image/jpeg");
   const buf = await blob.arrayBuffer();
   const bytes = new Uint8Array(buf);
   let bin = "";

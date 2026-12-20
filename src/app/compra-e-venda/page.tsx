@@ -1,6 +1,6 @@
 import { Package } from "lucide-react";
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
-import { breadcrumbJsonLd, pageMetadata, serializarJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { fetchAnunciosLista } from "@/lib/data/classificados";
 import ClassificadosClient from "@/components/classificados/ClassificadosWrapper";
 import ListaAnunciosServidor from "@/components/classificados/ListaAnunciosServidor";
@@ -10,6 +10,7 @@ import {
   anuncioPublico,
   listaAnunciosJsonLd,
   respostaDaLista,
+  serializarJsonLd,
 } from "@/components/classificados/anuncio-publico";
 
 // Título de até 60 caracteres com o sufixo do layout ("Compra e Venda PBA" segue no H1 e

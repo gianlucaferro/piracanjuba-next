@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import Layout from "@/components/Layout";
 import SEO from "@/components/SEO";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { COLUNAS_ANUNCIO_PUBLICO, normalizarAnuncio } from "./anuncio-publico";
+import { COLUNAS_ANUNCIO_PUBLICO } from "./anuncio-publico";
 
 // O detalhe também renderiza no servidor (o anúncio chega pronto em initialAnuncio):
 // o cliente Supabase do browser só é criado na primeira consulta ou ação, no browser.
@@ -62,10 +62,11 @@ export type AnuncioDetalheClientProps = {
 function normalizeClassificado(item: ClassificadoRecord | null | undefined): Classificado | null {
   if (!item) return null;
   return {
-    ...normalizarAnuncio(item),
+    ...item,
     created_at: item.created_at || new Date(0).toISOString(),
     denuncias: item.denuncias || 0,
     expira_em: item.expira_em,
+    fotos: Array.isArray(item.fotos) ? item.fotos : [],
     preco_tipo: item.preco_tipo || "fixo",
     updated_at: item.updated_at,
     visualizacoes: item.visualizacoes || 0,
@@ -354,7 +355,7 @@ function AnunciosSimilares({ currentId, categoria }: { currentId: string; catego
         .order("created_at", { ascending: false })
         .limit(6);
       if (error) throw error;
-      return (data as Pick<Classificado, "id" | "titulo" | "preco" | "preco_tipo" | "fotos" | "bairro" | "categoria">[]).map(normalizarAnuncio);
+      return data as Pick<Classificado, "id" | "titulo" | "preco" | "preco_tipo" | "fotos" | "bairro" | "categoria">[];
     },
     staleTime: 60_000,
   });
@@ -492,7 +493,7 @@ export default function AnuncioDetalhe({ initialAnuncio }: AnuncioDetalheClientP
     if (!item) return;
     if (!confirm("Deseja denunciar este anúncio como inapropriado?")) return;
     const { error } = await supabaseBrowser().rpc("denunciar_classificado", { classificado_id: item.id });
-    if (error) return toast.error("Não foi possível registrar a denúncia. Tente de novo daqui a pouco.");
+    if (error) return toast.error("Não foi possível registrar a denúncia. Tente de novo.");
     toast.success("Denúncia registrada.");
   };
 

@@ -60,9 +60,6 @@ async function scrapePageContent(url: string): Promise<string> {
     }
   }
 
-  // Página sem texto conta como não lida.
-  if (text.length < 30) throw new Error("Página sem texto aproveitável");
-
   return text.slice(0, 3000);
 }
 

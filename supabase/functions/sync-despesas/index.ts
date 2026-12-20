@@ -118,16 +118,34 @@ Deno.serve(async (req) => {
 
           if (scraped.length === 0) continue;
 
+          // Check existing
+          const mesStr = `${ano}-${String(mes).padStart(2, "0")}`;
           // Despesas da PREFEITURA vao pra tabela `despesas` (lida pela aba da prefeitura).
           // Antes iam por engano pra camara_despesas (copia de uma funcao da camara).
-          // Quem decide o que falta é o banco, sob trava: duas coletas ao mesmo tempo gravariam o mês duas vezes.
-          const { data: novas, error } = await sb.rpc("gravar_carga", {
-            p_tabela: "despesas",
-            p_linhas: scraped.map(d => ({ ...d, fonte_url: `${BASE_URL}/despesas/orgao` })),
-            p_chave: ["favorecido", "data", "valor"],
-          });
-          if (error) errors.push(`Despesas orgao${orgao}/${mes}: ${error.message}`);
-          else newCount += novas;
+          const { data: existing } = await sb.from("despesas")
+            .select("favorecido, data, valor")
+            .gte("data", `${mesStr}-01`)
+            .lte("data", `${mesStr}-31`);
+
+          const existingKeys = new Set(
+            (existing || []).map(e => `${e.favorecido}|${e.data}|${e.valor}`)
+          );
+
+          const toInsert = scraped
+            .filter(d => !existingKeys.has(`${d.favorecido}|${d.data}|${d.valor}`))
+            .map(d => ({
+              data: d.data,
+              favorecido: d.favorecido,
+              valor: d.valor,
+              descricao: d.descricao,
+              fonte_url: `${BASE_URL}/despesas/orgao`,
+            }));
+
+          if (toInsert.length > 0) {
+            const { error } = await sb.from("despesas").insert(toInsert);
+            if (error) errors.push(`Insert despesas orgao${orgao}/${mes}: ${error.message}`);
+            else newCount += toInsert.length;
+          }
         } catch (e) {
           errors.push(`Despesas orgao${orgao}/${mes}: ${e.message}`);
         }

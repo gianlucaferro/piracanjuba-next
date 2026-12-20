@@ -72,7 +72,6 @@ Deno.serve(async (req) => {
       mesmoSegredo(password, adminPassword),
     ]);
     if (!emailCerto || !senhaCerta) {
-      console.warn("admin-login: credencial recusada");
       return new Response(JSON.stringify({ error: "Acesso negado" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -89,7 +88,7 @@ Deno.serve(async (req) => {
       .join("");
 
     // Store session token in a DB table for validation
-    const { error: erroSessao } = await supabase.from("admin_sessions").upsert(
+    await supabase.from("admin_sessions").upsert(
       {
         id: "singleton",
         token_hash: await hashToken(sessionToken),
@@ -97,14 +96,12 @@ Deno.serve(async (req) => {
       },
       { onConflict: "id" }
     );
-    if (erroSessao) throw erroSessao;
 
     return new Response(JSON.stringify({ success: true, token: sessionToken }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    console.error("admin-login:", err);
-    return new Response(JSON.stringify({ error: "Erro interno. Tente novamente." }), {
+    return new Response(JSON.stringify({ error: "Internal error" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

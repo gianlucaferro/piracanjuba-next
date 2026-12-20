@@ -1,5 +1,4 @@
-// Sem imports com "@/": os testes em tests/ importam este arquivo direto no Node.
-import { FONTES_CAMARA, FONTES_PREFEITURA } from "./fontes-oficiais.ts";
+import { FONTES_CAMARA, FONTES_PREFEITURA } from "@/lib/fontes-oficiais";
 import type { Metadata } from "next";
 
 const SITE_URL = "https://piracanjuba.ai";
@@ -423,14 +422,11 @@ export function articleJsonLd(opts: {
   };
 }
 
-/** JSON para <script type="application/ld+json">, sem permitir fechar a tag. */
-export function serializarJsonLd(dado: unknown): string {
-  return JSON.stringify(dado).replace(/</g, "\\u003c");
-}
-
-/** Helper pra emitir schema como <script type="application/ld+json"> */
+/** Helper pra emitir schema como <script type="application/ld+json">, sem deixar um texto fechar a tag */
 export function jsonLdScript(data: unknown) {
-  return { __html: serializarJsonLd(data) };
+  return {
+    __html: JSON.stringify(data).replace(/</g, "\\u003c"),
+  };
 }
 
 /** IDs canônicos exportados pra outras páginas referenciarem. */

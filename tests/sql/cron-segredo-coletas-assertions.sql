@@ -3,7 +3,7 @@ SELECT public.fixture_assert(NOT has_function_privilege(papel,'public.invoke_edg
 FROM unnest(ARRAY['anon','authenticated']) papel;
 TRUNCATE public.fixture_requests;
 SELECT public.invoke_edge_function(nome) FROM unnest(ARRAY[
- 'backfill-atos-resumos', 'backfill-contrato-objeto', 'notify-expiring-ads', 'send-weekly-digest', 'sync-agro',
+ 'backfill-atos-resumos', 'backfill-contrato-objeto', 'send-weekly-digest', 'sync-agro',
  'sync-arrecadacao', 'sync-arrecadacao-comparativo', 'sync-atividades-legislativas', 'sync-atuacao',
  'sync-camara-atos', 'sync-camara-despesas', 'sync-camara-siconfi', 'sync-cde-subsidios', 'sync-clima-historico',
  'sync-cnj-datajud', 'sync-contas-publicas', 'sync-economia-mensal', 'sync-educacao', 'sync-emendas', 'sync-executivo-secretarias',
@@ -14,7 +14,7 @@ SELECT public.invoke_edge_function(nome) FROM unnest(ARRAY[
  'sync-saude-sesgo', 'sync-saude-srag', 'sync-seguranca', 'sync-tse-eleicoes', 'sync-vereadores', 'sync-votacoes',
  'watchdog-dados-anuais'
 ]) nome;
-SELECT public.fixture_assert(count(DISTINCT url)=42 AND bool_and(url LIKE '%.supabase.co/functions/v1/%' AND coalesce(headers->>'x-cron-secret','')='fixture-internal'
+SELECT public.fixture_assert(count(DISTINCT url)=41 AND bool_and(url LIKE '%.supabase.co/functions/v1/%' AND coalesce(headers->>'x-cron-secret','')='fixture-internal'
   AND headers->>'Authorization' LIKE 'Bearer %' AND body='{}'::jsonb AND timeout_ms=60000),'toda coleta agendada recebe o segredo') FROM public.fixture_requests;
 -- Estas já exigiam o segredo e recebem 401 hoje. Religar qualquer uma é decisão do operador.
 TRUNCATE public.fixture_requests;

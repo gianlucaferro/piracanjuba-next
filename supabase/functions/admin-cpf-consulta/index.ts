@@ -13,7 +13,7 @@
 // com timestamp, CPF mascarado, justificativa obrigatoria, IP origem e User-Agent.
 // O CPF completo nao e gravado em lugar nenhum, nem no texto de erro ou da justificativa.
 
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -47,7 +47,7 @@ async function hashToken(token: string): Promise<string> {
 }
 
 async function validateAdminToken(
-  supabase: SupabaseClient,
+  supabase: ReturnType<typeof createClient>,
   token: string,
 ): Promise<boolean> {
   if (!token) return false;
@@ -76,18 +76,17 @@ function semCpf(texto: string): string {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  let supabase: SupabaseClient | null = null;
+  let supabase: ReturnType<typeof createClient> | null = null;
   let cpfDigitos = "";
   let justificativa = "";
   const registrar = async (campos: { status: string; nome_retornado?: string; erro_mensagem?: string; duracao_ms?: number }) => {
-    const { error } = await supabase!.from("admin_cpf_consulta_log").insert({
+    await supabase!.from("admin_cpf_consulta_log").insert({
       ...campos,
       cpf_mascarado: mascararCpf(cpfDigitos),
-      justificativa: semCpf(justificativa),
+      justificativa: semCpf(justificativa || "(sem justificativa - erro antes da validacao)"),
       ip_origem: req.headers.get("x-forwarded-for") ?? null,
       user_agent: req.headers.get("user-agent") ?? null,
     });
-    if (error) console.error("admin-cpf-consulta: consulta sem registro no log");
   };
 
   try {

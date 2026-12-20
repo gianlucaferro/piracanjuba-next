@@ -9,7 +9,7 @@ import {
   outrosNomes,
   textoBuscaParlamentar,
 } from "../src/app/vereadores/identidade.ts";
-import { listaVereadoresJsonLd, pessoaVereadorJsonLd } from "../src/app/vereadores/schema.ts";
+import { listaVereadoresJsonLd, pessoaVereadorJsonLd, serializarJsonLd } from "../src/app/vereadores/schema.ts";
 import { fraseSubsidioParlamentar } from "../src/app/vereadores/remuneracao.ts";
 import {
   referenciaParlamentar,
@@ -114,6 +114,7 @@ test("ItemList de /vereadores com uma Person por perfil, na ordem da página", (
     ],
   );
   assert.deepEqual(lista.itemListElement[1].item.alternateName, ["Edimar Taboca", "Edimar Lopes Machado"]);
+  assert.equal(serializarJsonLd({ a: "<b>" }), '{"a":"\\u003cb>"}');
 });
 
 test("frase-resposta do perfil segue o formato de /vereadores, com nome de urna", () => {

@@ -19,7 +19,7 @@ import { ChevronLeft, ChevronRight, Download, BookOpen, ScrollText, FileBarChart
 import {
   ExternalLink, Phone, Mail, MapPin, Clock, Building2,
   Users, DollarSign, FileText, Gavel, Briefcase, HardHat,
-  Search, Info, BarChart3, Settings, CheckCircle2,
+  Search, Info, BarChart3, RefreshCw, Settings, CheckCircle2,
   AlertCircle, AlertTriangle, Loader2, Sparkles, Truck, Landmark
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -2360,6 +2360,7 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [resumoCache, setResumoCache] = useState<Record<string, { resumo: string; categoria?: string | null }>>({});
   const [loadingResumo, setLoadingResumo] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [categoriaFilter, setCategoriaFilter] = useState<string>("todas");
 
   const CATEGORIA_COLORS: Record<string, string> = {
@@ -2377,7 +2378,7 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
     "Denominação e Homenagens": "bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300",
     "Outros": "bg-muted text-muted-foreground",
   };
-  const { data: leis, isLoading } = useQuery({
+  const { data: leis, isLoading, refetch } = useQuery({
     queryKey: ["leis_municipais"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -2401,6 +2402,19 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
 
   const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+
+  const handleSync = async () => {
+    setSyncing(true);
+    try {
+      const { error } = await supabase.functions.invoke("sync-leis-municipais");
+      if (error) throw error;
+      await refetch();
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const handleResumo = async (lei: LeiMunicipal) => {
     if (expandedId === lei.id) { setExpandedId(null); return; }
@@ -2442,10 +2456,16 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Buscar leis por número ou ementa..." value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(0); }} className="pl-9" />
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input placeholder="Buscar leis por número ou ementa..." value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }} className="pl-9" />
+        </div>
+        <Button variant="outline" size="sm" onClick={handleSync} disabled={syncing}>
+          <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? "animate-spin" : ""}`} />
+          {syncing ? "Sincronizando..." : "Atualizar"}
+        </Button>
       </div>
 
       {/* Category filter chips */}
@@ -2488,7 +2508,7 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
       {isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="stat-card animate-pulse h-20" />)}</div>
       ) : !leis?.length ? (
-        <EmptyState icon={Gavel} title="Nenhuma lei municipal" description="Ainda não há leis importadas do portal da prefeitura." />
+        <EmptyState icon={Gavel} title="Nenhuma lei municipal" description="Clique em 'Atualizar' para importar do portal." />
       ) : (
         <div className="space-y-3">
           {paged.map((lei: LeiMunicipal) => {

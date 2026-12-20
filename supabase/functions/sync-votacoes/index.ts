@@ -133,15 +133,23 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Uma votação por projeto e dia. Quem decide se falta é o banco, sob trava: duas coletas ao mesmo tempo a gravariam
-      // duas vezes. Uma por pedido, para a data impossível na fonte não derrubar as outras.
-      const { data: novas, error } = await sb.rpc("gravar_carga", {
-        p_tabela: "votacoes",
-        p_linhas: [{ projeto_id: projetoId, data: v.data, resultado: v.resultado, fonte_url: v.fonte_url }],
-        p_chave: ["projeto_id", "data"],
-      });
-      if (error) errors.push(`Votação ${v.titulo} de ${v.data}: ${error.message}`);
-      else newCount += novas;
+      // Check if votação already exists
+      const { data: existing } = await sb.from("votacoes")
+        .select("id")
+        .eq("projeto_id", projetoId)
+        .eq("data", v.data)
+        .maybeSingle();
+
+      if (!existing) {
+        const { error } = await sb.from("votacoes").insert({
+          projeto_id: projetoId,
+          data: v.data,
+          resultado: v.resultado,
+          fonte_url: v.fonte_url,
+        });
+        if (error) errors.push(`Insert votação: ${error.message}`);
+        else newCount++;
+      }
     }
 
     const result = { scraped: scraped.length, new: newCount, errors: errors.slice(0, 10) };

@@ -15,7 +15,6 @@ import {
   Home as HomeIcon, Car, Wheat, Smartphone, Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
-import { normalizarAnuncio } from "@/components/classificados/anuncio-publico";
 import { getErrorMessage, getFunctionErrorMessage } from "./request-error";
 
 type Classificado = {
@@ -58,7 +57,6 @@ const PRECO_TIPOS = [
 const MAX_TEXTO_CURTO = 200;
 const MAX_WHATSAPP = 20;
 const MAX_DESCRICAO = 10_000;
-const PRECO_LIMITE = 1e12;
 
 const STATUS_COLORS: Record<string, string> = {
   ativo: "bg-green-500/15 text-green-700 dark:text-green-400",
@@ -138,18 +136,13 @@ function AdminEditForm({
 
   const handleSave = async () => {
     if (!titulo.trim()) return toast.error("Título é obrigatório");
-    const valorPreco = precoTipo === "gratuito" ? 0 : parsePrecoInput(preco);
-    // O preço antigo acima do limite o banco aceita de volta, desde que seja o mesmo.
-    if (valorPreco !== item.preco && (valorPreco ?? 0) >= PRECO_LIMITE) {
-      return toast.error("O preço precisa ser menor que R$ 1 trilhão.");
-    }
     setSaving(true);
     try {
       const updates = {
         titulo: titulo.trim(),
         descricao: descricao.trim() || null,
         categoria,
-        preco: valorPreco,
+        preco: precoTipo === "gratuito" ? 0 : parsePrecoInput(preco),
         preco_tipo: precoTipo,
         bairro: bairro.trim() || null,
         nome: nome.trim(),
@@ -316,7 +309,7 @@ export default function ClassificadosAdmin({ adminToken }: { adminToken: string 
         .select("*")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return ((data || []) as Classificado[]).map(normalizarAnuncio);
+      return (data || []) as Classificado[];
     },
   });
 
@@ -334,7 +327,7 @@ export default function ClassificadosAdmin({ adminToken }: { adminToken: string 
     const { data, error } = await supabase.functions.invoke("admin-classificados", {
       body: { action, id, updates, admin_token: adminToken },
     });
-    if (error) throw new Error(await getFunctionErrorMessage(error, "Erro de conexão"));
+    if (error) throw error;
     if (data?.error) throw new Error(data.error);
     return data;
   };

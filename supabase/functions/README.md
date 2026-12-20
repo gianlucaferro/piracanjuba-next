@@ -83,30 +83,15 @@ Ordem quando a mudança traz banco, funções e site, como a de 2026-12-19:
 
 O merge na `main` já publica o site pela Vercel: ele é o passo 3, e os passos 1 e 2 saem da branch do PR, antes dele.
 
-Antes do passo 1, conferir em produção, só com leitura, o que pode travar ou sumir:
+Antes do passo 1, rodar em produção esta consulta, só de leitura. O anúncio que aparecer aqui faz a `20261219230500`
+parar sem aplicar nada: lista de fotos nula, item nulo nela ou imagem de fora do bucket `classificados`.
 
-- **Emendas:** se algum dia tiver mais do dobro das emendas que a fonte traz, é sobra de coletas antigas, e
-  `sync-emendas` recusa toda carga nova até ela sair.
-
-  ```sql
-  select atualizado_em::date as dia, count(*) as linhas, count(distinct (parlamentar_nome, ano, objeto)) as emendas
-    from public.emendas_parlamentares
-   where parlamentar_esfera = 'estadual'
-     and (fonte_url like '%dadosabertos.go.gov.br%' or fonte_url like '%sislog.go.gov.br%')
-   group by 1 order by 1;
-  ```
-
-- **Imagens:** o site novo só mostra imagem do próprio site ou do Storage deste projeto. O banner ou anúncio que
-  aparecer aqui perde a imagem no passo 3, e o banner que também não tem link nem WhatsApp some da página.
-
-  ```sql
-  select * from (
-    select 'anuncios' as tabela, id, ativo::text as situacao, imagem_url as imagem from public.anuncios
-    union all
-    select 'classificados', id, status, unnest(fotos || foto_perfil) from public.classificados
-  ) publicadas
-   where imagem !~ '^(/[^/]|https://(www\.)?piracanjuba\.ai/|https://oinweocqcptwxqsztlcl\.supabase\.co/storage/v1/object/public/)';
-  ```
+```sql
+select id, status, fotos, foto_perfil from public.classificados
+ where fotos is null
+    or exists (select from (select unnest(fotos) union all select foto_perfil where foto_perfil is not null) as i (imagem)
+                where (imagem ~ '^https://oinweocqcptwxqsztlcl\.supabase\.co/storage/v1/object/public/classificados/[A-Za-z0-9_-]+\.[a-z]+$') is not true);
+```
 
 As três funções do passo 4 esperam o site porque o anterior tem em `/prefeitura` um botão Atualizar para cada uma, que
 usa só a chave anon: com a versão nova delas, ele responde 401. O site novo não tem esses botões.
@@ -119,11 +104,6 @@ A chave anon vai no JavaScript do site, então qualquer pessoa a tem. `verify_jw
   handler. O cron manda o segredo pelos helpers `invoke_edge_function_secure` (lista própria) e
   `invoke_edge_function` (lista na migration mais recente que recria o helper, hoje `20261219230300`). Para incluir
   uma rotina, copie essa lista: partir de uma antiga deixa as outras coletas sem o segredo.
-- **Coleta que troca ou completa uma carga:** grava pela RPC `gravar_carga`, da migration `20261219230400`, que trava a
-  tabela, decide o que sai e o que entra e desfaz o pedido inteiro se algo falhar. O que só vale junto vai num pedido só;
-  linhas independentes, como as votações, vão uma por pedido, para uma ruim não derrubar as outras. Ler e gravar em
-  pedidos separados deixa duas coletas ao mesmo tempo misturarem ou dobrarem as cargas. `sync-emendas` usa a
-  `trocar_emendas_estaduais`, do mesmo arquivo.
 - **Função pública com custo:** recebe só o id do registro, nunca texto, URL ou valor para o prompt. O corpo é lido
   com `readAdminActionBody`/`readLimitedBody`, e o `aiGuard` vem antes de qualquer download ou geração.
 - **IA paga:** só por uma destas três saídas. Cada uma reserva em dólar o máximo que a chamada pode custar, não chama

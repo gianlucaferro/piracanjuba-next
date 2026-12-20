@@ -44,10 +44,7 @@ Deno.serve(async (req) => {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const vaga = await reservarTentativa(sb, "nepotismo-analise", await clientIpHash(req));
     if (!vaga.permitida) return recusar(vaga.status, RECUSA_DE_SENHA[vaga.motivo]);
-    if (!await mesmoSegredo(recebida, senha)) {
-      console.warn("nepotismo-analise: senha recusada");
-      return recusar(401, "Senha incorreta.");
-    }
+    if (!await mesmoSegredo(recebida, senha)) return recusar(401, "Senha incorreta.");
     await vaga.acertou();
 
     const [exec, vers, servs, secs] = await Promise.all([

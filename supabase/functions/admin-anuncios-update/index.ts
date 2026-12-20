@@ -1,10 +1,8 @@
 // Edge function para operacoes de escrita em anuncios via painel admin.
 // Usa service_role (bypassa RLS) apos validar o token de sessao admin.
-// Acoes: toggle_ativo | delete | update_link | update_whatsapp | update_imagem | reset_stats | create
-//        | create_upload_url (URL assinada, porque o bucket nao aceita envio direto do navegador)
+// Acoes: toggle_ativo | delete | update_link | update_whatsapp | reset_stats | create | create_upload_url
 
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,7 +18,7 @@ async function hashToken(token: string): Promise<string> {
 }
 
 async function validateAdminToken(
-  supabase: SupabaseClient,
+  supabase: ReturnType<typeof createClient>,
   token: string,
 ): Promise<boolean> {
   if (!token) return false;
@@ -35,42 +33,23 @@ async function validateAdminToken(
   return new Date(data.expires_at) > new Date();
 }
 
-const recusar = (status: number, error: string) =>
-  new Response(JSON.stringify({ error }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-
-/** Site com http(s) ou página do próprio portal, como /anuncie. */
-function linkValido(link: string): boolean {
-  return /^\/(?![/\\])\S*$/.test(link) || (/^https?:\/\/\S+$/i.test(link) && URL.canParse(link));
-}
-
-/** `href` já vem sem "..": o que começa pelo endereço do bucket está mesmo nele. */
-function imagemDoBucket(url: string): boolean {
-  const bucket = new URL("/storage/v1/object/public/anuncios/", Deno.env.get("SUPABASE_URL")).href;
-  return URL.canParse(url) && new URL(url).href.startsWith(bucket);
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  let body: Record<string, unknown>;
   try {
-    body = await readAdminActionBody(req, 16_384);
-  } catch (e) {
-    return recusar(e instanceof AdminBodyTooLargeError ? 413 : 400, "Pedido inválido ou grande demais.");
-  }
-
-  try {
-    const { admin_token, action, id, ativo, plano } = body;
-    const [link_destino, whatsapp, nome_empresa, imagem_url] =
-      [body.link_destino, body.whatsapp, body.nome_empresa, body.imagem_url].map((valor) => String(valor ?? "").trim());
+    const body = await req.json();
+    const { admin_token, action, id, ativo, link_destino, whatsapp, nome_empresa, plano, imagem_url } = body;
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    if (typeof admin_token !== "string" || !(await validateAdminToken(supabase, admin_token))) {
-      return recusar(401, "Sessão expirada. Entre novamente no painel.");
+    if (!admin_token || !(await validateAdminToken(supabase, admin_token))) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     if (!action) {
@@ -80,28 +59,17 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (link_destino && !linkValido(link_destino)) {
-      return recusar(400, "O link precisa começar com https:// (ou ser uma página do portal, como /anuncie).");
-    }
-    if (imagem_url && !imagemDoBucket(imagem_url)) {
-      return recusar(400, "A imagem precisa ser enviada pelo painel.");
-    }
-
     let result;
 
     switch (action) {
+      // O bucket deixa de aceitar envio direto do navegador: o caminho sai daqui, assinado.
       case "create_upload_url": {
-        const slug = nome_empresa.toLowerCase().normalize("NFD").replace(/[^a-z0-9\s-]/g, "")
+        const slug = String(nome_empresa ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9\s-]/g, "")
           .trim().replace(/[\s-]+/g, "-").slice(0, 60);
         const bucket = supabase.storage.from("anuncios");
         const { data, error } = await bucket.createSignedUploadUrl(`${slug || "anuncio"}-${Date.now()}.webp`);
         if (error) throw error;
-        result = {
-          success: true,
-          path: data.path,
-          token: data.token,
-          public_url: bucket.getPublicUrl(data.path).data.publicUrl,
-        };
+        result = { success: true, path: data.path, token: data.token, public_url: bucket.getPublicUrl(data.path).data.publicUrl };
         break;
       }
 
@@ -140,7 +108,7 @@ Deno.serve(async (req) => {
         }
         const { error } = await supabase
           .from("anuncios")
-          .update({ link_destino: link_destino || null, updated_at: new Date().toISOString() })
+          .update({ link_destino: link_destino?.trim() || null, updated_at: new Date().toISOString() })
           .eq("id", id);
         if (error) throw error;
         result = { success: true };
@@ -155,7 +123,7 @@ Deno.serve(async (req) => {
         }
         const { error } = await supabase
           .from("anuncios")
-          .update({ whatsapp: whatsapp || null, updated_at: new Date().toISOString() })
+          .update({ whatsapp: whatsapp?.trim() || null, updated_at: new Date().toISOString() })
           .eq("id", id);
         if (error) throw error;
         result = { success: true };
@@ -201,10 +169,10 @@ Deno.serve(async (req) => {
         const { data: created, error } = await supabase
           .from("anuncios")
           .insert({
-            nome_empresa,
+            nome_empresa: nome_empresa.trim(),
             plano,
-            link_destino: link_destino || null,
-            whatsapp: whatsapp || null,
+            link_destino: link_destino?.trim() || null,
+            whatsapp: whatsapp?.trim() || null,
             imagem_url: imagem_url || null,
           })
           .select("id")
@@ -226,6 +194,9 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     console.error("admin-anuncios-update error:", e);
-    return recusar(500, "Erro interno. Tente novamente.");
+    return new Response(
+      JSON.stringify({ error: e instanceof Error ? e.message : "Internal error" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
   }
 });

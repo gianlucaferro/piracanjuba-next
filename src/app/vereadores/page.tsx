@@ -1,11 +1,11 @@
 import { Users } from "lucide-react";
-import { breadcrumbJsonLd, pageMetadata, serializarJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { fetchVereadoresLista } from "@/lib/data/vereadores";
 import { FONTES_CAMARA } from "@/lib/fontes-oficiais";
 import VereadoresClient from "./VereadoresClient";
 import { descreverSubsidio } from "./remuneracao";
 import { fetchSubsidioAtualVereadores } from "./subsidio-atual";
-import { listaVereadoresJsonLd } from "./schema";
+import { listaVereadoresJsonLd, serializarJsonLd } from "./schema";
 
 export const metadata = pageMetadata({
   title: "Vereadores de Piracanjuba GO",

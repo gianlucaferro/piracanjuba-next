@@ -8,10 +8,8 @@ import { exigirRotina } from "../_shared/service-role-auth.ts";
 // Centi serve o objeto em: <span class="dialog-label">Objeto</span>
 //                          <span class="dialog-text">VALOR</span>
 //
-// Processa em lotes. A flag contratos.objeto_sync_em evita reprocessar contratos
-// ja tentados (inclusive os cuja pagina nao traz objeto). Com mais de um lote
-// pendente, sorteia qual ler: contrato que falha sempre continua pendente sem
-// prender os outros.
+// Processa em lotes (recentes primeiro). A flag contratos.objeto_sync_em evita
+// reprocessar contratos ja tentados (inclusive os cuja pagina nao traz objeto).
 
 const UA = "piracanjuba.ai/1.0 (transparencia municipal)";
 
@@ -48,21 +46,13 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const batchSize = Math.min(Number(body?.batch_size) || 60, 150);
 
-    const contarPendentes = () =>
-      supabase
-        .from("contratos")
-        .select("id", { count: "exact", head: true })
-        .is("objeto_sync_em", null)
-        .like("fonte_url", "%contratos/contrato/%");
-    const { count: pendentes } = await contarPendentes();
-    const inicio = Math.floor(Math.random() * Math.ceil((pendentes ?? 0) / batchSize)) * batchSize;
     const { data: contratos, error } = await supabase
       .from("contratos")
       .select("id, objeto, fonte_url")
       .is("objeto_sync_em", null)
       .like("fonte_url", "%contratos/contrato/%")
       .order("vigencia_inicio", { ascending: false, nullsFirst: false })
-      .range(inicio, inicio + batchSize - 1);
+      .limit(batchSize);
     if (error) throw error;
 
     if (!contratos?.length) {
@@ -91,22 +81,13 @@ Deno.serve(async (req) => {
           await new Promise((r) => setTimeout(r, 2000));
           continue;
         }
-        // So a pagina que nao existe mais sai da fila. Bloqueio e 5xx sao passageiros: tenta de novo noutro lote.
-        if (!resp.ok && resp.status !== 404 && resp.status !== 410) {
-          errors.push(`${c.id}: HTTP ${resp.status}`);
-          continue;
-        }
         if (!resp.ok) {
+          // 404 e afins: marca como tentado pra nao travar o loop
           await supabase.from("contratos").update({ objeto_sync_em: now }).eq("id", c.id);
           errors.push(`${c.id}: HTTP ${resp.status}`);
           continue;
         }
-        const html = await resp.text();
-        if (!html.includes('class="dialog-label"')) {
-          errors.push(`${c.id}: pagina fora do formato esperado`);
-          continue;
-        }
-        const objeto = parseObjeto(html);
+        const objeto = parseObjeto(await resp.text());
         const patch: Record<string, unknown> = { objeto_sync_em: now };
         if (objeto) {
           patch.objeto = objeto;
@@ -121,7 +102,11 @@ Deno.serve(async (req) => {
       }
     }
 
-    const { count } = await contarPendentes();
+    const { count } = await supabase
+      .from("contratos")
+      .select("id", { count: "exact", head: true })
+      .is("objeto_sync_em", null)
+      .like("fonte_url", "%contratos/contrato/%");
 
     return Response.json({
       success: true,

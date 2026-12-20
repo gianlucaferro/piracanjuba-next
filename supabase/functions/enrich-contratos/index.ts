@@ -8,7 +8,6 @@ const corsHeaders = {
 };
 
 const UA = "piracanjuba.ai/1.0 (transparencia municipal)";
-const LOTE = 10; // por execução, para caber no tempo da função
 
 function parseContratoDetalhe(html: string): string | null {
   // Structure: <span class="dialog-label">Objeto</span>\n<span class="dialog-text">VALUE</span>
@@ -30,20 +29,13 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(supabaseUrl, serviceKey);
 
-  // Sorteia qual lote dos pendentes ler: contrato que falha sempre continua pendente sem prender os outros.
-  const { count } = await supabase
-    .from("contratos")
-    .select("id", { count: "exact", head: true })
-    .is("objeto", null)
-    .not("fonte_url", "is", null);
-  const inicio = Math.floor(Math.random() * Math.ceil((count ?? 0) / LOTE)) * LOTE;
+  // Get contracts missing objeto (limit 10 per run to avoid timeout)
   const { data: contratos, error } = await supabase
     .from("contratos")
     .select("id, numero, fonte_url")
     .is("objeto", null)
     .not("fonte_url", "is", null)
-    .order("id")
-    .range(inicio, inicio + LOTE - 1);
+    .limit(10);
 
   if (error) {
     return new Response(JSON.stringify({ error: error.message }), {
@@ -76,9 +68,6 @@ Deno.serve(async (req) => {
         await supabase.from("contratos").update({ objeto }).eq("id", c.id);
         enriched++;
         console.log(`✓ Contrato ${c.numero}: ${objeto.substring(0, 80)}...`);
-      } else if (!html.includes("dialog-label")) {
-        // Aviso de bloqueio ou de manutenção também responde 200: não prova que o contrato está sem objeto.
-        errors.push(`Contrato ${c.numero}: página fora do formato esperado`);
       } else {
         console.log(`✗ Contrato ${c.numero}: objeto não encontrado na página`);
         // Mark with empty string to avoid re-fetching

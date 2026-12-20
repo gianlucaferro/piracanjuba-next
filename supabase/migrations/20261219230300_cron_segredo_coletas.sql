@@ -28,7 +28,7 @@ begin
     raise exception 'nome de função inválido';
   end if;
   if function_name = any (array[
-    'backfill-atos-resumos', 'backfill-contrato-objeto', 'notify-expiring-ads', 'send-weekly-digest',
+    'backfill-atos-resumos', 'backfill-contrato-objeto', 'send-weekly-digest',
     'sync-agro', 'sync-arrecadacao', 'sync-arrecadacao-comparativo', 'sync-atividades-legislativas',
     'sync-atuacao', 'sync-camara-atos', 'sync-camara-despesas', 'sync-camara-siconfi', 'sync-cde-subsidios',
     'sync-clima-historico', 'sync-cnj-datajud', 'sync-contas-publicas', 'sync-economia-mensal', 'sync-educacao', 'sync-emendas',

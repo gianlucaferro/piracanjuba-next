@@ -10,29 +10,24 @@ const CKAN_BASE = "https://dadosabertos.go.gov.br/api/3/action/datastore_search"
 const SRAG_RESOURCE_ID = "f7336b71-f38e-45cb-b07d-a20990c37e18";
 const MUNICIPIO = "PIRACANJUBA";
 const PAGE_SIZE = 100;
-// Os que esta rotina grava na categoria covid. Os óbitos anuais do SIM são do sync-saude-sesgo.
-const INDICADORES = [
-  "internacoes_covid_mes", "obitos_covid_mes", "internacoes_srag_total_mes",
-  "internacoes_covid_anual", "obitos_covid_anual", "internacoes_srag_anual",
-];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const negado = exigirRotina(req, corsHeaders);
   if (negado) return negado;
 
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-  );
-
-  // Log sync start
-  const { data: logEntry } = await supabase.from("sync_log").insert({
-    tipo: "saude_srag",
-    status: "running",
-  }).select("id").single();
-
   try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    // Log sync start
+    const { data: logEntry } = await supabase.from("sync_log").insert({
+      tipo: "saude_srag",
+      status: "running",
+    }).select("id").single();
+
     // Fetch all SRAG records for Piracanjuba from CKAN API
     const allRecords: any[] = [];
     let offset = 0;
@@ -49,7 +44,6 @@ Deno.serve(async (req) => {
       allRecords.push(...json.result.records);
       offset += PAGE_SIZE;
     }
-    if (allRecords.length < total) throw new Error(`Leitura incompleta da fonte: ${allRecords.length} de ${total}`);
 
     console.log(`Fetched ${allRecords.length} SRAG records for ${MUNICIPIO}`);
 
@@ -103,7 +97,12 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Build aggregated data
+    // Delete old covid indicators
+    await supabase.from("saude_indicadores")
+      .delete()
+      .eq("categoria", "covid");
+
+    // Insert aggregated data
     const rows: any[] = [];
     const fonteUrl = "https://dadosabertos.go.gov.br/dataset/srag";
 
@@ -184,14 +183,13 @@ Deno.serve(async (req) => {
       });
     }
 
-    // A troca é toda do banco, sob trava: daqui, duas coletas ao mesmo tempo misturariam as cargas.
-    const { error: trocaErr } = await supabase.rpc("gravar_carga", {
-      p_tabela: "saude_indicadores",
-      p_linhas: rows,
-      p_escopo: { categoria: ["covid"], indicador: INDICADORES },
-      p_minimo: 0.5,
-    });
-    if (trocaErr) throw trocaErr;
+    // Batch insert
+    const batchSize = 50;
+    for (let i = 0; i < rows.length; i += batchSize) {
+      const batch = rows.slice(i, i + batchSize);
+      const { error } = await supabase.from("saude_indicadores").insert(batch);
+      if (error) console.error("Insert error:", error);
+    }
 
     // Update sync log
     if (logEntry?.id) {
@@ -217,14 +215,7 @@ Deno.serve(async (req) => {
 
   } catch (error) {
     console.error("Sync error:", error);
-    if (logEntry?.id) {
-      await supabase.from("sync_log").update({
-        status: "error",
-        finished_at: new Date().toISOString(),
-        detalhes: { error: (error as Error).message },
-      }).eq("id", logEntry.id);
-    }
-    return new Response(JSON.stringify({ error: (error as Error).message }), {
+    return new Response(JSON.stringify({ error: error.message }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

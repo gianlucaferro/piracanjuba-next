@@ -49,7 +49,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install deps
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund --silent
 
       - name: Install Playwright Chromium + deps
         run: npx playwright install --with-deps chromium

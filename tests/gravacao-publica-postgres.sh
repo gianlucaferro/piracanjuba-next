@@ -51,6 +51,9 @@ run_sql -c "insert into public.classificados (nome, whatsapp, titulo, fotos, fot
   ('X', '64999990000', 'Fotos nulas', null, null), ('X', '64999990000', 'Item nulo', array[null]::text[], null),
   ('X', '64999990000', 'Foto de fora', array['$(foto boa-1-0.webp)', 'https://exemplo.test/x.webp'], null),
   ('X', '64999990000', 'Perfil de fora', '{}', 'https://exemplo.test/x.webp')"
+# A conferência prévia do README acha os mesmos, com o banco como está antes da migration.
+previa="$(awk '/^```sql$/ {sql = 1; next} /^```$/ {sql = 0} sql' "$root/supabase/functions/README.md" | tr -d ';')"
+confere "select count(*) = 4 and bool_and(c.titulo not like 'Bom%') from ($previa) q join public.classificados c using (id)" "a conferência do README não acha o que faz a migration parar"
 if migration > "$results/anuncio-antigo.log" 2>&1; then echo 'A migration passou com anúncio fora da regra.'; exit 1; fi
 grep -q '4 anúncio(s).*nada foi aplicado' "$results/anuncio-antigo.log"
 confere "$sem_mudanca" "a migration recusada por anúncio antigo não deixa rastro"

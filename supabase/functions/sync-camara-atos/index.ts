@@ -76,23 +76,17 @@ Deno.serve(async (req) => {
 
   let body: Record<string, any> = {};
   try { body = await req.json(); } catch { /* ok */ }
-  const conhecidos = Object.keys(TIPOS).map(Number);
-  const pedidos: number[] = body?.tipos === undefined ? conhecidos : Array.isArray(body.tipos) ? body.tipos : [];
-  const tiposToSync = [...new Set(pedidos)];
-  if (tiposToSync.length === 0 || !tiposToSync.every((tipo) => conhecidos.includes(tipo))) {
-    return new Response(JSON.stringify({ success: false, error: "tipos inválidos" }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
+  const onlyTipos: number[] | undefined = body?.tipos;
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const currentYear = new Date().getFullYear();
   const errors: string[] = [];
   const counts: Record<string, number> = {};
 
+  const tiposToSync = onlyTipos || Object.keys(TIPOS).map(Number);
+
   for (const tipoCodigo of tiposToSync) {
-    const tipoNome = TIPOS[tipoCodigo];
+    const tipoNome = TIPOS[tipoCodigo] || `Tipo ${tipoCodigo}`;
     counts[tipoNome] = 0;
     try {
       await delay(1000);

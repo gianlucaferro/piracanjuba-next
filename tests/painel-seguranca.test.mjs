@@ -47,6 +47,7 @@ async function painel(slug, { reserva = VAGA, encerrar = { data: null, error: nu
       from: (bucket) => ({
         async upload(path, bytes, opcoes) { feito.storage.push(["upload", bucket, path, copia(opcoes)]); return upload; },
         async createSignedUploadUrl(path) { feito.storage.push(["assinar", bucket, path]); return { data: { path, token: "token-de-envio", signedUrl: "https://x" }, error: null }; },
+        async remove(paths) { feito.storage.push(["remover", bucket, ...paths]); return { error: null }; },
         getPublicUrl: (path) => ({ data: { publicUrl: `https://projeto.test/storage/v1/object/public/${bucket}/${path}` } }),
       }),
     },
@@ -113,7 +114,6 @@ test("senha errada ocupa a vaga, não abre sessão e não vai para o log", async
     assert.equal(args.p_escopo, "admin-login");
     assert.match(args.p_origem, /^[0-9a-f]{32}$/);
     assert.deepEqual(escritas(), []);
-    assert.ok(feito.log.length > 0);
     for (const segredo of [email, password, EMAIL, SENHA, "203.0.113.7"]) assert.ok(!feito.log.join("\n").includes(segredo));
   }
 });
@@ -153,14 +153,6 @@ test("login recusa corpo grande, JSON quebrado e credencial que não é texto an
   assert.equal((await chamar({ email: { a: 1 }, password: ["x"] })).status, 400);
   assert.equal((await chamar({ email: EMAIL })).status, 400);
   assert.deepEqual([feito.rpc, feito.ops], [[], []]);
-});
-
-test("sessão que não foi gravada não vira login", async () => {
-  const { chamar } = await painel("admin-login", { resultado: () => ({ data: null, error: { message: "detalhe interno" } }) });
-  const { status, corpo } = await chamar({ email: EMAIL, password: SENHA });
-  assert.equal(status, 500);
-  assert.equal(corpo.token, undefined);
-  assert.ok(!JSON.stringify(corpo).includes("detalhe interno"));
 });
 
 test("sair apaga a sessão só quando o token bate, sem gastar tentativa", async () => {
@@ -237,7 +229,7 @@ test("foto da história reserva a vaga do dia, sobe e fica pendente", async () =
 
 test("arquivo que não é foto é recusado antes de ocupar vaga", async () => {
   const { feito, chamar } = await painel("historia-fotos");
-  for (const webpBase64 of [foto("GIF89a"), foto("RIFF\x00\x00\x00\x00WAVEfmt "), foto("<!doctype html>"), "@@@", "", undefined, foto("RIFF\x00\x00\x00\x00WEBP", 10)]) {
+  for (const webpBase64 of [foto("GIF89a"), foto([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]), foto("RIFF\x00\x00\x00\x00WAVEfmt "), foto("<!doctype html>"), "@@@", "", undefined, foto("RIFF\x00\x00\x00\x00WEBP", 10)]) {
     assert.equal((await chamar({ action: "upload", webpBase64 })).status, 400);
   }
   assert.equal((await chamar({ action: "upload", webpBase64: foto("RIFF\x00\x00\x00\x00WEBP", 4_100_000) })).status, 413);
@@ -270,6 +262,33 @@ test("falha do Storage devolve a vaga e não cria registro", async () => {
   assert.deepEqual(escritas(), []);
 });
 
+test("foto só sai do bucket, e a vaga só volta, quando o banco recusou a ficha", async () => {
+  // Como o supabase-js devolve: recusa do banco; depois, queda de rede, prazo do banco e erro do caminho até ele.
+  for (const [error, httpStatus, recusada] of [
+    [{ code: "23514", message: "detalhe interno" }, 400, true],
+    [{ code: "", message: "fetch failed" }, 0, false], [{ code: "57014", message: "canceling statement" }, 500, false],
+    [{ message: "<html>" }, 502, false], [{ message: "<html>" }, 408, false],
+  ]) {
+    const { feito, chamar } = await painel("historia-fotos", { resultado: (op) => (op.tipo === "insert" ? { data: null, error, status: httpStatus } : undefined) });
+    const { status, corpo } = await chamar({ action: "upload", webpBase64: WEBP });
+    assert.equal(status, 500);
+    recusaClara(corpo);
+    assert.ok(!JSON.stringify(corpo).includes(error.message));
+    const [[, bucket, path], ...depois] = feito.storage;
+    assert.deepEqual(depois, recusada ? [["remover", bucket, path]] : [], error.message);
+    assert.deepEqual(feito.rpc.slice(1), recusada ? [["painel_tentativa_devolver", { p_id: "vaga-1" }]] : [], error.message);
+  }
+});
+
+test("texto que o banco recusaria é limpo antes de virar ficha", async () => {
+  const { chamar, escritas } = await painel("historia-fotos");
+  const descricao = `${"a".repeat(499)}😀 fim`;
+  assert.equal((await chamar({ action: "upload", webpBase64: WEBP, descricao, originalName: "pra\u0000ça.jpg", autorNome: 7 })).status, 200);
+  const ficha = escritas()[0].valores;
+  assert.ok(ficha.descricao.isWellFormed() && ficha.descricao.length <= 500);
+  assert.deepEqual([ficha.original_name, ficha.autor_nome], ["praça.jpg", null]);
+});
+
 test("moderação das fotos segue exigindo sessão e não gasta vaga", async () => {
   const { feito, chamar, escritas } = await painel("historia-fotos");
   assert.equal((await chamar({ action: "list" })).status, 401);
@@ -281,8 +300,6 @@ test("moderação das fotos segue exigindo sessão e não gasta vaga", async () 
 });
 
 // --- admin-anuncios-update ---
-
-const anuncio = (extra) => ({ admin_token: TOKEN, id: "a1", ...extra });
 
 test("URL de envio do banner exige sessão e tem caminho gerado no servidor", async () => {
   const { feito, chamar } = await painel("admin-anuncios-update");
@@ -300,45 +317,6 @@ test("URL de envio do banner exige sessão e tem caminho gerado no servidor", as
   assert.deepEqual(feito.storage, [["assinar", "anuncios", corpo.path]]);
   assert.match((await chamar({ ...pedido, admin_token: TOKEN, nome_empresa: "***" })).corpo.path, /^anuncio-\d{13}\.webp$/);
   assert.ok((await chamar({ ...pedido, admin_token: TOKEN, nome_empresa: "a".repeat(900) })).corpo.path.length < 90);
-  // O endereço devolvido precisa passar na própria conferência da função.
-  assert.equal((await chamar(anuncio({ action: "update_imagem", imagem_url: corpo.public_url }))).status, 200);
-});
-
-test("link do anúncio só aceita site ou página do portal", async () => {
-  const { chamar, escritas } = await painel("admin-anuncios-update");
-  for (const link_destino of ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x", "//outro.test", "/\\outro.test", "www.exemplo.test", "ftp://a.test", "https:a.test", "https://", 5]) {
-    assert.equal((await chamar(anuncio({ action: "update_link", link_destino }))).status, 400, String(link_destino));
-    assert.equal((await chamar(anuncio({ action: "create", nome_empresa: "X", plano: "padrao", link_destino }))).status, 400, String(link_destino));
-  }
-  assert.deepEqual(escritas(), []);
-  for (const [link_destino, gravado] of [[" https://exemplo.test/a?b=1 ", "https://exemplo.test/a?b=1"], ["http://exemplo.test", "http://exemplo.test"], ["/anuncie", "/anuncie"], ["", null], [null, null]]) {
-    assert.equal((await chamar(anuncio({ action: "update_link", link_destino }))).status, 200);
-    assert.equal(escritas().at(-1).valores.link_destino, gravado);
-  }
-});
-
-test("banner só aceita imagem do bucket de anúncios do projeto", async () => {
-  const { chamar, escritas } = await painel("admin-anuncios-update");
-  const publico = "https://projeto.test/storage/v1/object/public";
-  for (const imagem_url of ["https://outro.test/a.webp", "https://projeto.test.outro.test/storage/v1/object/public/anuncios/a.webp", `${publico}/classificados/a.webp`, `${publico}/anuncios/../classificados/a.webp`, "http://projeto.test/storage/v1/object/public/anuncios/a.webp", "javascript:alert(1)", 7]) {
-    assert.equal((await chamar(anuncio({ action: "update_imagem", imagem_url }))).status, 400, String(imagem_url));
-    assert.equal((await chamar(anuncio({ action: "create", nome_empresa: "X", plano: "padrao", imagem_url }))).status, 400, String(imagem_url));
-  }
-  assert.deepEqual(escritas(), []);
-  assert.equal((await chamar(anuncio({ action: "create", nome_empresa: " X ", plano: "padrao", imagem_url: `${publico}/anuncios/a.webp`, whatsapp: "" }))).status, 200);
-  assert.deepEqual(escritas()[0].valores, { nome_empresa: "X", plano: "padrao", link_destino: null, whatsapp: null, imagem_url: `${publico}/anuncios/a.webp` });
-});
-
-test("anúncios: corpo tem teto e erro do banco não chega ao navegador", async () => {
-  const { feito, chamar } = await painel("admin-anuncios-update", {
-    resultado: (op) => (op.tabela === "anuncios" ? { data: null, error: { message: "coluna interna x" } } : undefined),
-  });
-  assert.equal((await chamar(anuncio({ action: "update_link", link_destino: "x".repeat(20_000) }))).status, 413);
-  assert.equal((await chamar("{")).status, 400);
-  assert.deepEqual(feito.ops, []);
-  const { status, corpo } = await chamar(anuncio({ action: "delete" }));
-  assert.equal(status, 500);
-  assert.deepEqual(corpo, { error: "Erro interno. Tente novamente." });
 });
 
 // --- admin-classificados ---
@@ -395,12 +373,8 @@ test("painel envia o banner por URL assinada e encerra a sessão no servidor", a
   const anuncios = await ler("admin/AnunciosAdmin.tsx");
   assert.match(anuncios, /uploadToSignedUrl\(/);
   assert.doesNotMatch(anuncios, /\.upload\(/);
-  assert.match(anuncios, /linkSeguro\(a\.link_destino\)/);
-  assert.doesNotMatch(anuncios, /href=\{a\.link_destino\}/);
   const sair = (await ler("admin/AdminClient.tsx")).match(/function logout\(\) \{[\s\S]*?\n {2}\}/)[0];
   assert.match(sair, /action: "sair", admin_token: token/);
-  // O Safari devolve PNG quando o canvas pede WebP: sem a troca, fotos do iPhone seriam recusadas.
-  assert.match(await ler("historia/HistoriaUpload.tsx"), /blob\.type !== "image\/webp"[^\n]*image\/jpeg/);
 });
 
 test("mensagem da função chega à tela mesmo em resposta de erro", async () => {

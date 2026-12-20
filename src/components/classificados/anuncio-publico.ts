@@ -1,13 +1,12 @@
 // Regras públicas dos anúncios do Compra e Venda: o que pode ir ao HTML, quando um
 // anúncio é público, o schema Product e ItemList e o parágrafo-resposta da lista.
 // Sem imports de alias: os testes em tests/ importam este arquivo direto no Node.
-import { imagemDoPortal } from "../../lib/url-segura.ts";
 
 const SITE_URL = "https://piracanjuba.ai";
 
 /**
  * Colunas lidas pela lista e pelo detalhe. Ficam de fora codigo_gestao (o código
- * dos antigos anúncios sem conta), notificado_expiracao e user_id:
+ * que permite editar e apagar o anúncio sem login), notificado_expiracao e user_id:
  * a página não usa nenhum dos três, e o que é lido no servidor vai para o HTML.
  */
 export const COLUNAS_ANUNCIO_PUBLICO =
@@ -36,18 +35,6 @@ export type AnuncioPublico = {
   bairro: string | null;
   foto_perfil: string | null;
 };
-
-/**
- * Anúncio como veio do banco, pronto para a tela: fotos é sempre uma lista, e só entra imagem publicada
- * pelo portal. Todo anúncio lido passa por aqui. A foto da conta Google não é gravada em foto_perfil.
- */
-export function normalizarAnuncio<T extends { fotos: string[] | null; foto_perfil?: string | null }>(anuncio: T) {
-  return {
-    ...anuncio,
-    fotos: (anuncio.fotos ?? []).flatMap((foto) => imagemDoPortal(foto) ?? []),
-    foto_perfil: imagemDoPortal(anuncio.foto_perfil),
-  };
-}
 
 type CamposSchema = Pick<
   AnuncioPublico,
@@ -362,4 +349,9 @@ export function descricaoAnuncio(
   }
   if (frase.length < DESCRICAO_MIN) frase += " Anunciar no site é grátis.";
   return frase;
+}
+
+/** JSON para <script type="application/ld+json">, sem permitir fechar a tag. */
+export function serializarJsonLd(dado: unknown): string {
+  return JSON.stringify(dado).replace(/</g, "\\u003c");
 }

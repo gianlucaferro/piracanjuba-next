@@ -1,13 +1,12 @@
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
 import { type MotivoRecusa, reservarTentativa } from "../_shared/admin-tentativas.ts";
 import { clientIpHash } from "../_shared/ratelimit.ts";
 
 // Fotos da história enviadas pelos moradores (página /historia-pba).
-// - action "upload": público, com limite por origem e por dia (escopo historia-fotos
-//   de painel_tentativa_reservar). Recebe a imagem já convertida no navegador para
-//   WebP, ou JPEG no Safari (base64), salva no bucket privado e cria um registro
-//   pendente para o operador moderar. O formulário anterior manda PNG no Safari.
+// - action "upload": público, com limite por origem e por dia (painel_tentativa_reservar).
+//   Recebe a imagem já convertida no navegador para WebP (o Safari manda PNG), em base64,
+//   salva no bucket privado e cria um registro pendente para o operador moderar.
 // - actions "list" / "set_status" / "delete": exigem admin_token (admin_sessions).
 
 const cors = {
@@ -20,7 +19,7 @@ const BUCKET = "historia-fotos";
 const MAX_BYTES = 4_000_000; // ~4MB já convertida
 const MAX_CORPO = 5_700_000; // MAX_BYTES em base64, mais os textos
 
-type SB = SupabaseClient;
+type SB = ReturnType<typeof createClient>;
 
 const RECUSA_DE_ENVIO: Record<MotivoRecusa, string> = {
   origem: "Você chegou ao limite de fotos por dia. Tente novamente amanhã.",
@@ -116,17 +115,11 @@ Deno.serve(async (req) => {
       });
       if (fichaErr) {
         console.error("historia-fotos: falha ao gravar a ficha:", fichaErr.message);
-        // O banco pode ter gravado e só a resposta se perdido: aí o envio valeu.
-        const { data: ficha, error: conferirErr } = await sb.from("historia_fotos").select("id").eq("id", id).maybeSingle();
-        if (ficha) return ok({ success: true });
-        await vaga.devolver();
-        // A foto só sai com a recusa do banco (4xx com código). Depois de queda de rede ou erro do servidor, a ficha
-        // ainda pode entrar: ficha sem foto quebra a moderação, e foto sem ficha não aparece para ninguém.
-        const recusada = Boolean(fichaErr.code) && status >= 400 && status < 500;
-        const ficou = conferirErr ?? (recusada
-          ? (await sb.storage.from(BUCKET).remove([path])).error
-          : { message: `sem recusa do banco (HTTP ${status})` });
-        if (ficou) console.error(`historia-fotos: ${path} ficou no bucket:`, ficou.message);
+        // Só a recusa do banco (4xx com código) garante que a ficha não entrou: aí a foto sai e a vaga volta.
+        if (fichaErr.code && status >= 400 && status < 500) {
+          await sb.storage.from(BUCKET).remove([path]);
+          await vaga.devolver();
+        }
         return erro("Não foi possível registrar a foto. Tente novamente em alguns minutos.", 500);
       }
       return ok({ success: true });

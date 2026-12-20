@@ -1,5 +1,5 @@
 import { HydrationBoundary } from "@tanstack/react-query";
-import { pageMetadata, datasetJsonLd, articleJsonLd, SCHEMA_IDS, serializarJsonLd } from "@/lib/seo";
+import { pageMetadata, datasetJsonLd, articleJsonLd, SCHEMA_IDS, jsonLdScript } from "@/lib/seo";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
 import PrefeituraClient from "@/components/prefeitura/PrefeituraClient";
 import { PessoasExecutivoJsonLd, respostasPrefeitura } from "@/components/prefeitura/RespostasPrefeitura";
@@ -257,7 +257,7 @@ export default async function PrefeituraPage() {
         <script
           key={`ds-${i}`}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializarJsonLd(d) }}
+          dangerouslySetInnerHTML={jsonLdScript(d)}
         />
       ))}
       {/* Articles — um por apontamento TCM, server-rendered pra crawlers */}
@@ -265,7 +265,7 @@ export default async function PrefeituraPage() {
         <script
           key={`art-${i}`}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializarJsonLd(art) }}
+          dangerouslySetInnerHTML={jsonLdScript(art)}
         />
       ))}
       <PrefeituraClient

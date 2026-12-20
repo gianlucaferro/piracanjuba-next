@@ -15,9 +15,7 @@ import {
   Info, LayoutTemplate, MonitorSmartphone, ImagePlus
 } from "lucide-react";
 import { toast } from "sonner";
-import { linkSeguro } from "@/lib/url-segura";
 import { ImageUploadButton } from "./ImageUploadButton";
-import { getFunctionErrorMessage } from "./request-error";
 
 const SESSION_KEY = "pba_admin_token";
 
@@ -83,7 +81,7 @@ async function adminAnuncioAction<T = unknown>(payload: Record<string, unknown>)
   const { data, error } = await supabase.functions.invoke("admin-anuncios-update", {
     body: { ...payload, admin_token: token },
   });
-  if (error) throw new Error(await getFunctionErrorMessage(error, "Erro de conexão"));
+  if (error) throw new Error(error.message || "Erro de conexão");
   if (data?.error) throw new Error(data.error);
   return data as T;
 }
@@ -354,7 +352,6 @@ export default function AnunciosAdmin() {
       <div className="space-y-4">
         {(anuncios || []).map((a) => {
           const info = PLAN_INFO[a.plano];
-          const link = linkSeguro(a.link_destino);
           return (
             <div key={a.id} className={`stat-card space-y-3 ${!a.ativo ? "opacity-50" : ""} ${a.ativo ? info.border : ""}`}>
               {/* Image preview — large */}
@@ -479,8 +476,8 @@ export default function AnunciosAdmin() {
                 <Button variant="outline" size="sm" onClick={() => toggleAtivo(a)}>
                   {a.ativo ? <><PowerOff className="w-3.5 h-3.5 mr-1" /> Desativar</> : <><Power className="w-3.5 h-3.5 mr-1" /> Ativar</>}
                 </Button>
-                {link && (
-                  <a href={link} target="_blank" rel="noopener noreferrer">
+                {a.link_destino && (
+                  <a href={a.link_destino} target="_blank" rel="noopener noreferrer">
                     <Button variant="ghost" size="sm"><ExternalLink className="w-3.5 h-3.5 mr-1" /> Abrir link</Button>
                   </a>
                 )}

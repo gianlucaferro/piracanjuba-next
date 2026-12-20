@@ -9,7 +9,7 @@ const corsHeaders = {
 
 /**
  * sync-emendas: Fetches emendas parlamentares estaduais destinadas a Piracanjuba
- * from the Goiás Open Data (CKAN) API into the emendas_parlamentares table.
+ * from the Goiás Open Data (CKAN) API and upserts into emendas_parlamentares table.
  *
  * Data source: https://dadosabertos.go.gov.br/dataset/emendas-parlamentares
  * API: CKAN Datastore API (no authentication required)
@@ -17,12 +17,13 @@ const corsHeaders = {
  * Strategy:
  * 1. Discover available datastore resources from the CKAN package
  * 2. For each resource with datastore_active=true, query for PIRACANJUBA
- * 3. Hand the whole load to trocar_emendas_estaduais, which checks it and replaces the old one in a single transaction
+ * 3. Delete stale estadual CKAN-sourced records, then insert fresh data
  */
 
 const CKAN_BASE = "https://dadosabertos.go.gov.br/api/3/action";
 const PACKAGE_ID = "emendas-parlamentares";
 const MUNICIPALITY = "PIRACANJUBA";
+const FONTE_URL_PREFIX = "https://dadosabertos.go.gov.br/dataset/emendas-parlamentares";
 
 type CkanRecord = {
   "_id": number;
@@ -98,12 +99,14 @@ async function fetchCkanRecords(resourceId: string): Promise<CkanRecord[]> {
     console.log(`Fetching CKAN offset=${offset}...`);
     const resp = await fetch(url);
     if (!resp.ok) {
-      throw new Error(`CKAN API error: ${resp.status}`);
+      console.error(`CKAN API error: ${resp.status}`);
+      break;
     }
 
     const json = await resp.json();
     if (!json.success) {
-      throw new Error("CKAN API returned success=false");
+      console.error("CKAN API returned success=false");
+      break;
     }
 
     const records = json.result?.records || [];
@@ -172,17 +175,51 @@ Deno.serve(async (req) => {
     // 4. Transform into our table format
     const emendas = uniqueRecords.map(r => ({
       parlamentar_nome: formatAutorNome(r["Autor (Deputado)"]),
+      parlamentar_esfera: "estadual" as const,
       ano: parseInt(r["Exercicio (Ano)"]) || new Date().getFullYear(),
       valor_empenhado: parseNumber(r["Valor Empenho"]),
       valor_pago: parseNumber(r["OP (Saldo)"]),
       objeto: cleanObjeto(r["Objeto"], r["Descricao Despesa"], r["Funcao (Nome)"]),
+      fonte_url: FONTE_URL_PREFIX,
+      atualizado_em: new Date().toISOString(),
     }));
 
-    // 5. A troca é toda do banco, sob trava: daqui, duas coletas ao mesmo tempo apagariam a carga uma da outra.
-    const { data: inserted, error: trocaErr } = await supabase.rpc("trocar_emendas_estaduais", { p_emendas: emendas });
-    if (trocaErr) throw trocaErr;
+    // 5. Delete existing estadual emendas sourced from CKAN (will be replaced)
+    const { error: deleteErr } = await supabase
+      .from("emendas_parlamentares")
+      .delete()
+      .eq("parlamentar_esfera", "estadual")
+      .like("fonte_url", "%dadosabertos.go.gov.br%");
 
-    // 6. Log sync status
+    if (deleteErr) {
+      console.error("Error deleting stale CKAN records:", deleteErr);
+      // Also try sislog source
+    }
+
+    // Also delete sislog-sourced estadual records (will be replaced by CKAN data)
+    await supabase
+      .from("emendas_parlamentares")
+      .delete()
+      .eq("parlamentar_esfera", "estadual")
+      .like("fonte_url", "%sislog.go.gov.br%");
+
+    // 6. Insert fresh records in batches of 50
+    let inserted = 0;
+    const batchSize = 50;
+    for (let i = 0; i < emendas.length; i += batchSize) {
+      const batch = emendas.slice(i, i + batchSize);
+      const { error: insertErr } = await supabase
+        .from("emendas_parlamentares")
+        .insert(batch);
+
+      if (insertErr) {
+        console.error(`Insert error batch ${i}:`, insertErr);
+      } else {
+        inserted += batch.length;
+      }
+    }
+
+    // 7. Log sync status
     const { error: logError } = await supabase.from("sync_log").insert({
       tipo: "emendas",
       status: "completed",
@@ -191,7 +228,7 @@ Deno.serve(async (req) => {
         resources_checked: resources.length,
         raw_records: allRecords.length,
         unique_records: uniqueRecords.length,
-        inserted,
+        inserted: inserted,
         source: "dadosabertos.go.gov.br CKAN API",
         parlamentares: [...new Set(emendas.map(e => e.parlamentar_nome))],
       },
@@ -219,11 +256,11 @@ Deno.serve(async (req) => {
       tipo: "emendas",
       status: "error",
       finished_at: new Date().toISOString(),
-      detalhes: { error: (error as Error).message },
-    });
+      detalhes: { error: error.message },
+    }).catch(() => {});
 
     return new Response(
-      JSON.stringify({ error: (error as Error).message || "Erro interno" }),
+      JSON.stringify({ error: error.message || "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

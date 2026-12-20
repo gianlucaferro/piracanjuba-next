@@ -79,11 +79,6 @@ Deno.serve(async (req) => {
                 .trim()
                 .slice(0, 4000);
             }
-            // Página sem texto conta como não lida. PDF segue guardado: a função não o lê, e refazer só gastaria.
-            if (pdfContent.length < 30) {
-              pdfContent = "";
-              leuDocumento = false;
-            }
           }
         }
       } catch (e) {

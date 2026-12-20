@@ -105,14 +105,32 @@ Deno.serve(async (req) => {
 
           if (scraped.length === 0) continue;
 
-          // Quem decide o que falta é o banco, sob trava: duas coletas ao mesmo tempo gravariam o ano duas vezes.
-          const { data: novas, error } = await sb.rpc("gravar_carga", {
-            p_tabela: "diarias",
-            p_linhas: scraped.map(d => ({ ...d, fonte_url: `${BASE_URL}/despesas/diarias` })),
-            p_chave: ["servidor_nome", "data", "valor"],
-          });
-          if (error) errors.push(`Diárias ${ano}/orgao${orgao.id}: ${error.message}`);
-          else newCount += novas;
+          // Check existing to avoid duplicates
+          const { data: existing } = await sb.from("diarias")
+            .select("servidor_nome, data, valor")
+            .gte("data", `${ano}-01-01`)
+            .lte("data", `${ano}-12-31`);
+
+          const existingKeys = new Set(
+            (existing || []).map(e => `${e.servidor_nome}|${e.data}|${e.valor}`)
+          );
+
+          const toInsert = scraped
+            .filter(d => !existingKeys.has(`${d.servidor_nome}|${d.data}|${d.valor}`))
+            .map(d => ({
+              servidor_nome: d.servidor_nome,
+              data: d.data,
+              motivo: d.motivo,
+              destino: d.destino,
+              valor: d.valor,
+              fonte_url: `${BASE_URL}/despesas/diarias`,
+            }));
+
+          if (toInsert.length > 0) {
+            const { error } = await sb.from("diarias").insert(toInsert);
+            if (error) errors.push(`Insert diárias ${ano}/orgao${orgao.id}: ${error.message}`);
+            else newCount += toInsert.length;
+          }
         } catch (e) {
           errors.push(`Diárias ${ano}/orgao${orgao.id}: ${e.message}`);
         }

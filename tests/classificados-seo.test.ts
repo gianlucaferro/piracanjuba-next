@@ -15,10 +15,10 @@ import {
   produtoJsonLd,
   respostaDaLista,
   resumirAnuncios,
+  serializarJsonLd,
   tituloAnuncio,
   type AnuncioPublico,
 } from "../src/components/classificados/anuncio-publico.ts";
-import { serializarJsonLd } from "../src/lib/seo.ts";
 import {
   buscarAnuncioPorId,
   buscarAnuncios,
@@ -27,9 +27,6 @@ import {
   observarListaAnuncios,
   TAMANHO_PAGINA_ANUNCIOS,
 } from "../src/components/classificados/buscar-anuncios.ts";
-
-// Sem o endereço do projeto, nenhuma foto do Storage é reconhecida como do portal.
-process.env.NEXT_PUBLIC_SUPABASE_URL = "https://oinweocqcptwxqsztlcl.supabase.co";
 
 const agora = new Date("2026-11-19T15:00:00Z");
 const espacos = (s: string) => s.replace(/\s/g, " ");

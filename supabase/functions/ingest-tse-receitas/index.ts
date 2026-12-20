@@ -8,8 +8,8 @@ const corsHeaders = {
 // Ingestao das receitas de campanha (doadores) do TSE, ja casadas a pessoa_publica
 // (matching por nome feito offline, pois a CPF do candidato vem mascarada nas receitas
 // publicas). Recebe as linhas via JSON e grava em tse_doador_campanha. Idempotente:
-// troca as linhas existentes do mesmo ano + pessoas.
-// Quem chama é um script offline, com o segredo INGEST_TSE_SECRET em x-ingest-secret. Não usa o do cron.
+// apaga as linhas existentes do mesmo ano + pessoas antes de inserir.
+// Guard: exige Authorization Bearer == SUPABASE_ANON_KEY (insere apenas dado publico do TSE).
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const json = { ...corsHeaders, "Content-Type": "application/json" };
@@ -30,14 +30,19 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "rows vazio" }), { status: 400, headers: json });
     }
 
-    // Idempotente: no mesmo pedido saem as linhas antigas das pessoas envolvidas (mesmo ano). Em pedidos separados, duas
-    // execuções ao mesmo tempo somariam as receitas, e uma falha no meio deixaria a pessoa sem nenhuma.
-    const { data: inserted, error } = await sb.rpc("gravar_carga", {
-      p_tabela: "tse_doador_campanha",
-      p_linhas: rows,
-      p_escopo: pessoaIds.length ? { ano_eleicao: [ano], pessoa_publica_id: pessoaIds } : null,
-    });
-    if (error) return new Response(JSON.stringify({ error: error.message, inserted: 0 }), { status: 500, headers: json });
+    // Idempotente: limpa as linhas antigas das pessoas envolvidas (mesmo ano).
+    if (pessoaIds.length) {
+      await sb.from("tse_doador_campanha").delete().eq("ano_eleicao", ano).in("pessoa_publica_id", pessoaIds);
+    }
+
+    let inserted = 0;
+    for (let i = 0; i < rows.length; i += 200) {
+      const { error } = await sb.from("tse_doador_campanha").insert(rows.slice(i, i + 200));
+      if (error) {
+        return new Response(JSON.stringify({ error: error.message, inserted }), { status: 500, headers: json });
+      }
+      inserted += Math.min(200, rows.length - i);
+    }
     return new Response(JSON.stringify({ success: true, inserted }), { headers: json });
   } catch (e) {
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "erro" }), { status: 500, headers: json });
