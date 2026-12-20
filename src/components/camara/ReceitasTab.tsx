@@ -36,10 +36,7 @@ export default function ReceitasTab() {
     o.dotacao ? (((o.liquidada || 0) / o.dotacao) * 100).toFixed(1) : "0";
 
   const handleClick = (o: CamaraOrcamento) => {
-    const parcial = o.periodo_referencia && o.periodo_referencia < 6
-      ? ` (parcial, até o ${o.periodo_referencia}º bimestre)` : "";
-    const conteudo = `- Ano: ${o.ano}${parcial}\n- Orçamento da Câmara (dotação): ${o.dotacao != null ? formatCurrency(o.dotacao) : "não informado"}\n- Executado (despesa liquidada): ${o.liquidada != null ? formatCurrency(o.liquidada) : "não informado"}\n- Execução: ${pctExec(o)}%\n- A Câmara é mantida pelo duodécimo repassado pela Prefeitura; estes valores são o orçamento da função Legislativa declarado ao SICONFI/Tesouro Nacional.`;
-    requestSummary(String(o.ano), "Orçamento da Câmara (duodécimo)", conteudo, `Orçamento da Câmara - ${o.ano}`);
+    requestSummary("orcamento_camara", String(o.ano), `Orçamento da Câmara - ${o.ano}`);
   };
 
   const handleExportCSV = () => {

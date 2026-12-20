@@ -1,6 +1,7 @@
 // Atas Camara: extrair texto dos PDFs via FireCrawl com dedup
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { firecrawlScrape } from "../_shared/firecrawl.ts";
+import { firecrawlScrape, limiteColeta } from "../_shared/firecrawl.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,9 +10,11 @@ const corsHeaders = {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
   const url = new URL(req.url);
   const dryRun = url.searchParams.get("dry_run") === "1";
-  const limit = parseInt(url.searchParams.get("limit") || "5");
+  const limit = limiteColeta(url.searchParams.get("limit"), 5);
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: log } = await sb.from("sync_log")

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -32,7 +33,7 @@ Deno.serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
-    const { lei_id } = await req.json();
+    const { lei_id } = await readAdminActionBody(req, 2_048);
     if (!lei_id) throw new Error("lei_id required");
 
     const { data: lei, error } = await supabase
@@ -144,7 +145,7 @@ CATEGORIA: [categoria escolhida]`;
   } catch (error) {
     console.error("Error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Erro interno" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

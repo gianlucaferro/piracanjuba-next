@@ -49,8 +49,7 @@ export default function AtosTab({ tipoCodigo, tipoNome, descricao }: AtosTabProp
   );
 
   const handleClick = (a: CamaraAto) => {
-    const conteudo = `- Tipo: ${tipoNome}\n- Número: ${a.numero || "não informado"}\n- Ano: ${a.ano}\n- Data: ${a.data_publicacao || "não informada"}\n- Descrição: ${a.descricao || "não informada"}`;
-    requestSummary(a.id, tipoNome, conteudo, `${tipoNome} ${a.numero ? `Nº ${a.numero}` : ""}`, undefined, a.documento_url || undefined);
+    requestSummary("ato_camara", a.id, `${tipoNome} ${a.numero ? `Nº ${a.numero}` : ""}`);
   };
 
   return (

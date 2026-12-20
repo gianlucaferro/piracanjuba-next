@@ -1,6 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { claudeText, hasClaude } from "../_shared/claude.ts";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { fetchOpenRouter } from "../_shared/orcamento-ia.ts";
+import { baixarPdfOficial } from "../_shared/pdf-oficial.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,63 +11,15 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
-const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
-const OR_MODELO = "google/gemini-2.5-flash-lite"; // unico, travado (sem fallback de modelo)
-
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
-    .replace(/&amp;/g, "&");
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  return btoa(binary);
-}
-
-async function fetchPdfBase64(rawUrl: string): Promise<string | null> {
+// OpenRouter (reserva da Claude), com modelo, provedor e teto de gasto travados no módulo comum.
+async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<{ resumo: string } | { erro: number }> {
   try {
-    const url = decodeEntities(rawUrl);
-    const resp = await fetch(url, {
-      headers: { "User-Agent": UA, Referer: "https://camarapiracanjuba.centi.com.br/" },
-      signal: AbortSignal.timeout(20000),
-    });
-    if (!resp.ok) return null;
-    const buf = new Uint8Array(await resp.arrayBuffer());
-    if (buf.length < 100 || buf.length > 15_000_000) return null;
-    if (!new TextDecoder("latin1").decode(buf.subarray(0, 5)).startsWith("%PDF")) return null;
-    return toBase64(buf);
-  } catch (_e) {
-    return null;
-  }
-}
-
-// OpenRouter (reserva da Claude): modelo unico travado, sem fallback de provider/modelo.
-async function chamarOpenRouter(orKey: string, content: unknown, multimodal: boolean): Promise<{ resumo: string } | { erro: number }> {
-  try {
-    const resp = await fetch(OR_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${orKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://piracanjuba.ai",
-        "X-Title": "Piracanjuba.ai",
-      },
-      body: JSON.stringify({
-        model: OR_MODELO,
-        messages: [{ role: "user", content }],
-        provider: { allow_fallbacks: false }, // trava de custo
-        ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
-        max_tokens: 700,
-        temperature: 0.3,
-      }),
-      signal: AbortSignal.timeout(45000),
-    });
+    const resp = await fetchOpenRouter("summarize-camara-contrato", {
+      messages: [{ role: "user", content }],
+      ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
+      max_tokens: 700,
+      temperature: 0.3,
+    }, { timeoutMs: 45_000 });
     if (resp.ok) {
       const d = await resp.json();
       const txt = d?.choices?.[0]?.message?.content?.trim();
@@ -108,7 +63,7 @@ Deno.serve(async (req) => {
   const json = { ...corsHeaders, "Content-Type": "application/json" };
 
   try {
-    const { contrato_id } = await req.json();
+    const { contrato_id } = await readAdminActionBody(req, 1_024);
     if (!contrato_id) {
       return new Response(JSON.stringify({ error: "contrato_id é obrigatório" }), { status: 400, headers: json });
     }
@@ -183,14 +138,18 @@ Responda em português, objetivo, máximo 4 frases, sem markdown. Não invente d
 
     let resumo = "";
     let erro = 0;
-    const b64 = (hasClaude() || OPENROUTER_API_KEY) && contrato.documento_url ? await fetchPdfBase64(contrato.documento_url) : null;
+    const documento = (hasClaude() || OPENROUTER_API_KEY) && contrato.documento_url ? await baixarPdfOficial(contrato.documento_url) : null;
 
-    if (b64) resumo = (await claudeText({ fn: "summarize-camara-contrato", prompt: promptPdf, pdfBase64: b64 })) ?? "";
+    if (documento) {
+      resumo = (await claudeText({
+        fn: "summarize-camara-contrato", prompt: promptPdf, pdfBase64: documento.base64, paginas: documento.paginas,
+      })) ?? "";
+    }
 
-    if (!resumo && OPENROUTER_API_KEY && b64) {
-      const r = await chamarOpenRouter(OPENROUTER_API_KEY, [
+    if (!resumo && OPENROUTER_API_KEY && documento) {
+      const r = await chamarOpenRouter([
         { type: "text", text: promptPdf },
-        { type: "file", file: { filename: "contrato.pdf", file_data: "data:application/pdf;base64," + b64 } },
+        { type: "file", file: { filename: "contrato.pdf", file_data: "data:application/pdf;base64," + documento.base64 } },
       ], true);
       if ("resumo" in r) resumo = r.resumo;
       else if (r.erro === 429 || r.erro === 402) erro = r.erro;
@@ -200,7 +159,7 @@ Responda em português, objetivo, máximo 4 frases, sem markdown. Não invente d
 
     if (!resumo && !erro) {
       const r = OPENROUTER_API_KEY
-        ? await chamarOpenRouter(OPENROUTER_API_KEY, promptTexto, false)
+        ? await chamarOpenRouter(promptTexto, false)
         : GEMINI_API_KEY
         ? await resumirGeminiTexto(GEMINI_API_KEY, promptTexto)
         : { erro: 503 };

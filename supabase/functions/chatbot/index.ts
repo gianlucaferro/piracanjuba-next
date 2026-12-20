@@ -741,7 +741,7 @@ ${contexto}`;
     // Reserva: OpenRouter (Gemini direto satura no free-tier e devolve 429), com o modelo
     // barato travado dentro de openrouterChat.
     const resp = hasOpenRouter()
-      ? await openrouterChat({ messages, temperature: 0.3, maxTokens: 4_096, stream: true })
+      ? await openrouterChat({ fn: "chatbot", messages, temperature: 0.3, maxTokens: 4_096, stream: true })
       : await geminiChat({ model: MODELS.flashLite, messages, temperature: 0.3, maxTokens: 4_096, stream: true });
     if (!resp.ok) {
       return geminiErrorToResponse(new GeminiUpstreamError(resp.status, await resp.text()));

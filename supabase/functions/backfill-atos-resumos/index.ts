@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,21 +14,21 @@ const corsHeaders = {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const json = { ...corsHeaders, "Content-Type": "application/json" };
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? serviceKey;
     const sb = createClient(supabaseUrl, serviceKey);
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readAdminActionBody(req, 1_024);
     const tipoCodigo = Number(body?.tipo_codigo) || 24; // 24 = Indicacoes
-    const tipoNome = typeof body?.tipo_nome === "string" ? body.tipo_nome : "Indicações";
     const batchSize = Math.min(Number(body?.batch_size) || 40, 60);
 
     const { data: alvos, error } = await sb
       .from("camara_atos")
-      .select("id, numero, ano, data_publicacao, descricao, documento_url")
+      .select("id")
       .eq("tipo_codigo", tipoCodigo)
       .is("resumo_ia", null)
       .limit(batchSize);
@@ -47,15 +49,12 @@ Deno.serve(async (req) => {
     let gerados = 0, erros = 0, quotaParou = false;
     const conc = 6;
 
-    const processOne = async (a: Record<string, unknown>) => {
+    const processOne = async (a: { id: string }) => {
       try {
-        const conteudo = `- Tipo: ${tipoNome}\n- Número: ${a.numero || "não informado"}\n- Ano: ${a.ano}\n- Data: ${a.data_publicacao || "não informada"}\n- Descrição: ${a.descricao || "não informada"}`;
-        const payload: Record<string, unknown> = { tipo: tipoNome, conteudo };
-        if (a.documento_url) payload.documento_url = a.documento_url; // le o PDF real (mais preciso)
         const resp = await fetch(`${supabaseUrl}/functions/v1/summarize-generic`, {
           method: "POST",
-          headers: { Authorization: `Bearer ${anonKey}`, apikey: anonKey, "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+          headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ origem: "ato_camara", id: a.id }),
           signal: AbortSignal.timeout(90000),
         });
         if (resp.ok) {

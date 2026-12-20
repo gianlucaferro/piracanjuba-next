@@ -273,3 +273,37 @@ verify_jwt = false
 
 [functions.descadastro-email]
 verify_jwt = true
+
+# Já publicadas assim (conferido em 2026-12-19). A proteção delas está no código, não aqui.
+[functions.backfill-atos-resumos]
+verify_jwt = false
+
+[functions.chatbot]
+verify_jwt = false
+
+[functions.summarize-camara-contrato]
+verify_jwt = false
+
+[functions.summarize-licitacao]
+verify_jwt = false
+
+[functions.summarize-obra]
+verify_jwt = false
+
+[functions.summarize-secretario]
+verify_jwt = false
+
+[functions.sync-camara-atas-pdf]
+verify_jwt = false
+
+[functions.sync-conab-precos]
+verify_jwt = false
+
+[functions.sync-detran-go]
+verify_jwt = false
+
+[functions.sync-mpgo-atuacao]
+verify_jwt = false
+
+[functions.sync-tjgo-processos]
+verify_jwt = false

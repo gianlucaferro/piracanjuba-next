@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 
 const corsHeaders = {
@@ -8,15 +9,20 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const campo = (valor: unknown, max: number) => (typeof valor === "string" ? valor.trim().slice(0, max) : "");
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { titulo, descricao, categoria } = await req.json();
+    const corpo = await readAdminActionBody(req, 16_384);
+    const titulo = campo(corpo.titulo, 150);
+    const descricao = campo(corpo.descricao, 3_000);
+    const categoria = campo(corpo.categoria, 60);
 
-    if ((!descricao || !descricao.trim()) && (!titulo || !titulo.trim())) {
+    if (!descricao && !titulo) {
       return new Response(
         JSON.stringify({ error: "Informe um título ou descrição para otimizar." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -37,8 +43,8 @@ serve(async (req) => {
     if (!guard.allowed) return guardBlockedResponse(guard);
 
     const userInput = [
-      titulo ? `Título: ${titulo.trim()}` : "",
-      descricao ? `Descrição do vendedor: ${descricao.trim()}` : "",
+      titulo ? `Título: ${titulo}` : "",
+      descricao ? `Descrição do vendedor: ${descricao}` : "",
       categoria ? `Categoria: ${categoria}` : "",
     ]
       .filter(Boolean)

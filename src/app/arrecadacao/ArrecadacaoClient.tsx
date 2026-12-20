@@ -153,7 +153,7 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
 
   const fonte = dadosAno[0];
 
-  const handleCardClick = useCallback(async (label: string, valor: number, anterior: number) => {
+  const handleCardClick = useCallback(async (label: string) => {
     if (expandedCard === label) {
       setExpandedCard(null);
       return;
@@ -164,15 +164,8 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
 
     setLoadingResumo(label);
     try {
-      const perCapita = valor > 0 ? valor / POPULACAO_IBGE : undefined;
       const { data, error } = await supabase.functions.invoke("summarize-imposto", {
-        body: {
-          categoria: label,
-          valorAtual: valor,
-          valorAnterior: anterior,
-          anoAtual: anoSelecionado,
-          perCapita,
-        },
+        body: { categoria: label, anoAtual: anoSelecionado },
       });
       if (error) throw error;
       setResumos(prev => ({ ...prev, [label]: data.resumo }));
@@ -204,7 +197,7 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
             <Card
               key={c.label}
               className={`relative overflow-hidden cursor-pointer transition-all hover:ring-1 hover:ring-primary/30 ${isExpanded ? "ring-1 ring-primary/50" : ""}`}
-              onClick={() => handleCardClick(c.label, c.valor, c.anterior)}
+              onClick={() => handleCardClick(c.label)}
             >
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">

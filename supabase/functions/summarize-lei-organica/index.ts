@@ -1,5 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { readAdminActionBody, readLimitedBody } from "../_shared/admin-session-auth.ts";
+
+// A página oficial é um texto curto; nada acima disto interessa ao resumo.
+const MAX_PAGINA = 2 * 1024 * 1024;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,7 +15,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { lei_id } = await req.json();
+    const { lei_id } = await readAdminActionBody(req, 2_048);
     if (!lei_id) {
       return new Response(
         JSON.stringify({ error: "lei_id is required" }),
@@ -44,18 +48,23 @@ Deno.serve(async (req) => {
       );
     }
 
+    // O limite vem antes do download: pedido recusado não baixa nada.
+    const _g = await aiGuard(supabase, req, "summarize-lei-organica");
+    if (!_g.allowed) return guardBlockedResponse(_g);
+
     // Try to fetch PDF content if available
     let pdfContent = "";
     if (lei.documento_url) {
       try {
         const pdfResp = await fetch(lei.documento_url, {
           headers: { "User-Agent": "piracanjuba.ai/1.0" },
+          signal: AbortSignal.timeout(20_000),
         });
         if (pdfResp.ok) {
           const contentType = pdfResp.headers.get("content-type") || "";
           if (contentType.includes("text/html")) {
             // HTML page — extract text
-            const html = await pdfResp.text();
+            const html = new TextDecoder().decode(await readLimitedBody(pdfResp, MAX_PAGINA));
             const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
             if (bodyMatch) {
               pdfContent = bodyMatch[1]
@@ -86,11 +95,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    const _g = await aiGuard(supabase, req, "summarize-lei-organica");
-
-    if (!_g.allowed) return guardBlockedResponse(_g);
-
-
     const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
       method: "POST",
       headers: {
@@ -99,6 +103,7 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         model: "gemini-2.5-flash",
+        max_tokens: 4_096,
         messages: [
           {
             role: "system",
@@ -145,7 +150,14 @@ Sempre contextualize o que é a Lei Orgânica para ajudar o cidadão a entender 
     }
 
     const aiData = await aiResponse.json();
-    const resumo = aiData.choices?.[0]?.message?.content || "Não foi possível gerar um resumo.";
+    const resumo = aiData.choices?.[0]?.message?.content?.trim();
+    // Falha não fica guardada como se fosse o resumo.
+    if (!resumo) {
+      return new Response(
+        JSON.stringify({ error: "Não foi possível gerar o resumo agora." }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     // Cache the summary
     await supabase.from("lei_organica").update({ resumo_ia: resumo }).eq("id", lei_id);
@@ -157,7 +169,7 @@ Sempre contextualize o que é a Lei Orgânica para ajudar o cidadão a entender 
   } catch (error) {
     console.error("Summarize lei orgânica error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Erro interno" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

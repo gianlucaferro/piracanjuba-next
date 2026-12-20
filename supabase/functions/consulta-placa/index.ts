@@ -1,6 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { reservarGasto } from "../_shared/orcamento-ia.ts";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { dadosVeiculoDaPlaca, melhorFipeDaPlaca } from "../_shared/placa-veiculo.ts";
+
+// Valor de referência para o teto diário. O preço real por consulta depende do plano contratado.
+const USD_POR_CONSULTA = 0.05;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,7 +19,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { placa } = await req.json();
+    const { placa } = await readAdminActionBody(req, 1_024);
 
     if (!placa || typeof placa !== "string") {
       return new Response(
@@ -44,6 +49,13 @@ Deno.serve(async (req) => {
       return new Response(
         JSON.stringify({ not_configured: true }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (!await reservarGasto({ provedor: "placas", fn: "consulta-placa", usd: USD_POR_CONSULTA })) {
+      return new Response(
+        JSON.stringify({ error: "O limite de consultas por placa de hoje foi atingido. Preencha manualmente." }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -86,10 +98,10 @@ Deno.serve(async (req) => {
       JSON.stringify(fipe ? { veiculo, fipe } : { veiculo }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (e: any) {
+  } catch (e) {
     console.error("consulta-placa error:", e);
     return new Response(
-      JSON.stringify({ error: e.message || "Erro interno" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

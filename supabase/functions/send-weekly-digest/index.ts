@@ -1,5 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
+
+// O cadastro de inscritos é público: o teto limita o estrago de uma lista inflada.
+const MAX_ENVIOS = 200;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,6 +15,8 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
   const EMAIL_FROM = Deno.env.get("EMAIL_FROM") ?? "Piracanjuba.AI <contato@piracanjuba.ai>";
@@ -184,7 +190,8 @@ serve(async (req) => {
     const { data: subscribers, error: subError } = await supabase
       .from("subscriptions")
       .select("id, email")
-      .eq("is_paused", false);
+      .eq("is_paused", false)
+      .order("created_at");
 
     if (subError) throw subError;
 
@@ -195,12 +202,22 @@ serve(async (req) => {
       });
     }
 
-    console.log(`Sending digest to ${subscribers.length} subscriber(s)...`);
+    // Um envio por inscrito por semana, mesmo que a função seja chamada de novo.
+    const { data: recentes, error: logError } = await supabase
+      .from("email_digest_log")
+      .select("subscription_id")
+      .eq("status", "sent")
+      .gte("sent_at", new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString());
+    if (logError) throw logError;
+    const jaReceberam = new Set((recentes ?? []).map((linha) => linha.subscription_id));
+    const pendentes = subscribers.filter((sub) => !jaReceberam.has(sub.id)).slice(0, MAX_ENVIOS);
+
+    console.log(`Enviando o resumo a ${pendentes.length} de ${subscribers.length} inscrito(s)`);
 
     let sentCount = 0;
     let errorCount = 0;
 
-    for (const sub of subscribers) {
+    for (const sub of pendentes) {
       try {
         const res = await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -219,7 +236,7 @@ serve(async (req) => {
         const resData = await res.json();
 
         if (!res.ok) {
-          console.error(`Failed to send to ${sub.email}:`, resData);
+          console.error(`Falha no envio ao inscrito ${sub.id}: HTTP ${res.status}`);
           errorCount++;
           await supabase.from("email_digest_log").insert({
             subscription_id: sub.id,
@@ -238,7 +255,7 @@ serve(async (req) => {
           });
         }
       } catch (err) {
-        console.error(`Error sending to ${sub.email}:`, err);
+        console.error(`Erro no envio ao inscrito ${sub.id}:`, err instanceof Error ? err.name : "erro");
         errorCount++;
       }
     }

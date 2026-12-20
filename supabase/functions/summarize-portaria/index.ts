@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +17,7 @@ Deno.serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
-    const { portaria_id } = await req.json();
+    const { portaria_id } = await readAdminActionBody(req, 2_048);
     if (!portaria_id) throw new Error("portaria_id required");
 
     const { data: portaria, error } = await supabase
@@ -102,7 +103,7 @@ Escreva um resumo de 2-3 frases em linguagem simples, explicando o impacto prát
   } catch (error) {
     console.error("Error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Erro interno" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

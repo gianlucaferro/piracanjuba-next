@@ -3,6 +3,8 @@
 // Chat: usa endpoint OpenAI-compat (https://generativelanguage.googleapis.com/v1beta/openai/).
 // Áudio: usa generateContent nativo com inline_data (Whisper não existe no Gemini).
 
+import { fetchOpenRouter } from "./orcamento-ia.ts";
+
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 const OPENAI_COMPAT_URL = `${GEMINI_BASE_URL}/openai/chat/completions`;
 
@@ -91,41 +93,28 @@ export async function geminiChat(options: GeminiChatOptions): Promise<Response> 
 // O chatbot foi migrado do Gemini direto porque a key do Gemini é free-tier e satura (429).
 // TRAVA DE CUSTO DA RESERVA: modelo único mais barato + provider.allow_fallbacks:false, para NUNCA
 // escalar para um modelo/provider mais caro. Não aceita modelo por parâmetro de propósito.
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-export const OPENROUTER_MODEL = "google/gemini-2.5-flash-lite";
+export { OPENROUTER_MODEL } from "./orcamento-ia.ts";
 
 export function hasOpenRouter(): boolean {
   return !!Deno.env.get("OPENROUTER_API_KEY");
 }
 
 interface OpenRouterOptions {
+  /** Nome da função, para o teto e o registro de gasto. */
+  fn: string;
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
   stream?: boolean;
 }
 
-export async function openrouterChat(options: OpenRouterOptions): Promise<Response> {
-  const key = Deno.env.get("OPENROUTER_API_KEY");
-  if (!key) throw new GeminiAuthError();
-  const body = {
-    model: OPENROUTER_MODEL,
-    messages: options.messages,
-    provider: { allow_fallbacks: false }, // trava de custo: não escala para modelo/provider mais caro
-    ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
-    ...(options.maxTokens !== undefined ? { max_tokens: options.maxTokens } : {}),
-    ...(options.stream ? { stream: true } : {}),
-  };
-  return await fetch(OPENROUTER_URL, {
-    signal: AbortSignal.timeout(60_000),
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "https://piracanjuba.ai",
-      "X-Title": "Piracanjuba.ai",
-    },
-    body: JSON.stringify(body),
+export async function openrouterChat({ fn, messages, temperature, maxTokens, stream }: OpenRouterOptions): Promise<Response> {
+  if (!hasOpenRouter()) throw new GeminiAuthError();
+  return await fetchOpenRouter(fn, {
+    messages,
+    ...(temperature !== undefined ? { temperature } : {}),
+    ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
+    ...(stream ? { stream: true } : {}),
   });
 }
 
@@ -168,6 +157,7 @@ export async function geminiTranscribeAudio({
 
   const response = await fetch(url, {
     method: "POST",
+    signal: AbortSignal.timeout(45_000),
     headers: {
       "Content-Type": "application/json",
       "x-goog-api-key": apiKey,
@@ -181,6 +171,7 @@ export async function geminiTranscribeAudio({
           ],
         },
       ],
+      generationConfig: { maxOutputTokens: 2_000 },
     }),
   });
 

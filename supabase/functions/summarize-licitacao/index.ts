@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,7 +14,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { licitacao_id } = await req.json();
+    const { licitacao_id } = await readAdminActionBody(req, 2_048);
     if (!licitacao_id) {
       return new Response(JSON.stringify({ error: "licitacao_id é obrigatório" }), {
         status: 400,
@@ -98,6 +99,7 @@ Responda em português, de forma objetiva, em no máximo 4 frases. Não invente 
       },
       body: JSON.stringify({
         model: "gemini-2.5-flash",
+        max_tokens: 4_096,
         messages: [
           { role: "system", content: "Você é um especialista em transparência pública municipal." },
           { role: "user", content: prompt },
@@ -144,7 +146,7 @@ Responda em português, de forma objetiva, em no máximo 4 frases. Não invente 
     });
   } catch (e) {
     console.error("summarize-licitacao error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), {
+    return new Response(JSON.stringify({ error: "Erro interno" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

@@ -3,6 +3,7 @@ import { hasCronOrServiceRoleAuth } from "../_shared/service-role-auth.ts";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
 import { aiGuard } from "../_shared/ratelimit.ts";
 import { CLAUDE_MODEL, claudeText, hasClaude } from "../_shared/claude.ts";
+import { fetchOpenRouter, OPENROUTER_MODEL } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -95,11 +96,6 @@ Deno.serve(async (req) => {
     // delay curto) e, sem OPENROUTER_API_KEY, Gemini. body.provider="gemini" força o free tier.
     const useClaude = body?.provider !== "gemini" && hasClaude();
     const useOR = body?.provider !== "gemini" && Deno.env.get("OPENROUTER_API_KEY");
-    const aiUrl = useOR
-      ? "https://openrouter.ai/api/v1/chat/completions"
-      : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-    const aiKey = useOR ? Deno.env.get("OPENROUTER_API_KEY")! : lovableKey;
-    const aiModel = useOR ? "google/gemini-2.5-flash-lite" : "gemini-2.5-flash";
     const reservaDelayMs = useOR ? 300 : 4500; // o Gemini gratuito aceita ~13 pedidos por minuto
 
     // 1. Fetch contracts that haven't been analyzed yet (or all if force)
@@ -258,40 +254,36 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
           break;
         }
         const claude = useClaude
-          ? await claudeText({ fn: "analyze-contrato-risco", prompt, schema: RISCO_SCHEMA, effort: "medium", timeoutMs: 25_000 })
+          ? await claudeText({ fn: "analyze-contrato-risco", prompt, schema: RISCO_SCHEMA, effort: "medium", timeoutMs: 25_000, rotina: true })
           : null;
         let classificacao = claude;
         if (!classificacao) {
-          const aiResponse = await fetch(aiUrl, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${aiKey}`,
-              "Content-Type": "application/json",
-              ...(useOR ? { "HTTP-Referer": "https://piracanjuba.ai", "X-Title": "Piracanjuba.ai" } : {}),
-            },
-            body: JSON.stringify({
-              model: aiModel,
-              max_tokens: 4_096,
-              messages: [
-                { role: "system", content: "Você é um analista de contratos públicos. Responda sempre usando a função fornecida." },
-                { role: "user", content: prompt },
-              ],
-              tools: [
-                {
-                  type: "function",
-                  function: {
-                    name: "classificar_risco",
-                    description: "Classifica o risco de irregularidade de um contrato público.",
-                    parameters: RISCO_SCHEMA,
-                  },
+          const pedido = {
+            max_tokens: 4_096,
+            messages: [
+              { role: "system", content: "Você é um analista de contratos públicos. Responda sempre usando a função fornecida." },
+              { role: "user", content: prompt },
+            ],
+            tools: [
+              {
+                type: "function",
+                function: {
+                  name: "classificar_risco",
+                  description: "Classifica o risco de irregularidade de um contrato público.",
+                  parameters: RISCO_SCHEMA,
                 },
-              ],
-              tool_choice: { type: "function", function: { name: "classificar_risco" } },
-              // Trava de custo: no OpenRouter, nao cai pra outro provider/modelo mais caro.
-              ...(useOR ? { provider: { allow_fallbacks: false } } : {}),
-            }),
-            signal: AbortSignal.timeout(60_000),
-          });
+              },
+            ],
+            tool_choice: { type: "function", function: { name: "classificar_risco" } },
+          };
+          const aiResponse = useOR
+            ? await fetchOpenRouter("analyze-contrato-risco", pedido, { rotina: true })
+            : await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+              method: "POST",
+              headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ ...pedido, model: "gemini-2.5-flash" }),
+              signal: AbortSignal.timeout(60_000),
+            });
 
           if (!aiResponse.ok) {
             const errText = await aiResponse.text();
@@ -333,7 +325,7 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
             risco_alto: riscoAlto,
             score: result.score || 0,
             fatores: result.fatores || [],
-            modelo_versao: claude ? CLAUDE_MODEL : aiModel,
+            modelo_versao: claude ? CLAUDE_MODEL : (useOR ? OPENROUTER_MODEL : "gemini-2.5-flash"),
             analisado_em: new Date().toISOString(),
           }, { onConflict: "orgao,contrato_numero,contrato_vigencia_inicio,contrato_empresa" });
 

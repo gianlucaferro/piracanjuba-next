@@ -49,8 +49,7 @@ export default function ResolucoesTab() {
   );
 
   const handleClick = (r: Resolucao) => {
-    const conteudo = `- Número: ${r.numero || "não informado"}\n- Ano: ${r.ano}\n- Data: ${r.data_publicacao || "não informada"}\n- Descrição: ${r.descricao || "não informada"}`;
-    requestSummary(r.id, "Resolução da Câmara", conteudo, `Resolução ${extractNumero(r.numero)}`);
+    requestSummary("ato_camara", r.id, `Resolução ${extractNumero(r.numero)}`);
   };
 
   const handleExportCSV = () => {

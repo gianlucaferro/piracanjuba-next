@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,7 +12,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { secretaria_id } = await req.json();
+    const { secretaria_id } = await readAdminActionBody(req, 2_048);
     if (!secretaria_id) {
       return new Response(JSON.stringify({ error: "secretaria_id é obrigatório" }), {
         status: 400,
@@ -86,6 +87,7 @@ Responda em português, de forma clara e objetiva. Não invente dados.`;
       },
       body: JSON.stringify({
         model: "gemini-2.5-flash",
+        max_tokens: 4_096,
         messages: [
           { role: "system", content: "Você é um assistente de transparência pública. Seja conciso e informativo." },
           { role: "user", content: prompt },
@@ -128,7 +130,7 @@ Responda em português, de forma clara e objetiva. Não invente dados.`;
   } catch (error) {
     console.error("Erro:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Erro desconhecido" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

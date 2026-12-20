@@ -6,13 +6,20 @@ const KEY = "ANTHROPIC_API_KEY_VIAGGI";
 
 type Call = { url: string; body: Record<string, unknown> };
 
-function fakeFetch(respond: (signal?: AbortSignal) => Response | Promise<Response>) {
+/** `calls` são os pedidos à Claude; `gasto`, os pedidos ao teto de gasto no banco. */
+function fakeFetch(respond: (signal?: AbortSignal) => Response | Promise<Response>, permitido = true) {
   const calls: Call[] = [];
+  const gasto: Call[] = [];
   const impl = (async (input: string | URL | Request, init?: RequestInit) => {
-    calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+    const call = { url: String(input), body: JSON.parse(String(init?.body)) };
+    if (call.url.includes("/rest/v1/rpc/")) {
+      gasto.push(call);
+      return Response.json({ permitido, dia: "2026-12-19", alertar: false });
+    }
+    calls.push(call);
     return await respond(init?.signal ?? undefined);
   }) as typeof fetch;
-  return { calls, impl };
+  return { calls, gasto, impl };
 }
 
 /** A CI roda sem permissão de ambiente: as variáveis são simuladas, nunca lidas de verdade. */
@@ -93,6 +100,63 @@ for (
     }));
 }
 
+Deno.test("gasto: sem reserva no teto, a Claude não é chamada", () =>
+  withKey(async () => {
+    const { calls, gasto, impl } = fakeFetch(() => message("x"), false);
+    assertEquals(await claudeText({ fn: "teste", prompt: "oi", fetchImpl: impl }), null);
+    assertEquals(await claudeChatStream({ messages: question, fetchImpl: impl }), null);
+    assertEquals([calls.length, gasto.length], [0, 2]);
+  }));
+
+Deno.test("gasto: texto acima do limite não reserva nem chama", () =>
+  withKey(async () => {
+    const { calls, gasto, impl } = fakeFetch(() => message("x"));
+    const grande = "a".repeat(200_001);
+    assertEquals(await claudeText({ fn: "teste", prompt: grande, fetchImpl: impl }), null);
+    assertEquals(await claudeChatStream({ messages: [{ role: "system", content: grande }, { role: "user", content: "oi" }], fetchImpl: impl }), null);
+    assertEquals([calls.length, gasto.length], [0, 0]);
+  }));
+
+Deno.test("gasto: a reserva cobre a resposta inteira e o acerto usa os tokens reais", () =>
+  withKey(async () => {
+    const { gasto, impl } = fakeFetch(() => message("ok"));
+    await claudeText({ fn: "resumo", prompt: "oi", fetchImpl: impl });
+    const [reserva, acerto] = gasto.map((call) => call.body);
+    assertEquals([reserva.p_escopo, reserva.p_funcao], ["anthropic:publico", "resumo"]);
+    assert(Number(reserva.p_usd) >= 8_000 * 10 / 1e6);
+    assertEquals(acerto.p_reservado, reserva.p_usd);
+    assertEquals(Number(acerto.p_real).toFixed(8), (10 * 2 / 1e6 + 5 * 10 / 1e6).toFixed(8));
+  }));
+
+Deno.test("gasto: cada página do PDF e dos exemplos entra na reserva", () =>
+  withKey(async () => {
+    const { gasto, impl } = fakeFetch(() => message("ok"));
+    const umaPagina = "QQ==";
+    await claudeText({ fn: "t", prompt: "oi", fetchImpl: impl });
+    await claudeText({ fn: "t", prompt: "oi", pdfBase64: umaPagina, paginas: 40, fetchImpl: impl });
+    await claudeText({ fn: "t", prompt: "oi", pdfBase64: "Q".repeat(400_000), exemplos: [{ pdfBase64: umaPagina, resposta: "" }], fetchImpl: impl });
+    const [semPdf, quarenta, estimado] = gasto.filter((call) => call.url.endsWith("reservar")).map((call) => Number(call.body.p_usd));
+    assert(quarenta - semPdf >= 40 * 3_000 * 2 / 1e6);
+    assert(estimado - semPdf >= 7 * 3_000 * 2 / 1e6);
+  }));
+
+Deno.test("gasto: rotina usa o próprio teto", () =>
+  withKey(async () => {
+    const { gasto, impl } = fakeFetch(() => message("ok"));
+    await claudeText({ fn: "sync", prompt: "oi", rotina: true, fetchImpl: impl });
+    assertEquals(gasto[0].body.p_escopo, "anthropic:rotina");
+  }));
+
+Deno.test("gasto: erro HTTP devolve a reserva; prazo estourado mantém, porque pode ter sido cobrado", () =>
+  withKey(async () => {
+    const erro = fakeFetch(() => Response.json({ type: "error", error: { type: "overloaded_error", message: "x" } }, { status: 529 }));
+    await claudeText({ fn: "t", prompt: "oi", fetchImpl: erro.impl });
+    assertEquals(erro.gasto[1].body.p_real, 0);
+    const prazo = fakeFetch((signal) => new Promise((_, reject) => signal?.addEventListener("abort", () => reject(new DOMException("abortado", "AbortError")))));
+    await claudeText({ fn: "t", prompt: "oi", timeoutMs: 20, fetchImpl: prazo.impl });
+    assertEquals(prazo.gasto.length, 1);
+  }));
+
 const question = [
   { role: "system" as const, content: "Regras" },
   { role: "assistant" as const, content: "resposta antiga" },
@@ -109,6 +173,15 @@ Deno.test("chat: traduz o stream para o formato que a página lê", () =>
     assertEquals(data.map((line) => JSON.parse(line).choices[0].delta.content), ["Olá", ", mundo"]);
     assert(String(calls[0].body.system).startsWith("Regras"));
     assertEquals(calls[0].body.messages, [{ role: "user", content: "pergunta" }]);
+  }));
+
+Deno.test("chat: acerta o gasto com os tokens do fim do stream", () =>
+  withKey(async () => {
+    const { gasto, impl } = fakeFetch(() => sse(start, word("Olá"), stop("end_turn"), { type: "message_stop" }));
+    await new Response(await claudeChatStream({ messages: question, fetchImpl: impl })).text();
+    assertEquals(gasto.length, 2);
+    assertEquals(gasto[0].body.p_funcao, "chatbot");
+    assertEquals(Number(gasto[1].body.p_real).toFixed(8), (1 * 2 / 1e6 + 2 * 10 / 1e6).toFixed(8));
   }));
 
 Deno.test("chat: recusa antes da primeira palavra devolve null para a reserva responder", () =>

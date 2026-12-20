@@ -80,11 +80,25 @@ Bloqueios remanescentes Lovable nas 62: `auth-email-hook` (3 imports `@lovable.d
 ## Deploy
 
 ```bash
-# Após configurar GEMINI_API_KEY no Supabase:
-cd piracanjuba-next
-supabase link --project-ref oinweocqcptwxqsztlcl
-supabase functions deploy --no-verify-jwt   # (sem JWT mantém compatibilidade com chamadas atuais)
+supabase functions deploy <nome-da-função> --project-ref oinweocqcptwxqsztlcl
 ```
+
+Publicar uma função por vez, sem `--no-verify-jwt`: quem decide isso é o `supabase/config.toml`.
+
+## Quem pode chamar e quanto pode gastar
+
+A chave anon vai no JavaScript do site, então qualquer pessoa a tem. `verify_jwt` não protege nada sozinho.
+
+- **Rotina ou coleta:** `exigirRotina(req, corsHeaders)` de `_shared/service-role-auth.ts` na primeira linha do
+  handler. O cron manda o segredo pelos helpers `invoke_edge_function_secure` (lista própria) e
+  `invoke_edge_function` (só as rotinas da lista da migration `20261219230100`).
+- **Função pública com custo:** recebe só o id do registro, nunca texto, URL ou valor para o prompt. O corpo é lido
+  com `readAdminActionBody`/`readLimitedBody`, e o `aiGuard` vem antes de qualquer download ou geração.
+- **IA paga:** só por `_shared/claude.ts` (Anthropic) ou `fetchOpenRouter` de `_shared/orcamento-ia.ts`. Os dois
+  reservam o gasto em dólar antes da chamada e param no teto do dia ou do mês, que fica em `ai_gasto_tetos`.
+  O consumo fica em `ai_gasto_diario`.
+
+O teste `tests/funcoes-protegidas.test.ts` cobra essas regras e falha quando aparece função nova sem dono.
 
 ## Rollback
 

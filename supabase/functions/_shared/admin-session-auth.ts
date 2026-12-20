@@ -2,11 +2,8 @@ export const MAX_ADMIN_ACTION_BYTES = 1_048_576;
 
 export class AdminBodyTooLargeError extends Error {}
 
-/** Limite aplicado ao fluxo real antes de JSON.parse, sem confiar no header. */
-export async function readAdminActionBody(
-  req: Request,
-  maxBytes = MAX_ADMIN_ACTION_BYTES,
-): Promise<Record<string, unknown>> {
+/** Corpo em bytes, de um pedido ou de uma resposta. Para de ler no teto, sem confiar no tamanho declarado. */
+export async function readLimitedBody(req: Pick<Request, "headers" | "body">, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
   const statedLength = Number(req.headers.get("content-length"));
   if (Number.isFinite(statedLength) && statedLength > maxBytes) {
     throw new AdminBodyTooLargeError("Corpo excede o limite permitido");
@@ -36,6 +33,15 @@ export async function readAdminActionBody(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  return bytes;
+}
+
+/** Limite aplicado ao fluxo real antes de JSON.parse, sem confiar no header. */
+export async function readAdminActionBody(
+  req: Request,
+  maxBytes = MAX_ADMIN_ACTION_BYTES,
+): Promise<Record<string, unknown>> {
+  const bytes = await readLimitedBody(req, maxBytes);
   const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   const body: unknown = text.trim() ? JSON.parse(text) : {};
   if (!body || typeof body !== "object" || Array.isArray(body)) {

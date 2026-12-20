@@ -1,5 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { readAdminActionBody, readLimitedBody } from "../_shared/admin-session-auth.ts";
+
+// A página oficial é um texto curto; nada acima disto interessa ao resumo.
+const MAX_PAGINA = 2 * 1024 * 1024;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,9 +14,10 @@ const corsHeaders = {
 async function scrapePageContent(url: string): Promise<string> {
   const resp = await fetch(url, {
     headers: { "User-Agent": "seuvereador.ai/1.0 (transparencia legislativa)" },
+    signal: AbortSignal.timeout(20_000),
   });
   if (!resp.ok) throw new Error(`Failed to fetch page: ${resp.status}`);
-  const html = await resp.text();
+  const html = new TextDecoder().decode(await readLimitedBody(resp, MAX_PAGINA));
 
   // Extract main content - try to get the article/post content
   const contentMatch = html.match(
@@ -61,7 +66,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { atuacao_id } = await req.json();
+    const { atuacao_id } = await readAdminActionBody(req, 2_048);
     if (!atuacao_id) {
       return new Response(
         JSON.stringify({ error: "atuacao_id is required" }),
@@ -95,6 +100,10 @@ Deno.serve(async (req) => {
       );
     }
 
+    // O limite vem antes do download: pedido recusado não baixa nada.
+    const _g = await aiGuard(supabase, req, "summarize-atuacao");
+    if (!_g.allowed) return guardBlockedResponse(_g);
+
     // Scrape the source page
     let pageContent = "";
     try {
@@ -116,11 +125,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    const _g = await aiGuard(supabase, req, "summarize-atuacao");
-
-    if (!_g.allowed) return guardBlockedResponse(_g);
-
-
     const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
       method: "POST",
       headers: {
@@ -129,6 +133,7 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         model: "gemini-2.5-flash",
+        max_tokens: 4_096,
         messages: [
           {
             role: "system",
@@ -173,7 +178,14 @@ Se não houver informação suficiente, explique o que é possível entender a p
     }
 
     const aiData = await aiResponse.json();
-    const resumo = aiData.choices?.[0]?.message?.content || "Não foi possível gerar um resumo.";
+    const resumo = aiData.choices?.[0]?.message?.content?.trim();
+    // Falha não fica guardada como se fosse o resumo.
+    if (!resumo) {
+      return new Response(
+        JSON.stringify({ error: "Não foi possível gerar o resumo agora." }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     // Cache the summary
     await supabase
@@ -188,7 +200,7 @@ Se não houver informação suficiente, explique o que é possível entender a p
   } catch (error) {
     console.error("Summarize error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Erro interno" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

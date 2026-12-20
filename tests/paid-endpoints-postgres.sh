@@ -36,4 +36,23 @@ run_sql -c "SELECT public.fixture_assert(total=4000,'reaplicação preserva cons
 run_sql -c "DROP FUNCTION public.invoke_enrich_cnpj(text,integer);"
 run_sql < "$root/supabase/migrations/20261104010000_protect_paid_admin_endpoints.sql"
 run_sql -c "SELECT public.fixture_assert(to_regprocedure('public.invoke_enrich_cnpj(text,integer)') IS NULL,'migration aceita função opcional ausente');"
-printf 'PostgreSQL: ACLs, wrappers, quotas, função opcional e 8 reservas concorrentes aprovados.\n'
+# Teto de gasto em dólar: regras, depois oito reservas disputando o último espaço.
+teto="$root/supabase/migrations/20261219230000_ai_teto_de_gasto.sql"
+run_sql < "$teto"
+run_sql < "$root/tests/sql/ai-teto-gasto-assertions.sql"
+pids=()
+for slot in {1..8}; do
+  run_sql -tAc "select (public.ai_gasto_reservar('anthropic:publico','paralelo-$slot',0.1)->>'permitido')::boolean" > "$results/gasto-$slot.txt" &
+  pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+[ "$(cat "$results"/gasto-*.txt | grep -c '^t$')" = 1 ]
+run_sql < "$teto"
+run_sql -c "SELECT public.fixture_assert(usd_dia=0.1,'reaplicar não apaga o teto escolhido') FROM public.ai_gasto_tetos WHERE escopo='anthropic:publico';"
+run_sql < "$root/supabase/rollbacks/20261219230000_ai_teto_de_gasto.sql"
+run_sql -c "SELECT public.fixture_assert(to_regclass('public.ai_gasto_diario') IS NULL AND to_regprocedure('public.ai_guard(text,text)') IS NOT NULL,'volta remove só o teto');"
+run_sql < "$root/supabase/migrations/20261219230100_cron_envia_segredo.sql"
+run_sql < "$root/tests/sql/cron-segredo-assertions.sql"
+run_sql < "$root/supabase/rollbacks/20261219230100_cron_envia_segredo.sql"
+run_sql -c "SELECT public.invoke_edge_function('send-weekly-digest'); SELECT public.fixture_assert(NOT headers ? 'x-cron-secret','volta restaura o helper antigo') FROM public.fixture_requests ORDER BY id DESC LIMIT 1;"
+printf 'PostgreSQL: ACLs, wrappers, quotas, função opcional, teto de gasto, segredo do cron, voltas e reservas concorrentes aprovados.\n'

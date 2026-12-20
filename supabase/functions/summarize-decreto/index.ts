@@ -1,15 +1,15 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { claudeText } from "../_shared/claude.ts";
+import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { fetchOpenRouter } from "../_shared/orcamento-ia.ts";
+import { baixarPdfOficial, type PdfOficial } from "../_shared/pdf-oficial.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
-
-const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 
 // Modelos em ordem de preferencia. Cada um do free tier tem cota separada, entao se
 // o flash satura caimos no lite/2.0 e o resumo continua funcionando. Todos aceitam PDF.
@@ -19,75 +19,15 @@ const MODELOS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"
 // da ementa) e forca a regeneracao rica lendo o PDF.
 const RESUMO_VERSAO = "pdf2";
 
-// As URLs do Centi vem com entities HTML (&#xC7; etc). Precisam ser decodificadas
-// antes do fetch (mesmo tratamento do backfill-contrato-objeto).
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-// Baixa o PDF do Centi (precisa User-Agent de browser, senao 403) e valida que e
-// PDF de verdade (a fonte serve com content-type errado). Retorna base64 ou null.
-async function fetchPdfBase64(rawUrl: string): Promise<string | null> {
-  try {
-    const url = decodeEntities(rawUrl);
-    const origin = new URL(url).origin;
-    const resp = await fetch(url, {
-      headers: { "User-Agent": UA, Referer: origin + "/" },
-      signal: AbortSignal.timeout(20000),
-    });
-    if (!resp.ok) return null;
-    const buf = new Uint8Array(await resp.arrayBuffer());
-    if (buf.length < 100 || buf.length > 15_000_000) return null; // erro HTML ou gigante
-    const magic = new TextDecoder("latin1").decode(buf.subarray(0, 5));
-    if (!magic.startsWith("%PDF")) return null;
-    return toBase64(buf);
-  } catch (_e) {
-    return null;
-  }
-}
-
-// OpenRouter (reserva da Claude): modelo unico travado, sem fallback de
-// provider/modelo, pra nao escalar custo. Mesmo formato OpenAI-compat (texto e file).
-const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
-const OR_MODELO = "google/gemini-2.5-flash-lite";
-
+// OpenRouter (reserva da Claude), com modelo, provedor e teto de gasto travados no módulo comum.
 async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<{ resumo: string } | { erro: number }> {
-  const key = Deno.env.get("OPENROUTER_API_KEY")!;
   try {
-    const resp = await fetch(OR_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://piracanjuba.ai",
-        "X-Title": "Piracanjuba.ai",
-      },
-      body: JSON.stringify({
-        model: OR_MODELO,
-        messages: [{ role: "user", content }],
-        provider: { allow_fallbacks: false }, // trava de custo
-        ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
-        max_tokens: 700,
-        temperature: 0.3,
-      }),
-      signal: AbortSignal.timeout(45000),
-    });
+    const resp = await fetchOpenRouter("summarize-decreto", {
+      messages: [{ role: "user", content }],
+      ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
+      max_tokens: 700,
+      temperature: 0.3,
+    }, { timeoutMs: 45_000 });
     if (resp.ok) {
       const d = await resp.json();
       const txt = d?.choices?.[0]?.message?.content?.trim();
@@ -103,10 +43,11 @@ async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<
 // Resumo lendo o PDF (Claude; OpenRouter multimodal e Gemini nativo de reserva).
 async function resumirComPdf(
   apiKey: string,
-  b64: string,
+  documento: PdfOficial,
   prompt: string
 ): Promise<{ resumo: string } | { erro: number }> {
-  const claude = await claudeText({ fn: "summarize-decreto", prompt, pdfBase64: b64 });
+  const b64 = documento.base64;
+  const claude = await claudeText({ fn: "summarize-decreto", prompt, pdfBase64: b64, paginas: documento.paginas });
   if (claude) return { resumo: claude };
   if (Deno.env.get("OPENROUTER_API_KEY")) {
     return chamarOpenRouter([
@@ -207,7 +148,7 @@ Deno.serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
-    const { decreto_id } = await req.json();
+    const { decreto_id } = await readAdminActionBody(req, 1_024);
     if (!decreto_id) throw new Error("decreto_id is required");
 
     const { data: decreto, error } = await supabase
@@ -260,10 +201,10 @@ Gere um resumo em 2-3 frases simples explicando o que este decreto faz na práti
 
     let resumo = "";
     let erroQuota = 0;
-    const b64 = decreto.fonte_url ? await fetchPdfBase64(decreto.fonte_url) : null;
+    const documento = decreto.fonte_url ? await baixarPdfOficial(decreto.fonte_url) : null;
 
-    if (b64) {
-      const r = await resumirComPdf(apiKey, b64, promptPdf);
+    if (documento) {
+      const r = await resumirComPdf(apiKey, documento, promptPdf);
       if ("resumo" in r) resumo = r.resumo;
       else if (r.erro === 429 || r.erro === 402) erroQuota = r.erro; // cota: nao adianta cair pro texto
     }

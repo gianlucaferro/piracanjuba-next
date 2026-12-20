@@ -18,6 +18,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { CLAUDE_MODEL, claudeText, hasClaude } from "../_shared/claude.ts";
+import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { fetchOpenRouter, OPENROUTER_MODEL } from "../_shared/orcamento-ia.ts";
+import { baixarPdfOficial, type PdfOficial, urlOficial } from "../_shared/pdf-oficial.ts";
+import { avisoValorAtipico } from "../_shared/valor-atipico.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -142,7 +146,7 @@ async function fetchContratoDetailPage(url: string): Promise<{ details: string; 
     while ((m = linkRegex.exec(html)) !== null) {
       let pdfUrl = m[1];
       if (!pdfUrl.startsWith("http")) pdfUrl = `https://piracanjuba.centi.com.br${pdfUrl}`;
-      pdfUrls.push(pdfUrl);
+      if (urlOficial(pdfUrl)) pdfUrls.push(pdfUrl);
     }
     return { details: pairs.join("\n"), pdfUrls };
   } catch (e) {
@@ -201,6 +205,7 @@ async function chamarGemini(apiKey: string, prompt: string, model: string): Prom
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           model,
+          max_tokens: 4_096,
           messages: [
             { role: "system", content: "Você é um especialista em transparência pública municipal." },
             { role: "user", content: prompt },
@@ -244,62 +249,26 @@ async function gerarComFallback(apiKey: string, prompt: string): Promise<GeminiR
 
 // ============== OPENROUTER (reserva da Claude: multimodal PDF, modelo barato travado) ==============
 
-const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
-const OR_MODELO = "google/gemini-2.5-flash-lite"; // unico, travado (sem fallback de modelo, sem auto-router)
-
-function uint8ToBase64(bytes: Uint8Array): string {
-  let bin = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  return btoa(bin);
-}
-
-/** Baixa o PDF e devolve base64 (null se falhar ou nao for PDF). */
-async function baixarPdfBase64(url: string): Promise<string | null> {
+async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<GeminiResult> {
   try {
-    const resp = await fetchWithTimeout(url, { headers: { "User-Agent": UA }, redirect: "follow" }, TIMEOUT_PDF_DOWNLOAD);
-    if (!resp.ok) return null;
-    const buf = new Uint8Array(await resp.arrayBuffer());
-    if (buf.length < 100 || buf.length > 15_000_000) return null;
-    if (!new TextDecoder("latin1").decode(buf.subarray(0, 5)).startsWith("%PDF")) return null;
-    return uint8ToBase64(buf);
-  } catch (_e) {
-    return null;
-  }
-}
-
-async function chamarOpenRouter(orKey: string, content: unknown, multimodal: boolean): Promise<GeminiResult> {
-  try {
-    const resp = await fetchWithTimeout(OR_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${orKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://piracanjuba.ai",
-        "X-Title": "Piracanjuba.ai",
-      },
-      body: JSON.stringify({
-        model: OR_MODELO,
-        messages: [{ role: "user", content }],
-        // Trava de custo: modelo unico fixo + nao deixa cair pra outro provider/modelo.
-        provider: { allow_fallbacks: false },
-        ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
-      }),
-    }, TIMEOUT_GEMINI);
-    if (resp.status === 429) return { ok: false, errorCode: "quota", modeloTentado: OR_MODELO };
-    if (resp.status === 402) return { ok: false, errorCode: "credits", modeloTentado: OR_MODELO };
+    const resp = await fetchOpenRouter("summarize-contrato", {
+      messages: [{ role: "user", content }],
+      ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
+    }, { timeoutMs: TIMEOUT_GEMINI });
+    if (resp.status === 429) return { ok: false, errorCode: "quota", modeloTentado: OPENROUTER_MODEL };
+    if (resp.status === 402) return { ok: false, errorCode: "credits", modeloTentado: OPENROUTER_MODEL };
     if (!resp.ok) {
       console.error(`OpenRouter ${resp.status}:`, (await resp.text()).slice(0, 300));
-      return { ok: false, errorCode: "api_error", modeloTentado: OR_MODELO };
+      return { ok: false, errorCode: "api_error", modeloTentado: OPENROUTER_MODEL };
     }
     const data = await resp.json();
     const resumo = data?.choices?.[0]?.message?.content;
-    if (!resumo) return { ok: false, errorCode: "api_error", modeloTentado: OR_MODELO };
-    return { ok: true, resumo: String(resumo).trim(), modelo: OR_MODELO };
+    if (!resumo) return { ok: false, errorCode: "api_error", modeloTentado: OPENROUTER_MODEL };
+    return { ok: true, resumo: String(resumo).trim(), modelo: OPENROUTER_MODEL };
   } catch (e) {
     const msg = (e as Error).message || "";
-    if (msg.includes("abort")) return { ok: false, errorCode: "timeout", modeloTentado: OR_MODELO };
-    return { ok: false, errorCode: "api_error", modeloTentado: OR_MODELO };
+    if (msg.includes("abort")) return { ok: false, errorCode: "timeout", modeloTentado: OPENROUTER_MODEL };
+    return { ok: false, errorCode: "api_error", modeloTentado: OPENROUTER_MODEL };
   }
 }
 
@@ -309,8 +278,19 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { contrato_id, is_outlier, outlier_context, force_refresh } = await req.json();
-    if (!contrato_id) {
+    // Só o id do contrato vem do cliente. Texto e "gerar de novo" saíram em 2026-12-19: eram um
+    // caminho aberto para gastar IA e para gravar texto de terceiro no resumo público.
+    let corpo: Record<string, unknown>;
+    try {
+      corpo = await readAdminActionBody(req, 2_048);
+    } catch (error) {
+      return new Response(JSON.stringify({ error: "Pedido inválido." }), {
+        status: error instanceof AdminBodyTooLargeError ? 413 : 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const contrato_id = typeof corpo.contrato_id === "string" ? corpo.contrato_id : "";
+    if (!/^[0-9a-f-]{36}$/.test(contrato_id) || contrato_id.length !== 36) {
       return new Response(JSON.stringify({ error: "contrato_id é obrigatório" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -342,28 +322,27 @@ Deno.serve(async (req) => {
       vigencia: [contrato.vigencia_inicio, contrato.vigencia_fim],
       empresa: contrato.empresa,
       status: contrato.status,
-      is_outlier: !!is_outlier,
+      // Fixo em false: preserva os resumos em cache feitos sem texto do cliente e refaz os que tiveram.
+      is_outlier: false,
       v: PROMPT_VERSAO,
     });
     const ctxHash = await hashContexto(contextoBase);
 
-    if (!force_refresh) {
-      const { data: cached } = await supabase
-        .from("contrato_resumo_ia")
-        .select("resumo, modelo, gerado_em, contexto_hash")
-        .eq("contrato_id", contrato_id)
-        .maybeSingle();
-      if (cached && cached.contexto_hash === ctxHash) {
-        return new Response(
-          JSON.stringify({
-            resumo: cached.resumo,
-            cached: true,
-            modelo: cached.modelo,
-            gerado_em: cached.gerado_em,
-          }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-        );
-      }
+    const { data: cached } = await supabase
+      .from("contrato_resumo_ia")
+      .select("resumo, modelo, gerado_em, contexto_hash")
+      .eq("contrato_id", contrato_id)
+      .maybeSingle();
+    if (cached && cached.contexto_hash === ctxHash) {
+      return new Response(
+        JSON.stringify({
+          resumo: cached.resumo,
+          cached: true,
+          modelo: cached.modelo,
+          gerado_em: cached.gerado_em,
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
@@ -375,10 +354,14 @@ Deno.serve(async (req) => {
       );
     }
 
+    // ===== GUARD: limite por IP e por dia, antes de baixar qualquer coisa do portal =====
+    const _guard = await aiGuard(supabase, req, "summarize-contrato");
+    if (!_guard.allowed) return guardBlockedResponse(_guard);
+
     // ===== 2) BEST-EFFORT FETCH CONTEXTO EXTERNO =====
     let portalDetails = "";
     let pdfText: string | null = null;
-    let pdfBase64: string | null = null;
+    let pdf: PdfOficial | null = null;
     let pdfUrls: string[] = [];
     if (contrato.fonte_url && String(contrato.fonte_url).includes("centi.com.br/contratos/contrato/")) {
       const pagina = await fetchContratoDetailPage(contrato.fonte_url);
@@ -387,8 +370,8 @@ Deno.serve(async (req) => {
       if (pdfUrls.length > 0) {
         // Com Claude ou OpenRouter, manda o PDF inteiro pro modelo (le o teor real, ate escaneado).
         // Sem eles, cai no extrator de texto simples (so PDF nativo).
-        if (hasClaude() || OPENROUTER_API_KEY) pdfBase64 = await baixarPdfBase64(pdfUrls[0]);
-        if (!pdfBase64) pdfText = await fetchAndExtractPdf(pdfUrls);
+        if (hasClaude() || OPENROUTER_API_KEY) pdf = await baixarPdfOficial(pdfUrls[0]);
+        if (!pdf) pdfText = await fetchAndExtractPdf(pdfUrls);
       }
     }
 
@@ -432,15 +415,20 @@ Inclua no resumo uma seção "📋 Aditivos" com o total e o valor consolidado.`
     const trechoPdf = (texto: string) => `\n\nTexto extraído do PDF oficial:\n"""${texto}"""`;
     const avisoAnexo = `\n\nO PDF oficial assinado do contrato está ANEXADO a esta mensagem. Leia-o e baseie o resumo no teor real do documento (objeto detalhado, condições, prazos).`;
     if (pdfText) extra += trechoPdf(pdfText);
-    if (pdfBase64) extra += avisoAnexo;
+    if (pdf) extra += avisoAnexo;
 
+    // Mediana: o contrato do meio na ordem de valor, sem trazer a tabela inteira.
+    const comValor = () => supabase.from("contratos").select("valor", { count: "exact" }).gt("valor", 0);
+    const { count: totalContratos } = await comValor().limit(1);
+    const { data: doMeio } = await comValor().order("valor").range(Math.floor((totalContratos ?? 0) / 2), Math.floor((totalContratos ?? 0) / 2));
+    const valorAtipico = avisoValorAtipico(contrato.valor, doMeio?.[0]?.valor, totalContratos ?? 0);
     let outlierSection = "";
-    if (is_outlier && outlier_context) {
-      outlierSection = `\n\n⚠️ VALOR ATÍPICO: ${outlier_context}
+    if (valorAtipico) {
+      outlierSection = `\n\n⚠️ VALOR ATÍPICO: ${valorAtipico}
 Inclua seção "📊 Análise de valor" objetiva, sem acusação, considerando complexidade/duração/escopo como possíveis justificativas legítimas.`;
     }
 
-    const hasExtras = is_outlier || aditivosSection;
+    const hasExtras = valorAtipico || aditivosSection;
     const prompt = `Você é assistente de transparência pública municipal de Piracanjuba, Goiás.
 Resuma o contrato pra um cidadão comum, explicando:
 1. Finalidade (PRIORIZE o PDF e detalhes do portal quando disponíveis)
@@ -458,27 +446,23 @@ Dados:
 
 Português objetivo, direto ao cidadão, SEM saudação/despedida e SEM markdown (nada de ** ou #). ${hasExtras ? "Use até 10 frases pra incluir as seções." : "Use no máximo 4 frases."} Não invente.`;
 
-    // ===== GUARD: rate limit por IP + circuit breaker diário (só chega aqui em cache miss/refresh) =====
-    const _guard = await aiGuard(supabase, req, "summarize-contrato");
-    if (!_guard.allowed) return guardBlockedResponse(_guard);
-
     // ===== 5) GERAR =====
     // Claude primeiro; se falhar, OpenRouter (modelo travado). Com PDF -> multimodal, le o teor
     // real do contrato (ate escaneado). Sem os dois -> Gemini free (extrator de texto).
     let r: GeminiResult;
-    const claude = await claudeText({ fn: "summarize-contrato", prompt, pdfBase64 });
+    const claude = await claudeText({ fn: "summarize-contrato", prompt, pdfBase64: pdf?.base64, paginas: pdf?.paginas });
     if (claude) {
       r = { ok: true, resumo: claude, modelo: CLAUDE_MODEL };
-    } else if (OPENROUTER_API_KEY && pdfBase64) {
-      r = await chamarOpenRouter(OPENROUTER_API_KEY, [
+    } else if (OPENROUTER_API_KEY && pdf) {
+      r = await chamarOpenRouter([
         { type: "text", text: prompt },
-        { type: "file", file: { filename: "contrato.pdf", file_data: "data:application/pdf;base64," + pdfBase64 } },
+        { type: "file", file: { filename: "contrato.pdf", file_data: "data:application/pdf;base64," + pdf.base64 } },
       ], true);
     } else if (OPENROUTER_API_KEY) {
-      r = await chamarOpenRouter(OPENROUTER_API_KEY, prompt, false);
+      r = await chamarOpenRouter(prompt, false);
     } else if (GEMINI_API_KEY) {
       // O Gemini recebe só texto: no lugar do aviso de anexo entra o que der para extrair do PDF.
-      const texto = pdfBase64 ? await fetchAndExtractPdf(pdfUrls) : null;
+      const texto = pdf ? await fetchAndExtractPdf(pdfUrls) : null;
       r = await gerarComFallback(GEMINI_API_KEY, prompt.replace(avisoAnexo, () => texto ? trechoPdf(texto) : ""));
     } else {
       r = { ok: false, errorCode: "api_error", modeloTentado: CLAUDE_MODEL };

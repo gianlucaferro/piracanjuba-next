@@ -1,6 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { CLAUDE_MODEL, claudeText } from "../_shared/claude.ts";
+import { fetchOpenRouter } from "../_shared/orcamento-ia.ts";
+import { baixarPdfOficial, type PdfOficial } from "../_shared/pdf-oficial.ts";
+import { type BancoLeitura, buscarRegistro, chaveCache, lerPedidoResumo } from "../_shared/resumo-registro.ts";
+import { hasCronOrServiceRoleAuth } from "../_shared/service-role-auth.ts";
+
+const FN = "summarize-generic";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,92 +15,18 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
-
 // Modelos com cota free separada por modelo: se um satura, cai no proximo. Todos leem PDF.
 const MODELOS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
 
-// Bump invalida o cache antigo (resumos pobres do parser de PDF artesanal) e forca
-// a regeneracao lendo o PDF inteiro com o Gemini multimodal.
-const RESUMO_VERSAO = "pdf2";
-
-// Hash simples (djb2) pra encurtar conteudo longo numa chave de cache estavel.
-function hashContent(input: string): string {
-  let hash = 5381;
-  for (let i = 0; i < input.length; i++) {
-    hash = ((hash << 5) + hash + input.charCodeAt(i)) >>> 0;
-  }
-  return hash.toString(36);
-}
-
-// URLs do Centi vem com entities HTML (&#xC7; etc) que precisam ser decodificadas.
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-// Baixa o PDF (User-Agent de browser obrigatorio, senao 403) e valida assinatura.
-async function fetchPdfBase64(rawUrl: string): Promise<string | null> {
+// OpenRouter (reserva da Claude), com modelo, provedor e teto de gasto travados no módulo comum.
+async function chamarOpenRouter(content: unknown, multimodal: boolean, rotina: boolean): Promise<{ resumo: string } | { erro: number }> {
   try {
-    const url = decodeEntities(rawUrl);
-    const origin = new URL(url).origin;
-    const resp = await fetch(url, {
-      headers: { "User-Agent": UA, Referer: origin + "/" },
-      signal: AbortSignal.timeout(20000),
-    });
-    if (!resp.ok) return null;
-    const buf = new Uint8Array(await resp.arrayBuffer());
-    if (buf.length < 100 || buf.length > 15_000_000) return null;
-    const magic = new TextDecoder("latin1").decode(buf.subarray(0, 5));
-    if (!magic.startsWith("%PDF")) return null;
-    return toBase64(buf);
-  } catch (_e) {
-    return null;
-  }
-}
-
-const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
-const OR_MODELO = "google/gemini-2.5-flash-lite";
-
-// OpenRouter (reserva da Claude): modelo unico travado, sem fallback de
-// provider/modelo, pra nao escalar custo. Mesmo formato OpenAI-compat (texto e file).
-async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<{ resumo: string } | { erro: number }> {
-  const key = Deno.env.get("OPENROUTER_API_KEY")!;
-  try {
-    const resp = await fetch(OR_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://piracanjuba.ai",
-        "X-Title": "Piracanjuba.ai",
-      },
-      body: JSON.stringify({
-        model: OR_MODELO,
-        messages: [{ role: "user", content }],
-        provider: { allow_fallbacks: false }, // trava de custo
-        ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
-        max_tokens: 800,
-        temperature: 0.3,
-      }),
-      signal: AbortSignal.timeout(45000),
-    });
+    const resp = await fetchOpenRouter(FN, {
+      messages: [{ role: "user", content }],
+      ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
+      max_tokens: 800,
+      temperature: 0.3,
+    }, { rotina, timeoutMs: 45_000 });
     if (resp.ok) {
       const d = await resp.json();
       const txt = d?.choices?.[0]?.message?.content?.trim();
@@ -108,16 +41,18 @@ async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<
 
 async function resumirComPdf(
   apiKey: string,
-  b64: string,
-  prompt: string
+  documento: PdfOficial,
+  prompt: string,
+  rotina: boolean,
 ): Promise<{ resumo: string; modelo?: string } | { erro: number }> {
-  const claude = await claudeText({ fn: "summarize-generic", prompt, pdfBase64: b64 });
+  const b64 = documento.base64;
+  const claude = await claudeText({ fn: FN, prompt, pdfBase64: b64, paginas: documento.paginas, rotina });
   if (claude) return { resumo: claude, modelo: CLAUDE_MODEL };
   if (Deno.env.get("OPENROUTER_API_KEY")) {
     return chamarOpenRouter([
       { type: "text", text: prompt },
       { type: "file", file: { filename: "documento.pdf", file_data: "data:application/pdf;base64," + b64 } },
-    ], true);
+    ], true, rotina);
   }
   let ultimo = 0;
   for (const model of MODELOS) {
@@ -155,12 +90,13 @@ async function resumirComPdf(
 
 async function resumirComTexto(
   apiKey: string,
-  prompt: string
+  prompt: string,
+  rotina: boolean,
 ): Promise<{ resumo: string; modelo?: string } | { erro: number }> {
-  const claude = await claudeText({ fn: "summarize-generic", prompt, timeoutMs: 20_000 });
+  const claude = await claudeText({ fn: FN, prompt, timeoutMs: 20_000, rotina });
   if (claude) return { resumo: claude, modelo: CLAUDE_MODEL };
   if (Deno.env.get("OPENROUTER_API_KEY")) {
-    return chamarOpenRouter(prompt, false);
+    return chamarOpenRouter(prompt, false, rotina);
   }
   let ultimo = 0;
   for (const model of MODELOS) {
@@ -193,44 +129,42 @@ async function resumirComTexto(
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-  const json = { ...corsHeaders, "Content-Type": "application/json" };
+  const responder = (corpo: unknown, status = 200) =>
+    new Response(JSON.stringify(corpo), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  if (req.method !== "POST") return responder({ error: "Método não permitido." }, 405);
 
   try {
-    const { tipo, conteudo, documento_url } = await req.json();
-    if (!tipo || !conteudo) {
-      return new Response(JSON.stringify({ error: "tipo e conteudo são obrigatórios" }), { status: 400, headers: json });
+    let corpo: Record<string, unknown>;
+    try {
+      corpo = await readAdminActionBody(req, 1_024);
+    } catch (error) {
+      const grande = error instanceof AdminBodyTooLargeError;
+      return responder({ error: grande ? "Pedido muito grande." : "Pedido inválido." }, grande ? 413 : 400);
     }
+    const pedido = lerPedidoResumo(corpo);
+    if (!pedido) return responder({ error: "Atualize a página e tente de novo." }, 400);
 
     const apiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!apiKey) {
-      return new Response(JSON.stringify({ error: "GEMINI_API_KEY não configurada" }), { status: 500, headers: json });
-    }
+    if (!apiKey) return responder({ error: "Serviço de IA não configurado." }, 500);
 
-    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const cacheChave = `${tipo}:${hashContent(conteudo)}:${documento_url ?? "sem"}:${RESUMO_VERSAO}`;
-    const cacheAno = new Date().getFullYear();
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
+    const registro = await buscarRegistro(sb as unknown as BancoLeitura, pedido);
+    if (!registro) return responder({ error: "Registro não encontrado." }, 404);
+    if (registro.resumoPronto) return responder({ resumo: registro.resumoPronto, cached: true });
 
-    const { data: cached } = await sb
-      .from("resumos_ia_cache")
-      .select("resumo")
-      .eq("contexto", "generic")
-      .eq("chave", cacheChave)
-      .eq("ano", cacheAno)
-      .maybeSingle();
+    const cache = { contexto: "registro", chave: await chaveCache(pedido, registro), ano: new Date().getFullYear() };
+    const { data: cached } = await sb.from("resumos_ia_cache").select("resumo").match(cache).maybeSingle();
+    if (cached?.resumo) return responder({ resumo: cached.resumo, cached: true });
 
-    if (cached?.resumo) {
-      return new Response(JSON.stringify({ resumo: cached.resumo, cached: true }), { headers: json });
-    }
-
-    const isPautaOuAta = ["Pautas das Sessões", "Atas das Sessões", "Pauta das Sessões", "Ata das Sessões"].includes(tipo);
-
+    const { tipo, conteudo } = registro;
     const promptPdf = `Você é um assistente de transparência pública municipal de Piracanjuba, GO.
 Leia o documento "${tipo}" da Câmara Municipal em anexo (PDF) e gere um resumo claro e acessível para o cidadão comum.
 ${
-  isPautaOuAta
-    ? `Destaque: data e tipo da sessão; principais assuntos/projetos discutidos ou votados; decisões e resultados de votações; destaques relevantes para a população. Máximo 6 frases.`
-    : `Explique: do que se trata o documento NA PRÁTICA (cite nomes, cargos, valores, datas e leis quando aparecerem); quem é afetado; a relevância para a população. Máximo 5 frases.`
-}
+      registro.sessao
+        ? `Destaque: data e tipo da sessão; principais assuntos/projetos discutidos ou votados; decisões e resultados de votações; destaques relevantes para a população. Máximo 6 frases.`
+        : `Explique: do que se trata o documento NA PRÁTICA (cite nomes, cargos, valores, datas e leis quando aparecerem); quem é afetado; a relevância para a população. Máximo 5 frases.`
+    }
 Use linguagem acessível, sem juridiquês. Não invente nada além do que está no documento.
 Responda em texto corrido, sem markdown, sem títulos e sem negrito.
 Metadados do registro: ${conteudo}`;
@@ -243,44 +177,45 @@ ${conteudo}
 
 Responda em português, de forma objetiva, em no máximo 4 frases. Não invente dados que não estão nos dados fornecidos.`;
 
-    // 1. Caminho rico (PDF). Se nao houver PDF acessivel, cai pro texto/metadados.
-    const _g = await aiGuard(sb, req, "summarize-generic");
-    if (!_g.allowed) return guardBlockedResponse(_g);
+    // A rotina autenticada (backfill-atos-resumos) tem teto de gasto próprio e não disputa o
+    // limite por IP com os visitantes.
+    const rotina = hasCronOrServiceRoleAuth(req, serviceKey, Deno.env.get("CRON_SECRET"));
+    if (!rotina) {
+      const guard = await aiGuard(sb, req, FN);
+      if (!guard.allowed) return guardBlockedResponse(guard);
+    }
 
+    // 1. Caminho rico (PDF). Se nao houver PDF acessivel, cai pro texto/metadados.
     let resumo = "";
     let modelo: string | undefined;
     let erroQuota = 0;
-    const b64 = documento_url ? await fetchPdfBase64(documento_url) : null;
+    const documento = registro.documentoUrl ? await baixarPdfOficial(registro.documentoUrl) : null;
 
-    if (b64) {
-      const r = await resumirComPdf(apiKey, b64, promptPdf);
+    if (documento) {
+      const r = await resumirComPdf(apiKey, documento, promptPdf, rotina);
       if ("resumo" in r) ({ resumo, modelo } = r);
       else if (r.erro === 429 || r.erro === 402) erroQuota = r.erro;
     }
 
     if (!resumo && !erroQuota) {
-      const r = await resumirComTexto(apiKey, promptTexto);
+      const r = await resumirComTexto(apiKey, promptTexto, rotina);
       if ("resumo" in r) ({ resumo, modelo } = r);
       else erroQuota = r.erro;
     }
 
     if (!resumo) {
-      const status = erroQuota === 402 ? 402 : 429;
-      const msg = status === 402 ? "Créditos de IA esgotados." : "Limite de requisições excedido. Tente novamente em instantes.";
-      return new Response(JSON.stringify({ error: msg }), { status, headers: json });
+      const semSaldo = erroQuota === 402;
+      return responder({
+        error: semSaldo
+          ? "O limite de resumos por IA foi atingido. Tente mais tarde ou consulte a fonte oficial."
+          : "Limite de requisições excedido. Tente novamente em instantes.",
+      }, semSaldo ? 402 : 429);
     }
 
-    await sb.from("resumos_ia_cache").upsert(
-      { contexto: "generic", chave: cacheChave, ano: cacheAno, resumo },
-      { onConflict: "contexto,chave,ano" }
-    );
-
-    return new Response(JSON.stringify({ resumo, modelo, cached: false }), { headers: json });
+    await sb.from("resumos_ia_cache").upsert({ ...cache, resumo }, { onConflict: "contexto,chave,ano" });
+    return responder({ resumo, modelo, cached: false });
   } catch (e) {
     console.error("summarize-generic error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), {
-      status: 500,
-      headers: json,
-    });
+    return responder({ error: "Não foi possível gerar o resumo no momento." }, 500);
   }
 });
