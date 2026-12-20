@@ -51,14 +51,14 @@ export default function EmendasClient({ emendas }: { emendas: Emenda[] }) {
       acc[nome].count += 1;
       return acc;
     }, {})
-  ).sort((a, b) => b[1].total_pago - a[1].total_pago);
+  ).sort((a, b) => b[1].total_pago - a[1].total_pago || b[1].total_empenhado - a[1].total_empenhado);
 
   return (
     <div className="space-y-8">
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <MiniStat label="Total empenhado" value={fmtBRL(totalEmpenhado)} />
         <MiniStat label="Total pago" value={fmtBRL(totalPago)} tone="green" />
-        <MiniStat label="Emendas filtradas" value={String(filtered.length)} />
+        <MiniStat label="Registros" value={String(filtered.length)} />
       </section>
 
       <section className="stat-card space-y-3">
@@ -68,12 +68,14 @@ export default function EmendasClient({ emendas }: { emendas: Emenda[] }) {
         </div>
         <div className="flex gap-1 overflow-x-auto">
           {["todos", ...anos.map(String)].map((y) => (
-            <button key={y} onClick={() => setAno(y)} className={`rounded-md border px-3 py-2 text-sm whitespace-nowrap ${ano === y ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
+            <button key={y} onClick={() => setAno(y)} className={`shrink-0 rounded-md border px-3 py-2 text-sm whitespace-nowrap ${ano === y ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
               {y === "todos" ? "Todos os anos" : y}
             </button>
           ))}
+        </div>
+        <div className="flex gap-1 overflow-x-auto">
           {["todas", ...esferas].map((e) => (
-            <button key={e} onClick={() => setEsfera(e)} className={`rounded-md border px-3 py-2 text-sm whitespace-nowrap capitalize ${esfera === e ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
+            <button key={e} onClick={() => setEsfera(e)} className={`shrink-0 rounded-md border px-3 py-2 text-sm whitespace-nowrap capitalize ${esfera === e ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
               {e === "todas" ? "Todas as esferas" : e}
             </button>
           ))}
@@ -82,7 +84,7 @@ export default function EmendasClient({ emendas }: { emendas: Emenda[] }) {
             ["empenhado", "Maior empenhado"],
             ["pago", "Maior pago"],
           ].map(([id, label]) => (
-            <button key={id} onClick={() => setSort(id as typeof sort)} className={`rounded-md border px-3 py-2 text-sm whitespace-nowrap inline-flex items-center gap-1 ${sort === id ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
+            <button key={id} onClick={() => setSort(id as typeof sort)} className={`shrink-0 rounded-md border px-3 py-2 text-sm whitespace-nowrap inline-flex items-center gap-1 ${sort === id ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border"}`}>
               <ArrowUpDown className="w-3 h-3" />
               {label}
             </button>
@@ -94,16 +96,16 @@ export default function EmendasClient({ emendas }: { emendas: Emenda[] }) {
 
       {ranking.length > 0 && (
         <section>
-          <h2 className="text-lg font-semibold text-foreground mb-3">Detalhamento do ranking</h2>
+          <h2 className="text-lg font-semibold text-foreground mb-3">Totais por autor, com emendas de grupo</h2>
           <div className="overflow-x-auto stat-card p-0">
             <table className="w-full text-sm">
               <thead className="border-b border-border text-left">
                 <tr>
-                  <th className="px-4 py-2 font-medium text-muted-foreground">Parlamentar</th>
+                  <th className="px-4 py-2 font-medium text-muted-foreground">Autor</th>
                   <th className="px-4 py-2 font-medium text-muted-foreground">Esfera</th>
                   <th className="px-4 py-2 font-medium text-muted-foreground text-right">Empenhado</th>
                   <th className="px-4 py-2 font-medium text-muted-foreground text-right">Pago</th>
-                  <th className="px-4 py-2 font-medium text-muted-foreground text-right">Emendas</th>
+                  <th className="px-4 py-2 font-medium text-muted-foreground text-right">Registros</th>
                 </tr>
               </thead>
               <tbody>
