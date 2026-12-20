@@ -147,6 +147,24 @@ test("lei: resposta só com a categoria não vira o resumo", async () => {
   assert.deepEqual([(await handler(pedido({ lei_id: "a" }))).status, db.gravacoes.length], [502, 0]);
 });
 
+for (const [slug, corpo] of [["summarize-lei-municipal", { lei_id: "a" }], ["batch-categorize-leis", {}]]) {
+  const texto = "A lei cria uma nova categoria: professores substitutos.";
+  for (const [forma, resposta, resumo] of [
+    ["a palavra no meio do resumo", `RESUMO: ${texto}\nCATEGORIA: Educação`, texto],
+    ["rótulos em negrito", `**RESUMO:** ${texto}\n\n**CATEGORIA:** Educação`, texto],
+    ["texto na linha de baixo", `RESUMO:\n${texto}\nCATEGORIA:\nEducação`, texto],
+    ["tudo na mesma linha", `RESUMO: ${texto} CATEGORIA: Educação`, `${texto} CATEGORIA: Educação`],
+  ]) {
+    test(`${slug}: separa resumo e categoria com ${forma}`, async () => {
+      const db = banco({ leis_municipais: [{ id: "a", numero: "1", ementa: "Ementa", data_publicacao: "2026-01-02", resumo_ia: null, categoria: null }] });
+      const { handler } = await carregar(slug, { db, rede: () => gemini(resposta) });
+      assert.equal((await handler(pedido(corpo, ROTINA))).status, 200);
+      const [lei] = db.tabelas.leis_municipais;
+      assert.deepEqual([lei.resumo_ia, lei.categoria], [resumo, "Educação"]);
+    });
+  }
+}
+
 for (const [nome, resposta] of [["cortada", gemini("RESUMO: Esta norma autoriza o", "length")], ["só com a categoria", gemini("RESUMO:\nCATEGORIA: Saúde")]]) {
   test(`leis em lote: resposta ${nome} deixa a lei pendente para a próxima execução`, async () => {
     const db = banco({ leis_municipais: [{ id: "a", numero: "1", ementa: "Ementa", data_publicacao: "2026-01-02", categoria: null }] });
@@ -459,7 +477,10 @@ test("limite por visitante: o endereço vem da rede, não do cabeçalho que o vi
   assert.equal(await origem({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.9" }), base);
   assert.equal(await origem({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }), base);
   assert.equal(await origem({ "cf-connecting-ip": "::ffff:203.0.113.7" }), base);
+  assert.equal(await origem({ "cf-connecting-ip": "203.0.113.7:443" }), base);
+  assert.equal(await origem({ "cf-connecting-ip": "", "x-forwarded-for": "203.0.113.7" }), base);
   assert.notEqual(await origem({ "cf-connecting-ip": "203.0.113.8" }), base);
+  assert.notEqual(await origem({ "cf-connecting-ip": "::ffff:cb00:7107" }), await origem({ "cf-connecting-ip": "::ffff:cb00:7108" }));
   const casa = await origem({ "cf-connecting-ip": "2001:db8:1:2::1" });
   assert.equal(await origem({ "cf-connecting-ip": "2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd" }), casa);
   assert.notEqual(await origem({ "cf-connecting-ip": "2001:db8:1:3::1" }), casa);

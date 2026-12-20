@@ -111,10 +111,10 @@ CATEGORIA: [categoria escolhida]`;
     let resumo = lei.resumo_ia || "";
     let categoria = lei.categoria || "";
 
-    const resumoMatch = content.match(/RESUMO:\s*([\s\S]*?)(?=\s*CATEGORIA:|$)/i);
+    const resumoMatch = content.match(/RESUMO:[ \t*]*([\s\S]*?)(?=\n[\s*]*CATEGORIA:|$)/i);
     if (resumoMatch) resumo = resumoMatch[1].trim();
 
-    const catMatch = content.match(/CATEGORIA:\s*(.+)/i);
+    const catMatch = [...content.matchAll(/CATEGORIA:[\s*]*(.+)/gi)].at(-1);
     if (catMatch) {
       const parsed = catMatch[1].trim();
       // Match to closest valid category
