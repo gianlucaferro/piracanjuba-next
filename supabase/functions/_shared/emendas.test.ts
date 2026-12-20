@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 
-import { anoDaFonte, nomeDoParlamentar, semRepeticao, valorDaFonte } from "./emendas.ts";
+import { anoDaFonte, exigirColunas, nomeDoParlamentar, recursoConferido, semRepeticao, valorDaFonte } from "./emendas.ts";
 
 function assertEquals(actual: unknown, expected: unknown) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -34,7 +34,7 @@ function assertPara(fn: () => unknown) {
 
 Deno.test("valor vazio vale zero, e texto que não é número para a carga", () => {
   for (const v of [null, undefined, "", " -   "]) assertEquals(valorDaFonte(v), 0);
-  for (const v of ["abc", "1.2.3,45", "12,34,56", "1.26.000"]) assertPara(() => valorDaFonte(v));
+  for (const v of ["abc", "1.2.3,45", "12,34,56", "1.26.000", "9".repeat(400)]) assertPara(() => valorDaFonte(v));
 });
 
 Deno.test("ano ilegível para a carga em vez de virar o ano atual", () => {
@@ -51,11 +51,18 @@ Deno.test("nome civil e nome parlamentar viram o mesmo deputado", () => {
   assertEquals(nomeDoParlamentar("JOSÉ DA SILVA E SOUZA"), "José da Silva e Souza");
 });
 
-Deno.test("dois processos da mesma emenda contam os dois, e cópia idêntica conta uma vez", () => {
-  const base = { "Numero Emenda": "815", "Exercicio (Ano)": "2023" };
-  const a = { _id: 1, ...base, Processo: "202300006006380" };
-  const b = { _id: 2, ...base, Processo: "202300006046523" };
-  assertEquals(semRepeticao([a, b, { ...a, _id: 9 }]).length, 2);
-  // Sem número de processo na fonte, vale a regra antiga: a última versão da emenda no ano.
-  assertEquals(semRepeticao([{ _id: 1, ...base }, { _id: 2, ...base }]).length, 1);
+Deno.test("pagamentos diferentes da mesma emenda contam todos, e cópia idêntica conta uma vez", () => {
+  const a = { _id: 1, "Numero Emenda": "106", "Exercicio (Ano)": "2027", Processo: "1", "Beneficiario (Nome)": "A" };
+  const b = { ...a, _id: 2, "Beneficiario (Nome)": "B" };
+  const c = { ...a, _id: 3, Processo: "2" };
+  assertEquals(semRepeticao([a, b, c, { ...a, _id: 9 }]).length, 3);
+});
+
+Deno.test("arquivo de ano conferido fica de fora, e coluna que sumiu para a carga", () => {
+  assertEquals(["Emendas 2023", "Emendas 2019 a 2026"].map(recursoConferido), [true, true]);
+  assertEquals(["Emendas 2027", "Emendas 2026 e 2027", "Emendas"].map(recursoConferido), [false, false, false]);
+  const registro = { "Exercicio (Ano)": "2027", "Numero Emenda": "1", "Autor (Deputado)": "A", "Valor Empenho": "1", "OP (Saldo)": "1" };
+  exigirColunas(registro);
+  const { "OP (Saldo)": pago, ...semPago } = registro;
+  assertPara(() => exigirColunas({ ...semPago, "OP Saldo": pago }));
 });

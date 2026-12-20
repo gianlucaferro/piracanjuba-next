@@ -12,12 +12,12 @@ export const ULTIMO_ANO_CONFERIDO = 2026;
  * Texto que não é número para a carga, em vez de virar zero.
  */
 export function valorDaFonte(valor: unknown): number {
-  if (typeof valor === "number") return valor;
   const texto = String(valor ?? "").replace(/[R$\s]/g, "");
   if (!texto || texto === "-") return 0;
-  if (/^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(texto)) return Number(texto.replace(/\./g, "").replace(",", "."));
-  if (/^-?\d+\.\d+$/.test(texto)) return Number(texto);
-  throw new Error(`valor fora do formato esperado na fonte: "${texto}"`);
+  const milhar = typeof valor !== "number" && /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(texto);
+  const numero = Number(milhar ? texto.replace(/\./g, "").replace(",", ".") : /^-?\d+(\.\d+)?$/.test(texto) ? texto : NaN);
+  if (!Number.isFinite(numero)) throw new Error(`valor fora do formato esperado na fonte: "${texto.slice(0, 40)}"`);
+  return numero;
 }
 
 /** Ano com quatro dígitos. Sem ele, a carga para: antes, o ano ilegível virava o ano atual. */
@@ -61,16 +61,29 @@ export function nomeDoParlamentar(bruto: string): string {
 
 type RegistroDaFonte = Record<string, unknown>;
 
+/** Arquivo de um ano já conferido à mão, pelo nome. Sem ano no nome, precisa ser lido. */
+export function recursoConferido(nome: string): boolean {
+  const anos = (nome.match(/20\d{2}/g) || []).map(Number);
+  return anos.length > 0 && anos.every((ano) => ano <= ULTIMO_ANO_CONFERIDO);
+}
+
+const COLUNAS = ["Exercicio (Ano)", "Numero Emenda", "Autor (Deputado)", "Valor Empenho", "OP (Saldo)"];
+
+/** Coluna que mudou de nome para a carga: lida como vazia, a emenda entraria com R$ 0 pago. */
+export function exigirColunas(registro: RegistroDaFonte): void {
+  const faltam = COLUNAS.filter((coluna) => !(coluna in registro));
+  if (faltam.length > 0) throw new Error(`a fonte mudou, faltam as colunas: ${faltam.join(", ")}`);
+}
+
 /**
- * Tira cópias da mesma emenda. Uma emenda pode ter mais de um processo (a 815 de 2023 pagou duas
- * escolas), então o processo entra na chave quando a fonte informa.
+ * Tira só cópias idênticas. A mesma emenda pode ter vários pagamentos legítimos (a 815 de 2023 pagou
+ * duas escolas; a 106, três fornecedores no mesmo processo), e todos contam.
  */
 export function semRepeticao<T extends RegistroDaFonte>(registros: T[]): T[] {
   const unicos = new Map<string, T>();
   for (const registro of registros) {
-    const campoProcesso = Object.keys(registro).find((campo) => /processo/i.test(campo));
-    const processo = campoProcesso ? String(registro[campoProcesso] ?? "").trim() : "";
-    unicos.set(`${registro["Numero Emenda"]}|${registro["Exercicio (Ano)"]}|${processo}`, registro);
+    const conteudo = Object.entries(registro).filter(([campo]) => campo !== "_id").sort(([a], [b]) => a.localeCompare(b));
+    unicos.set(JSON.stringify(conteudo), registro);
   }
   return [...unicos.values()];
 }

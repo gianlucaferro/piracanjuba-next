@@ -1,5 +1,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { anoDaFonte, nomeDoParlamentar, semRepeticao, ULTIMO_ANO_CONFERIDO, valorDaFonte } from "../_shared/emendas.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
+import {
+  anoDaFonte,
+  exigirColunas,
+  nomeDoParlamentar,
+  recursoConferido,
+  semRepeticao,
+  ULTIMO_ANO_CONFERIDO,
+  valorDaFonte,
+} from "../_shared/emendas.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,7 +24,7 @@ const corsHeaders = {
  * API: CKAN Datastore API (no authentication required)
  *
  * Strategy:
- * 1. Discover available datastore resources from the CKAN package
+ * 1. Discover available datastore resources from the CKAN package, leaving out the years already checked by hand
  * 2. For each resource with datastore_active=true, query for PIRACANJUBA
  * 3. Replace each year after ULTIMO_ANO_CONFERIDO in one database transaction (trocar_emendas_estaduais)
  *
@@ -120,6 +129,8 @@ async function discoverResources(): Promise<{ id: string; name: string }[]> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -127,7 +138,7 @@ Deno.serve(async (req) => {
 
   try {
     // 1. Discover which CKAN resources have active datastores
-    const resources = await discoverResources();
+    const resources = (await discoverResources()).filter((r) => !recursoConferido(r.name));
     console.log(`Found ${resources.length} active datastore resources:`, resources.map(r => r.name));
 
     if (resources.length === 0) {
@@ -143,12 +154,13 @@ Deno.serve(async (req) => {
       allRecords.push(...records);
     }
 
-    // 3. Deduplicate by emenda, year and process - keep latest
+    // 3. Drop identical copies only
     const uniqueRecords = semRepeticao(allRecords);
     console.log(`Total unique records after dedup: ${uniqueRecords.length} (from ${allRecords.length} raw)`);
 
-    // 4. Transform into our table format
-    const emendas = uniqueRecords.map(r => ({
+    // 4. Transform into our table format. Years already checked by hand stay as they are
+    uniqueRecords.forEach(exigirColunas);
+    const emendas = uniqueRecords.filter((r) => anoDaFonte(r["Exercicio (Ano)"]) > ULTIMO_ANO_CONFERIDO).map(r => ({
       parlamentar_nome: nomeDoParlamentar(r["Autor (Deputado)"]),
       parlamentar_esfera: "estadual" as const,
       ano: anoDaFonte(r["Exercicio (Ano)"]),
@@ -159,9 +171,8 @@ Deno.serve(async (req) => {
       atualizado_em: new Date().toISOString(),
     }));
 
-    // 5. Years already checked by hand stay as they are
+    // 5. Years we already have, to report the ones the source left out
     const anosDaFonte = [...new Set(emendas.map((e) => e.ano))].sort((a, b) => a - b);
-    const conferidos = anosDaFonte.filter((ano) => ano <= ULTIMO_ANO_CONFERIDO);
     const { data: gravadas, error: gravadasErr } = await supabase
       .from("emendas_parlamentares")
       .select("ano")
@@ -173,7 +184,7 @@ Deno.serve(async (req) => {
     let inserted = 0;
     const trocados: number[] = [];
     const mantidos = [...new Set((gravadas || []).map((e) => e.ano as number))].filter((ano) => !anosDaFonte.includes(ano));
-    for (const ano of anosDaFonte.filter((a) => a > ULTIMO_ANO_CONFERIDO)) {
+    for (const ano of anosDaFonte) {
       const { data: quantas, error } = await supabase.rpc("trocar_emendas_estaduais", {
         p_ano: ano,
         p_linhas: emendas.filter((e) => e.ano === ano),
@@ -184,10 +195,11 @@ Deno.serve(async (req) => {
     }
     if (mantidos.length > 0) console.warn(`Fonte incompleta, anos mantidos como estão: ${mantidos.join(", ")}`);
 
-    // 7. Log sync status
+    // 7. Log sync status: "success" only when every year was updated
+    const completo = trocados.length > 0 && mantidos.length === 0;
     const { error: logError } = await supabase.from("sync_log").insert({
       tipo: "emendas",
-      status: "completed",
+      status: completo ? "success" : "partial",
       finished_at: new Date().toISOString(),
       detalhes: {
         resources_checked: resources.length,
@@ -196,27 +208,27 @@ Deno.serve(async (req) => {
         inserted: inserted,
         anos_trocados: trocados,
         anos_mantidos: mantidos,
-        anos_conferidos: conferidos,
         source: "dadosabertos.go.gov.br CKAN API",
         parlamentares: [...new Set(emendas.map(e => e.parlamentar_nome))],
       },
     });
     if (logError) console.error("Sync log error:", logError);
 
-    console.log(`Sync emendas completed. Inserted: ${inserted} estadual emendas from CKAN.`);
+    console.log(`Sync emendas ${completo ? "success" : "partial"}. Inserted: ${inserted} estadual emendas from CKAN.`);
 
     return new Response(
       JSON.stringify({
-        success: true,
+        success: completo,
         resources_checked: resources.length,
         raw_records: allRecords.length,
         unique_records: uniqueRecords.length,
         inserted,
         anos_trocados: trocados,
         anos_mantidos: mantidos,
-        anos_conferidos: conferidos,
         parlamentares: [...new Set(emendas.map(e => e.parlamentar_nome))],
-        message: "Emendas estaduais sincronizadas com sucesso via API CKAN Dados Abertos GO.",
+        message: completo
+          ? "Emendas estaduais sincronizadas com sucesso via API CKAN Dados Abertos GO."
+          : "Nem todos os anos foram atualizados: conferir anos_mantidos.",
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

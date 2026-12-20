@@ -48,8 +48,9 @@ export default async function EmendasPage() {
           da cidade. O ano é o do orçamento: o pagamento pode ter saído depois. Emendas federais: Portal da
           Transparência, desde 2015, só com a parte de Piracanjuba. Emenda de comissão conta para o parlamentar
           que aparece como apoiador no registro oficial. O link de cada emenda federal mostra o valor total,
-          que pode atender várias cidades. Emendas estaduais: Dados Abertos de Goiás, desde 2019. Conferência de
-          20 de dezembro de 2026, com pagamentos do Estado até 30 de novembro e da União até 16 de dezembro.
+          que pode atender várias cidades. Emendas estaduais: Dados Abertos de Goiás, desde 2019. As
+          emendas de 2015 a 2026 foram conferidas em 20 de dezembro de 2026, com pagamentos do Estado até 30 de
+          novembro e da União até 16 de dezembro.
         </p>
       </div>
     </>

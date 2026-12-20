@@ -88,7 +88,7 @@ const PENDENTES = [
   "sync-agro", "sync-arrecadacao", "sync-arrecadacao-comparativo", "sync-atividades-legislativas", "sync-atuacao", "sync-camara-atos", "sync-camara-despesas",
   "sync-camara-siconfi", "sync-cde-subsidios", "sync-clima-historico", "sync-cnj-datajud", "sync-contas-publicas",
   "sync-contratos-aditivos", "sync-decretos", "sync-despesas", "sync-diarias", "sync-economia-mensal", "sync-educacao",
-  "sync-emendas", "sync-executivo-secretarias", "sync-frota-veiculos", "sync-indicacoes-camara", "sync-indicadores-home", "sync-inep-escolas",
+  "sync-executivo-secretarias", "sync-frota-veiculos", "sync-indicacoes-camara", "sync-indicadores-home", "sync-inep-escolas",
   "sync-inmet-clima", "sync-lei-organica", "sync-obras", "sync-pncp-licitacoes", "sync-portarias", "sync-prestacao-contas", "sync-projetos",
   "sync-remuneracao-vereadores", "sync-saude-estabelecimentos", "sync-saude-hiv", "sync-saude-sesgo", "sync-saude-srag",
   "sync-seguranca", "sync-tse-eleicoes", "sync-vereadores", "sync-votacoes", "watchdog-dados-anuais",
