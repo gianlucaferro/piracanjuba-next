@@ -21,10 +21,21 @@ create table if not exists public.ai_gasto_diario (
   primary key (dia, escopo, funcao)
 );
 
+-- Reservas ainda sem o gasto real. O acerto apaga a linha, e por isso vale uma vez só.
+create table if not exists public.ai_gasto_reservas (
+  id uuid primary key default gen_random_uuid(),
+  dia date not null,
+  escopo text not null references public.ai_gasto_tetos (escopo),
+  funcao text not null,
+  usd numeric(12, 6) not null
+);
+
+-- Um aviso de teto perto e um de bloqueio por dia: o primeiro não pode calar o segundo.
 create table if not exists public.ai_gasto_avisos (
   dia date not null,
   escopo text not null references public.ai_gasto_tetos (escopo),
-  primary key (dia, escopo)
+  tipo text not null check (tipo in ('perto', 'bloqueado')),
+  primary key (dia, escopo, tipo)
 );
 
 -- Uso real medido em 2026-12-19: de 1 a 20 gerações por dia no site, a menos de US$ 0,01 cada.
@@ -33,26 +44,34 @@ insert into public.ai_gasto_tetos (escopo, usd_dia, usd_mes) values
   ('anthropic:rotina', 5, 60),
   ('openrouter:publico', 1, 10),
   ('openrouter:rotina', 1, 15),
+  -- Transcrição de áudio em Classificados e os resumos que chamam o Gemini direto.
+  ('gemini:publico', 0.5, 5),
+  ('gemini:rotina', 1, 15),
   -- API Placas: US$ 0,05 de referência por consulta, ou seja, 60 por dia.
   ('placas:publico', 3, 30)
 on conflict (escopo) do nothing;
 
 alter table public.ai_gasto_tetos enable row level security;
 alter table public.ai_gasto_diario enable row level security;
+alter table public.ai_gasto_reservas enable row level security;
 alter table public.ai_gasto_avisos enable row level security;
-revoke all on public.ai_gasto_tetos, public.ai_gasto_diario, public.ai_gasto_avisos from public, anon, authenticated;
-grant select, insert, update, delete on public.ai_gasto_tetos, public.ai_gasto_diario, public.ai_gasto_avisos to service_role;
+revoke all on public.ai_gasto_tetos, public.ai_gasto_diario, public.ai_gasto_reservas, public.ai_gasto_avisos from public, anon, authenticated;
+grant select, insert, update, delete on public.ai_gasto_tetos, public.ai_gasto_diario, public.ai_gasto_reservas, public.ai_gasto_avisos to service_role;
 
 create or replace function public.ai_gasto_reservar(p_escopo text, p_funcao text, p_usd numeric)
 returns jsonb language plpgsql security definer set search_path to 'pg_catalog'
 as $function$
 declare
-  v_dia date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_dia date;
+  v_mes date;
+  v_usd numeric;
+  v_id uuid;
   v_funcao text := left(coalesce(nullif(btrim(p_funcao), ''), 'sem nome'), 80);
   v_teto public.ai_gasto_tetos;
   v_usd_dia numeric;
   v_usd_mes numeric;
   v_motivo text;
+  v_limite text;
   v_alertar boolean := false;
 begin
   -- NaN passa em "p_usd > 0" no Postgres; o teto de US$ 5 por pedido o exclui.
@@ -65,18 +84,26 @@ begin
     return jsonb_build_object('permitido', false, 'motivo', 'invalido', 'alertar', false);
   end if;
 
+  -- Hora do relógio, e depois da trava: now() é o início da transação, que pode ter esperado a virada do dia.
+  v_dia := (clock_timestamp() at time zone 'America/Sao_Paulo')::date;
+  v_mes := date_trunc('month', v_dia)::date;
+  -- Arredonda para cima na precisão da tabela: o valor comparado é o mesmo que fica gravado.
+  v_usd := ceil(p_usd * 1000000) / 1000000;
+  -- Quem passou do prazo não volta para acertar: o gasto fica como reservado, e a linha sai.
+  delete from public.ai_gasto_reservas where escopo = p_escopo and dia < v_dia - 1;
+
   select coalesce(sum(usd) filter (where dia = v_dia), 0), coalesce(sum(usd), 0)
     into v_usd_dia, v_usd_mes
     from public.ai_gasto_diario
-    where escopo = p_escopo and dia >= date_trunc('month', v_dia)::date and dia <= v_dia;
+    where escopo = p_escopo and dia >= v_mes and dia < v_mes + interval '1 month';
 
   v_motivo := case
-    when v_usd_dia + p_usd > v_teto.usd_dia then 'dia'
-    when v_usd_mes + p_usd > v_teto.usd_mes then 'mes'
+    when v_usd_dia + v_usd > v_teto.usd_dia then 'dia'
+    when v_usd_mes + v_usd > v_teto.usd_mes then 'mes'
   end;
 
   insert into public.ai_gasto_diario as g (dia, escopo, funcao, usd, pedidos, bloqueados)
-  values (v_dia, p_escopo, v_funcao, case when v_motivo is null then p_usd else 0 end,
+  values (v_dia, p_escopo, v_funcao, case when v_motivo is null then v_usd else 0 end,
           case when v_motivo is null then 1 else 0 end, case when v_motivo is null then 0 else 1 end)
   on conflict (dia, escopo, funcao) do update set
     usd = g.usd + excluded.usd,
@@ -85,36 +112,49 @@ begin
     atualizado_em = now();
 
   if v_motivo is null then
-    v_usd_dia := v_usd_dia + p_usd;
-    v_usd_mes := v_usd_mes + p_usd;
+    insert into public.ai_gasto_reservas (dia, escopo, funcao, usd) values (v_dia, p_escopo, v_funcao, v_usd) returning id into v_id;
+    v_usd_dia := v_usd_dia + v_usd;
+    v_usd_mes := v_usd_mes + v_usd;
   end if;
-  if v_motivo is not null or v_usd_dia >= v_teto.usd_dia * 0.8 or v_usd_mes >= v_teto.usd_mes * 0.8 then
-    insert into public.ai_gasto_avisos (dia, escopo) values (v_dia, p_escopo) on conflict do nothing;
+  v_limite := case
+    when v_motivo is not null then v_motivo
+    when v_usd_dia >= v_teto.usd_dia * 0.8 then 'dia'
+    when v_usd_mes >= v_teto.usd_mes * 0.8 then 'mes'
+  end;
+  if v_limite is not null then
+    insert into public.ai_gasto_avisos (dia, escopo, tipo)
+    values (v_dia, p_escopo, case when v_motivo is null then 'perto' else 'bloqueado' end) on conflict do nothing;
     v_alertar := found;
   end if;
 
   return jsonb_build_object(
-    'permitido', v_motivo is null, 'motivo', v_motivo, 'dia', v_dia, 'alertar', v_alertar,
+    'permitido', v_motivo is null, 'motivo', v_motivo, 'id', v_id, 'dia', v_dia, 'alertar', v_alertar, 'limite', v_limite,
     'usd_dia', v_usd_dia, 'teto_dia', v_teto.usd_dia, 'usd_mes', v_usd_mes, 'teto_mes', v_teto.usd_mes);
 end;
 $function$;
 
--- Troca a reserva pelo gasto real. O gasto real pode passar da reserva: é registrado mesmo assim.
-create or replace function public.ai_gasto_acertar(p_dia date, p_escopo text, p_funcao text, p_reservado numeric, p_real numeric)
+-- Troca a reserva pelo gasto real, no dia e na função dela. Apagar a linha e ajustar o dia num passo só
+-- faz o acerto repetido não ter efeito. O gasto real pode passar da reserva: é registrado mesmo assim.
+create or replace function public.ai_gasto_acertar(p_id uuid, p_real numeric)
 returns void language plpgsql security definer set search_path to 'pg_catalog'
 as $function$
+declare
+  v_reserva public.ai_gasto_reservas;
 begin
-  if p_reservado is null or p_real is null
-     or not (p_reservado >= 0 and p_reservado <= 5) or not (p_real >= 0 and p_real <= 100) then
+  if p_real is null or not (p_real >= 0 and p_real <= 100) then
+    return;
+  end if;
+  delete from public.ai_gasto_reservas where id = p_id returning * into v_reserva;
+  if not found then
     return;
   end if;
   update public.ai_gasto_diario
-    set usd = greatest(usd - p_reservado + p_real, 0), atualizado_em = now()
-    where dia = p_dia and escopo = p_escopo and funcao = left(coalesce(nullif(btrim(p_funcao), ''), 'sem nome'), 80);
+    set usd = greatest(usd - v_reserva.usd + ceil(p_real * 1000000) / 1000000, 0), atualizado_em = now()
+    where dia = v_reserva.dia and escopo = v_reserva.escopo and funcao = v_reserva.funcao;
 end;
 $function$;
 
 revoke all on function public.ai_gasto_reservar(text, text, numeric) from public, anon, authenticated;
-revoke all on function public.ai_gasto_acertar(date, text, text, numeric, numeric) from public, anon, authenticated;
+revoke all on function public.ai_gasto_acertar(uuid, numeric) from public, anon, authenticated;
 grant execute on function public.ai_gasto_reservar(text, text, numeric) to service_role;
-grant execute on function public.ai_gasto_acertar(date, text, text, numeric, numeric) to service_role;
+grant execute on function public.ai_gasto_acertar(uuid, numeric) to service_role;

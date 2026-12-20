@@ -4,6 +4,13 @@ import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 // O cadastro de inscritos é público: o teto limita o estrago de uma lista inflada.
 const MAX_ENVIOS = 200;
+const DIA = 24 * 60 * 60 * 1000;
+
+/** Segunda-feira da semana resumida, em UTC: a mesma em toda execução da semana, para o índice único do registro valer. */
+function semanaResumida(agora: Date): string {
+  const hoje = Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate());
+  return new Date(hoje - ((agora.getUTCDay() + 6) % 7 + 7) * DIA).toISOString();
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -202,12 +209,12 @@ serve(async (req) => {
       });
     }
 
-    // Um envio por inscrito por semana, mesmo que a função seja chamada de novo.
+    // Quem recebeu há menos de 6 dias sai da fila. Entre execuções simultâneas, quem decide é a reserva abaixo.
     const { data: recentes, error: logError } = await supabase
       .from("email_digest_log")
       .select("subscription_id")
-      .eq("status", "sent")
-      .gte("sent_at", new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString());
+      .neq("status", "error")
+      .gte("sent_at", new Date(now.getTime() - 6 * DIA).toISOString());
     if (logError) throw logError;
     const jaReceberam = new Set((recentes ?? []).map((linha) => linha.subscription_id));
     const naFila = subscribers.filter((sub) => !jaReceberam.has(sub.id));
@@ -219,8 +226,22 @@ serve(async (req) => {
 
     let sentCount = 0;
     let errorCount = 0;
-
+    const semana = semanaResumida(now);
     for (const sub of pendentes) {
+      // Reserva antes de enviar: o índice único do registro só aceita uma linha por inscrito e semana.
+      const { data: reserva, error: reservaError } = await supabase
+        .from("email_digest_log")
+        .insert({ subscription_id: sub.id, period_start: semana, period_end: periodEnd, status: "sending" })
+        .select("id")
+        .single();
+      if (reservaError?.code === "23505") continue;
+      if (reservaError) {
+        console.error(`Sem registro de envio para o inscrito ${sub.id}: ${reservaError.code}`);
+        errorCount++;
+        continue;
+      }
+
+      let falha = "";
       try {
         const res = await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -236,31 +257,22 @@ serve(async (req) => {
           }),
         });
 
-        const resData = await res.json();
-
-        if (!res.ok) {
-          console.error(`Falha no envio ao inscrito ${sub.id}: HTTP ${res.status}`);
-          errorCount++;
-          await supabase.from("email_digest_log").insert({
-            subscription_id: sub.id,
-            period_start: periodStart,
-            period_end: periodEnd,
-            status: "error",
-            error_message: JSON.stringify(resData),
-          });
-        } else {
-          sentCount++;
-          await supabase.from("email_digest_log").insert({
-            subscription_id: sub.id,
-            period_start: periodStart,
-            period_end: periodEnd,
-            status: "sent",
-          });
-        }
+        if (!res.ok) falha = `HTTP ${res.status}: ${(await res.text()).slice(0, 500)}`;
       } catch (err) {
-        console.error(`Erro no envio ao inscrito ${sub.id}:`, err instanceof Error ? err.name : "erro");
-        errorCount++;
+        falha = err instanceof Error ? err.name : "erro";
       }
+      if (falha) {
+        console.error(`Falha no envio ao inscrito ${sub.id}: ${falha.slice(0, 8)}`);
+        errorCount++;
+      } else {
+        sentCount++;
+      }
+      // `error` libera a semana para a próxima execução tentar de novo.
+      const { error: registroError } = await supabase
+        .from("email_digest_log")
+        .update(falha ? { status: "error", error_message: falha } : { status: "sent" })
+        .eq("id", reserva.id);
+      if (registroError) console.error(`Registro de envio do inscrito ${sub.id} não foi atualizado`);
     }
 
     console.log(`Digest complete: ${sentCount} sent, ${errorCount} errors`);
@@ -279,7 +291,7 @@ serve(async (req) => {
   } catch (error) {
     console.error("Digest error:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      JSON.stringify({ error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

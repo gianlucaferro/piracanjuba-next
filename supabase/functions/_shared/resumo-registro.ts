@@ -164,3 +164,6 @@ export async function chaveCache(
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(base)));
   return `${pedido.origem}:${pedido.id}:${Array.from(hash.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
+
+/** Chave do resumo feito sem ler o documento do registro: vale só no dia, e o próximo tenta o documento de novo. */
+export const chaveSemDocumento = (chave: string, agora: Date) => `${chave}:sem-documento:${agora.toISOString().slice(0, 10)}`;

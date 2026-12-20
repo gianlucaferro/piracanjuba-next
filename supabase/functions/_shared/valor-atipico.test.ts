@@ -1,11 +1,19 @@
 /// <reference lib="deno.ns" />
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { avisoValorAtipico, medianaDe } from "./valor-atipico.ts";
+import { avisoValorAtipico, faixaAtipica, medianaDe } from "./valor-atipico.ts";
 
 Deno.test("valor atípico: só avisa a partir de dez vezes a mediana", () => {
   assertEquals(avisoValorAtipico(159_999, 16_000, 6_622), "");
   const aviso = avisoValorAtipico(160_000, 16_000, 6_622).replace(/\s/g, " ");
   assert(aviso.includes("R$ 16.000,00") && aviso.includes("10,0 vezes") && aviso.includes("6.622 contratos"), aviso);
+});
+
+Deno.test("faixa do atípico: só muda quando a conta muda de tamanho, e acompanha o aviso", () => {
+  for (const [vezes, faixa] of [[9.99, false], [10, 10], [19.9, 10], [20, 20], [49.9, 20], [50, 50], [99, 50], [100, 100], [5_000, 1_000]] as const) {
+    assertEquals(faixaAtipica(vezes * 1_000, 1_000), faixa, String(vezes));
+    assertEquals(avisoValorAtipico(vezes * 1_000, 1_000, 301) !== "", faixa !== false, String(vezes));
+  }
+  assertEquals([faixaAtipica(null, 100), faixaAtipica(1_000, null), faixaAtipica(1_000, 0)], [false, false, false]);
 });
 
 const faixaDe = (valores: number[]) => (de: number, ate: number) =>

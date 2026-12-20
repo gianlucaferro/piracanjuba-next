@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { assert, assertEquals, assertNotEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buscarRegistro, chaveCache, lerPedidoResumo, ORIGENS } from "./resumo-registro.ts";
+import { buscarRegistro, chaveCache, chaveSemDocumento, lerPedidoResumo, ORIGENS } from "./resumo-registro.ts";
 
 const ID = "0b8f5f1e-6a0c-4d55-9c3e-2f6f3f1f0a11";
 
@@ -105,4 +105,11 @@ Deno.test("cache: a chave é do registro e muda quando o conteúdo ou o document
   assertNotEquals(chave, await chaveCache(pedido, { ...base, documentoUrl: "https://x/y.pdf" }));
   // "Aa" e "BB" colidem em hashes de 32 bits do tipo djb2/31: aqui não podem colidir.
   assertNotEquals(await chaveCache(pedido, { ...base, conteudo: "Aa" }), await chaveCache(pedido, { ...base, conteudo: "BB" }));
+});
+
+Deno.test("cache: o resumo feito sem o documento vale só no dia e nunca ocupa a chave definitiva", () => {
+  const hoje = chaveSemDocumento("a:b:c", new Date("2026-12-19T03:00:00Z"));
+  assertEquals(hoje, chaveSemDocumento("a:b:c", new Date("2026-12-19T23:00:00Z")));
+  assertNotEquals(hoje, chaveSemDocumento("a:b:c", new Date("2026-12-20T03:00:00Z")));
+  assertNotEquals(hoje, "a:b:c");
 });

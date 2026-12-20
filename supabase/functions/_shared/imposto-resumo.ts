@@ -36,3 +36,8 @@ export function totaisImposto(linhas: Linha[], { categoria, ano }: PedidoImposto
     linhas.filter((linha) => linha.ano === alvo && CARTOES[categoria](linha)).reduce((total, linha) => total + (Number(linha.valor) || 0), 0);
   return { atual: soma(ano), anterior: soma(ano - 1) };
 }
+
+/** Chave do cache: muda com os valores, porque a arrecadação do ano corrente cresce a cada coleta. */
+export function chaveImposto(categoria: string, { atual, anterior }: { atual: number; anterior: number }): string {
+  return `${categoria}:${atual.toFixed(2)}:${anterior.toFixed(2)}`;
+}

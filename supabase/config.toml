@@ -253,7 +253,7 @@ verify_jwt = false
 # Functions chamadas pelo frontend (JWT verify ON, default)
 # Mantidas como default para evitar abuso de IA paga ou admin sem auth:
 # admin-classificados, admin-login, admin-zap-read, admin-zap-update,
-# ai-search, optimize-description, suggest-category, transcribe-audio,
+# optimize-description, transcribe-audio,
 # summarize-camara-contrato, summarize-licitacao, summarize-obra, summarize-secretario,
 # import-folha-xlsx, parse-folha-md
 

@@ -1,5 +1,7 @@
 -- Volta do helper do cron à versão sem x-cron-secret (definição lida em produção em 2026-12-19).
 -- Rodar só DEPOIS de republicar as funções anteriores: as novas respondem 401 sem o segredo.
+-- O timeout de 60 s existe em produção, mas não na base versionada (20260503000000). Fica o de produção:
+-- sem ele vale o padrão do pg_net, 5 s. As permissões não mudam nem na ida nem na volta.
 create or replace function public.invoke_edge_function(function_name text)
 returns bigint language plpgsql security definer set search_path to 'public'
 as $function$

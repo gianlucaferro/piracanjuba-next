@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { readAdminActionBody, readLimitedBody } from "../_shared/admin-session-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 
 // A página oficial é um texto curto; nada acima disto interessa ao resumo.
 const MAX_PAGINA = 2 * 1024 * 1024;
@@ -95,19 +96,12 @@ Deno.serve(async (req) => {
       );
     }
 
-    const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${GEMINI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash",
-        max_tokens: 4_096,
-        messages: [
-          {
-            role: "system",
-            content: `Você é um assistente jurídico especializado na Lei Orgânica Municipal de Piracanjuba, GO.
+    const aiResponse = await fetchGemini("summarize-lei-organica", "gemini-2.5-flash", {
+      max_tokens: 4_096,
+      messages: [
+        {
+          role: "system",
+          content: `Você é um assistente jurídico especializado na Lei Orgânica Municipal de Piracanjuba, GO.
 Seu papel é explicar emendas e alterações à Lei Orgânica de forma clara e acessível para cidadãos comuns.
 
 Gere um resumo curto (3-5 frases) explicando:
@@ -118,13 +112,12 @@ Gere um resumo curto (3-5 frases) explicando:
 Use linguagem simples e direta. Não use jargões jurídicos desnecessários.
 Se houver pouca informação, explique o que é possível entender a partir do título/descrição.
 Sempre contextualize o que é a Lei Orgânica para ajudar o cidadão a entender a importância da alteração.`,
-          },
-          {
-            role: "user",
-            content: `Resuma esta emenda à Lei Orgânica Municipal:\n\n${context}`,
-          },
-        ],
-      }),
+        },
+        {
+          role: "user",
+          content: `Resuma esta emenda à Lei Orgânica Municipal:\n\n${context}`,
+        },
+      ],
     });
 
     if (!aiResponse.ok) {
@@ -137,7 +130,7 @@ Sempre contextualize o que é a Lei Orgânica para ajudar o cidadão a entender 
       }
       if (status === 402) {
         return new Response(
-          JSON.stringify({ error: "Créditos de IA esgotados." }),
+          JSON.stringify({ error: "O limite de resumos por IA foi atingido. Tente mais tarde ou consulte a fonte oficial." }),
           { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -149,10 +142,10 @@ Sempre contextualize o que é a Lei Orgânica para ajudar o cidadão a entender 
       );
     }
 
-    const aiData = await aiResponse.json();
-    const resumo = aiData.choices?.[0]?.message?.content?.trim();
+    const escolha = (await aiResponse.json()).choices?.[0];
+    const resumo = escolha?.message?.content?.trim();
     // Falha não fica guardada como se fosse o resumo.
-    if (!resumo) {
+    if (!resumo || escolha.finish_reason !== "stop") {
       return new Response(
         JSON.stringify({ error: "Não foi possível gerar o resumo agora." }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }

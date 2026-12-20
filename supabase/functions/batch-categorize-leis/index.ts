@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { exigirRotina } from "../_shared/service-role-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,7 +26,6 @@ const CATEGORIAS = [
 
 async function categorizeLei(
   lei: { id: string; numero: string; ementa: string; data_publicacao: string | null },
-  lovableKey: string
 ): Promise<{ id: string; resumo: string; categoria: string }> {
   const prompt = `Você é um assistente que analisa leis municipais de Piracanjuba-GO.
 
@@ -41,18 +41,10 @@ Responda EXATAMENTE neste formato:
 RESUMO: [seu resumo aqui]
 CATEGORIA: [categoria escolhida]`;
 
-  const aiResp = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${lovableKey}`,
-    },
-    body: JSON.stringify({
-      model: "gemini-2.5-flash-lite",
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 400,
-    }),
-  });
+  const aiResp = await fetchGemini("batch-categorize-leis", "gemini-2.5-flash-lite", {
+    messages: [{ role: "user", content: prompt }],
+    max_tokens: 400,
+  }, { rotina: true });
 
   if (!aiResp.ok) {
     const status = aiResp.status;
@@ -90,7 +82,6 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const lovableKey = Deno.env.get("GEMINI_API_KEY")!;
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
@@ -121,7 +112,7 @@ Deno.serve(async (req) => {
       const batch = leis.slice(i, i + BATCH);
 
       const results = await Promise.allSettled(
-        batch.map(lei => categorizeLei(lei, lovableKey))
+        batch.map(lei => categorizeLei(lei))
       );
 
       for (const result of results) {

@@ -2,8 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { claudeText } from "../_shared/claude.ts";
 import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
-import { fetchOpenRouter } from "../_shared/orcamento-ia.ts";
+import { fetchGemini, fetchOpenRouter } from "../_shared/orcamento-ia.ts";
 import { baixarPdfOficial, type PdfOficial } from "../_shared/pdf-oficial.ts";
+import { chaveSemDocumento } from "../_shared/resumo-registro.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,25 +13,31 @@ const corsHeaders = {
 };
 
 // Modelos em ordem de preferencia. Cada um do free tier tem cota separada, entao se
-// o flash satura caimos no lite/2.0 e o resumo continua funcionando. Todos aceitam PDF.
-const MODELOS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+// o flash satura caimos no lite e o resumo continua funcionando. Todos aceitam PDF.
+const MODELOS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
 // Versao da estrategia de resumo. Bump invalida o cache antigo (resumos sucintos so
 // da ementa) e forca a regeneracao rica lendo o PDF.
 const RESUMO_VERSAO = "pdf2";
 
+/** Só o texto que terminou. Cortado ou vazio é falha: iria para o cache como resumo definitivo. */
+function textoCompleto(d: { choices?: Array<{ finish_reason?: string; message?: { content?: string } }> }): string {
+  const escolha = d?.choices?.[0];
+  return escolha?.finish_reason === "stop" ? (escolha.message?.content ?? "").trim() : "";
+}
+
 // OpenRouter (reserva da Claude), com modelo, provedor e teto de gasto travados no módulo comum.
-async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<{ resumo: string } | { erro: number }> {
+// `paginas` só quando o conteúdo leva o PDF.
+async function chamarOpenRouter(content: unknown, paginas?: number): Promise<{ resumo: string } | { erro: number }> {
   try {
     const resp = await fetchOpenRouter("summarize-decreto", {
       messages: [{ role: "user", content }],
-      ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
+      ...(paginas ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
       max_tokens: 700,
       temperature: 0.3,
-    }, { timeoutMs: 45_000 });
+    }, { timeoutMs: 45_000, paginas });
     if (resp.ok) {
-      const d = await resp.json();
-      const txt = d?.choices?.[0]?.message?.content?.trim();
+      const txt = textoCompleto(await resp.json());
       if (txt) return { resumo: txt };
       return { erro: 500 };
     }
@@ -42,7 +49,6 @@ async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<
 
 // Resumo lendo o PDF (Claude; OpenRouter multimodal e Gemini nativo de reserva).
 async function resumirComPdf(
-  apiKey: string,
   documento: PdfOficial,
   prompt: string
 ): Promise<{ resumo: string } | { erro: number }> {
@@ -53,32 +59,25 @@ async function resumirComPdf(
     return chamarOpenRouter([
       { type: "text", text: prompt },
       { type: "file", file: { filename: "documento.pdf", file_data: "data:application/pdf;base64," + b64 } },
-    ], true);
+    ], documento.paginas);
   }
   let ultimo = 0;
   for (const model of MODELOS) {
     try {
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              { parts: [{ inline_data: { mime_type: "application/pdf", data: b64 } }, { text: prompt }] },
-            ],
-            generationConfig: { temperature: 0.3, maxOutputTokens: 700 },
-          }),
-          signal: AbortSignal.timeout(45000),
-        }
-      );
+      const resp = await fetchGemini("summarize-decreto", model, {
+        contents: [
+          { parts: [{ inline_data: { mime_type: "application/pdf", data: b64 } }, { text: prompt }] },
+        ],
+        generationConfig: { temperature: 0.3, maxOutputTokens: 700 },
+      }, { formato: "nativo", paginas: documento.paginas, timeoutMs: 45_000 });
       if (resp.ok) {
         const d = await resp.json();
-        const txt = (d?.candidates?.[0]?.content?.parts ?? [])
+        const candidato = d?.candidates?.[0];
+        const txt = (candidato?.content?.parts ?? [])
           .map((p: any) => p?.text ?? "")
           .join("")
           .trim();
-        if (txt) return { resumo: txt };
+        if (txt && candidato.finishReason === "STOP") return { resumo: txt };
       }
       ultimo = resp.status;
       if (resp.status === 402) break;
@@ -91,31 +90,23 @@ async function resumirComPdf(
 
 // Resumo so com os metadados/ementa (fallback quando nao ha PDF acessivel).
 async function resumirComTexto(
-  apiKey: string,
   prompt: string
 ): Promise<{ resumo: string } | { erro: number }> {
   const claude = await claudeText({ fn: "summarize-decreto", prompt, timeoutMs: 20_000 });
   if (claude) return { resumo: claude };
   if (Deno.env.get("OPENROUTER_API_KEY")) {
-    return chamarOpenRouter(prompt, false);
+    return chamarOpenRouter(prompt);
   }
   let ultimo = 0;
   for (const model of MODELOS) {
     try {
-      const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: "user", content: prompt }],
-          max_tokens: 500,
-          temperature: 0.3,
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
+      const resp = await fetchGemini("summarize-decreto", model, {
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 500,
+        temperature: 0.3,
+      }, { timeoutMs: 30_000 });
       if (resp.ok) {
-        const d = await resp.json();
-        const txt = d?.choices?.[0]?.message?.content?.trim();
+        const txt = textoCompleto(await resp.json());
         if (txt) return { resumo: txt };
       }
       ultimo = resp.status;
@@ -130,7 +121,7 @@ async function resumirComTexto(
 function respostaErro(status: number, headers: HeadersInit) {
   const msg =
     status === 402
-      ? "Créditos de IA esgotados."
+      ? "O limite de resumos por IA foi atingido. Tente mais tarde ou consulte a fonte oficial."
       : "Muitas requisições no momento. Tente novamente em instantes.";
   return new Response(JSON.stringify({ error: msg }), {
     status: status === 402 ? 402 : 429,
@@ -144,7 +135,6 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const apiKey = Deno.env.get("GEMINI_API_KEY")!;
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
@@ -165,16 +155,21 @@ Deno.serve(async (req) => {
       ? Number(String(decreto.data_publicacao).slice(0, 4))
       : new Date().getFullYear();
 
-    const { data: cached } = await supabase
-      .from("resumos_ia_cache")
-      .select("resumo")
-      .eq("contexto", "decreto")
-      .eq("chave", cacheChave)
-      .eq("ano", cacheAno)
-      .maybeSingle();
+    // Sem link de PDF, sync-decretos grava o endereço da lista de atos em fonte_url.
+    const temPdf = /\/download\/|\.pdf\b/i.test(decreto.fonte_url ?? "");
+    const chaveDoDia = chaveSemDocumento(cacheChave, new Date());
+    for (const chave of temPdf ? [cacheChave, chaveDoDia] : [cacheChave]) {
+      const { data: cached } = await supabase
+        .from("resumos_ia_cache")
+        .select("resumo")
+        .eq("contexto", "decreto")
+        .eq("chave", chave)
+        .eq("ano", cacheAno)
+        .maybeSingle();
 
-    if (cached?.resumo) {
-      return new Response(JSON.stringify({ success: true, resumo: cached.resumo, cached: true }), { headers: json });
+      if (cached?.resumo) {
+        return new Response(JSON.stringify({ success: true, resumo: cached.resumo, cached: true }), { headers: json });
+      }
     }
 
     const promptPdf = `Você é um assistente de transparência pública municipal de Piracanjuba, GO.
@@ -204,29 +199,31 @@ Gere um resumo em 2-3 frases simples explicando o que este decreto faz na práti
     const documento = decreto.fonte_url ? await baixarPdfOficial(decreto.fonte_url) : null;
 
     if (documento) {
-      const r = await resumirComPdf(apiKey, documento, promptPdf);
+      const r = await resumirComPdf(documento, promptPdf);
       if ("resumo" in r) resumo = r.resumo;
       else if (r.erro === 429 || r.erro === 402) erroQuota = r.erro; // cota: nao adianta cair pro texto
     }
 
+    // O PDF existe e não foi lido: o resumo vale só no dia e não vira o resumo do decreto.
+    const semDocumento = temPdf && !resumo;
     if (!resumo && !erroQuota) {
-      const r = await resumirComTexto(apiKey, promptTexto);
+      const r = await resumirComTexto(promptTexto);
       if ("resumo" in r) resumo = r.resumo;
       else erroQuota = r.erro;
     }
 
     if (!resumo) return respostaErro(erroQuota || 500, json);
 
-    await supabase.from("decretos").update({ resumo_ia: resumo }).eq("id", decreto_id);
+    if (!semDocumento) await supabase.from("decretos").update({ resumo_ia: resumo }).eq("id", decreto_id);
     await supabase.from("resumos_ia_cache").upsert(
-      { contexto: "decreto", chave: cacheChave, ano: cacheAno, resumo },
+      { contexto: "decreto", chave: semDocumento ? chaveDoDia : cacheChave, ano: cacheAno, resumo },
       { onConflict: "contexto,chave,ano" }
     );
 
     return new Response(JSON.stringify({ success: true, resumo }), { headers: json });
   } catch (error) {
     console.error("summarize-decreto error:", error);
-    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : "Erro interno" }), {
+    return new Response(JSON.stringify({ error: "Erro inesperado ao gerar resumo. Tente novamente." }), {
       status: 500,
       headers: json,
     });

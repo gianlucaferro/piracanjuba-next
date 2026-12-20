@@ -1,7 +1,7 @@
 -- Roda depois de 20261219230100_cron_envia_segredo.sql.
 SELECT public.fixture_assert(NOT has_function_privilege(papel,'public.invoke_edge_function(text)','EXECUTE'),papel||' não dispara rotina')
 FROM unnest(ARRAY['anon','authenticated']) papel;
-SELECT public.fixture_assert(has_function_privilege('service_role','public.invoke_edge_function(text)','EXECUTE'),'rotina interna preservada');
+SELECT public.fixture_assert(has_function_privilege('postgres','public.invoke_edge_function(text)','EXECUTE'),'pg_cron continua disparando');
 TRUNCATE public.fixture_requests;
 SELECT public.invoke_edge_function('send-weekly-digest');
 SELECT public.fixture_assert(count(*)=1,'o e-mail semanal gera um pedido só') FROM public.fixture_requests;

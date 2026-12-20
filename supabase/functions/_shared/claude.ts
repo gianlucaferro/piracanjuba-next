@@ -3,7 +3,7 @@
 // pela reserva que já existia (OpenRouter, depois Gemini). Apagar o segredo
 // ANTHROPIC_API_KEY_VIAGGI devolve tudo à reserva, sem novo deploy.
 import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
-import { reservarGasto } from "./orcamento-ia.ts";
+import { bytesUtf8, reservarGasto } from "./orcamento-ia.ts";
 
 export const CLAUDE_MODEL = "claude-sonnet-5-5";
 const KEY_NAME = "ANTHROPIC_API_KEY_VIAGGI";
@@ -14,17 +14,20 @@ const STYLE = "Escreva em português do Brasil. Não use travessão (— ou –)
 // Preço do Sonnet 5.5 conferido no Console em 2026-12-19: US$ 2 e US$ 10 por milhão de tokens.
 const USD_ENTRADA = 2 / 1e6;
 const USD_SAIDA = 10 / 1e6;
-// Estimativas por cima, só para a reserva: o gasto real vem no `usage` da resposta.
-const TOKENS_POR_PAGINA = 3_500;
-const CHARS_POR_TOKEN = 2.5;
-const BASE64_POR_PAGINA = 66_000; // ~50 mil bytes
+/** O que a API acrescenta ao pedido: marcas de cada mensagem e a instrução do formato JSON. */
+const FOLGA_ENTRADA = 1_000;
+/** A contagem da API é uma estimativa e pode diferir um pouco do cobrado. */
+const MARGEM_CONTAGEM = 1.05;
+/** Resposta interrompida: raciocínio e texto já gerados que ainda não tinham chegado. */
+const FOLGA_SAIDA = 2_000;
 /** Nenhum pedido legítimo chega perto: o maior é o contexto do chatbot, com cerca de 40 mil. */
-const MAX_CHARS = 200_000;
+const MAX_BYTES = 200_000;
 
-const paginasDoBase64 = (base64: string) => Math.ceil(base64.length / BASE64_POR_PAGINA);
+/** Teto de tokens do texto do pedido inteiro (prompt, instruções, formato e rótulos), sem os PDFs. */
+const bytesDoTexto = (corpo: unknown) =>
+  bytesUtf8(JSON.stringify(corpo, (chave, valor) => (chave === "data" && typeof valor === "string" ? "" : valor)));
 
-const estimativa = (chars: number, paginas: number) =>
-  (chars / CHARS_POR_TOKEN + paginas * TOKENS_POR_PAGINA) * USD_ENTRADA + MAX_TOKENS * USD_SAIDA;
+const gastoMaximo = (tokensEntrada: number) => tokensEntrada * USD_ENTRADA + MAX_TOKENS * USD_SAIDA;
 
 const gastoReal = (entrada: number, saida: number) => entrada * USD_ENTRADA + saida * USD_SAIDA;
 
@@ -52,7 +55,7 @@ interface ClaudeTextOptions {
   fn: string;
   prompt: string;
   pdfBase64?: string | null;
-  /** Páginas do PDF, quando já contadas. Sem isso, a reserva de gasto estima pelo tamanho. */
+  /** Páginas do PDF. Não entram na reserva: uma página cheia de texto passa de qualquer estimativa. */
   paginas?: number;
   /** Coleta autenticada (cron): gasta do teto da rotina, não do público. */
   rotina?: boolean;
@@ -73,36 +76,50 @@ const pdf = (data: string) => ({
 /** Texto da resposta (JSON quando há `schema`), ou null para seguir pela reserva. */
 export async function claudeText(options: ClaudeTextOptions): Promise<string | null> {
   if (!hasClaude()) return null;
-  const { fn, prompt, pdfBase64, paginas, rotina, schema, effort = "low", exemplos = [], timeoutMs = 30_000, fetchImpl = fetch } = options;
-  const chars = prompt.length + exemplos.reduce((total, exemplo) => total + exemplo.resposta.length, 0);
-  if (chars > MAX_CHARS) {
+  const { fn, prompt, pdfBase64, rotina, schema, effort = "low", exemplos = [], timeoutMs = 30_000, fetchImpl = fetch } = options;
+  const corpo = {
+    model: CLAUDE_MODEL,
+    system: STYLE,
+    messages: [{
+      role: "user" as const,
+      content: [
+        ...exemplos.flatMap((exemplo, i) => [
+          pdf(exemplo.pdfBase64),
+          { type: "text" as const, text: `Exemplo ${i + 1}: documento já conferido a olho. Resposta certa:\n${exemplo.resposta}` },
+        ]),
+        ...(exemplos.length ? [{ type: "text" as const, text: "Agora o documento a ler:" }] : []),
+        ...(pdfBase64 ? [pdf(pdfBase64)] : []),
+        { type: "text" as const, text: prompt },
+      ],
+    }],
+    output_config: { effort, ...(schema ? { format: { type: "json_schema" as const, schema } } : {}) },
+  };
+  let tokens = bytesDoTexto(corpo);
+  if (tokens > MAX_BYTES) {
     logBackup(fn, "texto acima do limite");
     return null;
   }
-  const totalPaginas = (pdfBase64 ? paginas ?? paginasDoBase64(pdfBase64) : 0) +
-    exemplos.reduce((total, exemplo) => total + paginasDoBase64(exemplo.pdfBase64), 0);
-  const reserva = await reservarGasto({ provedor: "anthropic", fn, usd: estimativa(chars, totalPaginas), rotina, fetchImpl });
-  if (!reserva) return null;
+  const { messages } = createClient(fetchImpl);
+  // Um prazo só para a contagem e a resposta.
   const signal = AbortSignal.timeout(timeoutMs);
+  if (pdfBase64 || exemplos.length) {
+    try {
+      // Contagem gratuita da própria API, com o mesmo pedido. Sem ela não há teto, e a reserva responde.
+      tokens = Math.ceil((await messages.countTokens(corpo, { signal })).input_tokens * MARGEM_CONTAGEM);
+    } catch (error) {
+      logBackup(fn, `contagem de tokens: ${failureReason(error, signal)}`);
+      return null;
+    }
+  }
+  const reserva = await reservarGasto({ provedor: "anthropic", fn, usd: gastoMaximo(tokens + FOLGA_ENTRADA), rotina, fetchImpl });
+  if (!reserva) return null;
+  if (signal.aborted) {
+    await reserva.acertar(0);
+    logBackup(fn, "prazo");
+    return null;
+  }
   try {
-    const message = await createClient(fetchImpl).messages.create({
-      model: CLAUDE_MODEL,
-      max_tokens: MAX_TOKENS,
-      system: STYLE,
-      messages: [{
-        role: "user",
-        content: [
-          ...exemplos.flatMap((exemplo, i) => [
-            pdf(exemplo.pdfBase64),
-            { type: "text" as const, text: `Exemplo ${i + 1}: documento já conferido a olho. Resposta certa:\n${exemplo.resposta}` },
-          ]),
-          ...(exemplos.length ? [{ type: "text" as const, text: "Agora o documento a ler:" }] : []),
-          ...(pdfBase64 ? [pdf(pdfBase64)] : []),
-          { type: "text" as const, text: prompt },
-        ],
-      }],
-      output_config: { effort, ...(schema ? { format: { type: "json_schema" as const, schema } } : {}) },
-    }, { signal });
+    const message = await messages.create({ ...corpo, max_tokens: MAX_TOKENS }, { signal });
     await reserva.acertar(gastoReal(message.usage.input_tokens, message.usage.output_tokens));
     const text = message.content.map((block) => (block.type === "text" ? block.text : "")).join("").trim();
     // Recusa e resposta cortada chegam com HTTP 200: só "end_turn" vale.
@@ -132,12 +149,21 @@ interface ClaudeChatOptions {
 export async function claudeChatStream(options: ClaudeChatOptions): Promise<ReadableStream<Uint8Array> | null> {
   if (!hasClaude()) return null;
   const { messages, fetchImpl = fetch, firstTextMs = 20_000, totalMs = 60_000 } = options;
-  const chars = messages.reduce((total, message) => total + message.content.length, 0);
-  if (chars > MAX_CHARS) {
+  const conversation = messages.filter((message) => message.role !== "system") as Array<{ role: "user" | "assistant"; content: string }>;
+  // A API exige que a conversa comece pelo usuário.
+  while (conversation[0]?.role === "assistant") conversation.shift();
+  const corpo = {
+    model: CLAUDE_MODEL,
+    system: [...messages.filter((message) => message.role === "system").map((message) => message.content), STYLE].join("\n\n"),
+    messages: conversation,
+    output_config: { effort: "low" as const },
+  };
+  const tokens = bytesDoTexto(corpo);
+  if (tokens > MAX_BYTES) {
     logBackup("chatbot", "texto acima do limite");
     return null;
   }
-  const reserva = await reservarGasto({ provedor: "anthropic", fn: "chatbot", usd: estimativa(chars, 0), fetchImpl });
+  const reserva = await reservarGasto({ provedor: "anthropic", fn: "chatbot", usd: gastoMaximo(tokens + FOLGA_ENTRADA), fetchImpl });
   if (!reserva) return null;
   const abort = new AbortController();
   let timer = setTimeout(() => abort.abort(), firstTextMs);
@@ -145,24 +171,17 @@ export async function claudeChatStream(options: ClaudeChatOptions): Promise<Read
   const chunk = (text: string) => encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text } }] })}\n\n`);
 
   try {
-    const conversation = messages.filter((message) => message.role !== "system") as Array<{ role: "user" | "assistant"; content: string }>;
-    // A API exige que a conversa comece pelo usuário.
-    while (conversation[0]?.role === "assistant") conversation.shift();
-    const stream = await createClient(fetchImpl).messages.create({
-      model: CLAUDE_MODEL,
-      max_tokens: MAX_TOKENS,
-      system: [...messages.filter((message) => message.role === "system").map((message) => message.content), STYLE].join("\n\n"),
-      messages: conversation,
-      output_config: { effort: "low" },
-      stream: true,
-    }, { signal: abort.signal });
+    const stream = await createClient(fetchImpl).messages.create({ ...corpo, max_tokens: MAX_TOKENS, stream: true }, { signal: abort.signal });
 
     const events = stream[Symbol.asyncIterator]();
     let stopReason: string | null = null;
     let entrada = 0;
     let saida = 0;
-    // Só acerta com a contagem final; stream interrompido fica com a reserva, que é maior.
-    const acertar = () => (saida ? reserva.acertar(gastoReal(entrada, saida)) : Promise.resolve());
+    let emitidos = 0;
+    // A contagem da saída só vem no fim. Interrompida antes, a resposta custou a entrada informada no
+    // início mais o que já foi emitido, com os bytes como teto de tokens, e nunca mais que a reserva.
+    const acertar = () =>
+      reserva.acertar(saida ? gastoReal(entrada, saida) : Math.min(reserva.usd, gastoReal(entrada, emitidos + FOLGA_SAIDA)));
     const nextText = async (): Promise<string | null> => {
       for (;;) {
         const { done, value } = await events.next();
@@ -172,14 +191,21 @@ export async function claudeChatStream(options: ClaudeChatOptions): Promise<Read
           stopReason = value.delta.stop_reason;
           saida = value.usage.output_tokens;
         }
-        if (value.type === "content_block_delta" && value.delta.type === "text_delta" && value.delta.text) return value.delta.text;
+        if (value.type !== "content_block_delta") continue;
+        // A assinatura traz o raciocínio inteiro cifrado: o tamanho dela mede o que ele custou.
+        if (value.delta.type === "signature_delta") emitidos += value.delta.signature.length;
+        if (value.delta.type === "text_delta" && value.delta.text) {
+          emitidos += bytesUtf8(value.delta.text);
+          return value.delta.text;
+        }
       }
     };
 
     const first = await nextText();
     clearTimeout(timer);
     if (first === null) {
-      await acertar();
+      // Sem palavra nem contagem, não se sabe quanto o modelo raciocinou: a reserva fica inteira.
+      if (saida) await acertar();
       logBackup("chatbot", stopReason ?? "resposta vazia");
       return null;
     }
@@ -203,12 +229,14 @@ export async function claudeChatStream(options: ClaudeChatOptions): Promise<Read
           controller.close();
         } catch (error) {
           clearTimeout(timer);
+          await acertar();
           controller.error(error);
         }
       },
       cancel() {
         clearTimeout(timer);
         abort.abort();
+        return acertar();
       },
     });
   } catch (error) {

@@ -3,10 +3,8 @@ import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-se
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import {
   corsHeaders,
-  geminiChat,
   openrouterChat,
   hasOpenRouter,
-  MODELS,
   GeminiUpstreamError,
   geminiErrorToResponse,
   jsonError,
@@ -14,6 +12,7 @@ import {
 import { buildBenefitContextRows } from "../_shared/beneficios-context.ts";
 import { artigosCitadosNaPergunta, linhasDosArtigosCitados, rotuloArtigoLeiOrganica } from "../_shared/lei-organica.ts";
 import { claudeChatStream } from "../_shared/claude.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 import { normalizeChatSources, recordPeriods, safeSourceUrl, streamWithSources, type ChatSource } from "../_shared/chatbot-sources.ts";
 
 // Chatbot público do Piracanjuba.ai.
@@ -742,7 +741,7 @@ ${contexto}`;
     // barato travado dentro de openrouterChat.
     const resp = hasOpenRouter()
       ? await openrouterChat({ fn: "chatbot", messages, temperature: 0.3, maxTokens: 4_096, stream: true })
-      : await geminiChat({ model: MODELS.flashLite, messages, temperature: 0.3, maxTokens: 4_096, stream: true });
+      : await fetchGemini("chatbot", "gemini-2.5-flash-lite", { messages, temperature: 0.3, max_tokens: 4_096, stream: true });
     if (!resp.ok) {
       return geminiErrorToResponse(new GeminiUpstreamError(resp.status, await resp.text()));
     }

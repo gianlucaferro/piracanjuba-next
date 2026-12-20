@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,7 +30,6 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const lovableKey = Deno.env.get("GEMINI_API_KEY")!;
   const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
@@ -92,22 +92,20 @@ CATEGORIA: [categoria escolhida]`;
     if (!_g.allowed) return guardBlockedResponse(_g);
 
 
-    const aiResp = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${lovableKey}`,
-      },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash-lite",
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 400,
-      }),
+    const aiResp = await fetchGemini("summarize-lei-municipal", "gemini-2.5-flash-lite", {
+      messages: [{ role: "user", content: prompt }],
+      max_tokens: 400,
     });
 
+    if (aiResp.status === 402) {
+      return new Response(JSON.stringify({ error: "O limite de resumos por IA foi atingido. Tente mais tarde ou consulte a fonte oficial." }), {
+        status: 402,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     if (!aiResp.ok) throw new Error(`AI error: ${aiResp.status}`);
-    const aiData = await aiResp.json();
-    const content = aiData.choices?.[0]?.message?.content?.trim() || "";
+    const escolha = (await aiResp.json()).choices?.[0];
+    const content = (escolha?.finish_reason === "stop" && escolha.message?.content?.trim()) || "";
 
     // Parse response
     let resumo = lei.resumo_ia || "";
@@ -124,18 +122,21 @@ CATEGORIA: [categoria escolhida]`;
       categoria = found || parsed;
     }
 
-    if (!resumo) resumo = "Não foi possível gerar o resumo.";
+    // Resposta vazia ou cortada não fica guardada como se fosse o resumo.
+    if (!content || !resumo) {
+      return new Response(JSON.stringify({ error: "Não foi possível gerar o resumo agora." }), {
+        status: 502,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     if (!categoria) categoria = "Outros";
 
-    // Salva no cache (so quando gerou de verdade, nunca o fallback de erro)
-    if (resumo && resumo !== "Não foi possível gerar o resumo.") {
-      await supabase.from("resumos_ia_cache").upsert({
-        contexto: "lei_municipal",
-        chave: cacheChave,
-        ano: cacheAno,
-        resumo,
-      }, { onConflict: "contexto,chave,ano" });
-    }
+    await supabase.from("resumos_ia_cache").upsert({
+      contexto: "lei_municipal",
+      chave: cacheChave,
+      ano: cacheAno,
+      resumo,
+    }, { onConflict: "contexto,chave,ano" });
 
     await supabase.from("leis_municipais").update({ resumo_ia: resumo, categoria }).eq("id", lei_id);
 

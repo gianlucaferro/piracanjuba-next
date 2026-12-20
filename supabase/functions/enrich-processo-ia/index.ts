@@ -12,6 +12,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkCentiAuth } from "../_shared/centi-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 import { detectarSentenca, ocultarParticulares, type ProcessoEscavador, resumirAndamento, situacao, statusPredito } from "../_shared/escavador-processo.ts";
 
 const corsHeaders = {
@@ -23,7 +24,6 @@ const ESCAVADOR_BASE = "https://api.escavador.com/api/v2";
 // gemini-2.5-flash-lite: free tier 1000 req/dia (vs 20/dia do gemini-2.5-flash).
 // Pra resumos curtos baseados em contexto rico do Escavador, lite tem qualidade ótima.
 const GEMINI_MODEL = "gemini-2.5-flash-lite";
-const GEMINI_BASE = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 type Movimentacao = {
   id: number;
@@ -133,29 +133,25 @@ REGRAS:
 - Termine sem reticências, sem "etc".`;
 }
 
-async function gerarResumoGemini(apiKey: string, prompt: string): Promise<string | null> {
+async function gerarResumoGemini(prompt: string): Promise<string | null> {
   try {
-    const resp = await fetch(`${GEMINI_BASE}?key=${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.3,
-          // Gemini 2.5 Flash usa "thinking tokens" que consomem maxOutputTokens.
-          // Desativamos thinking pra tarefa simples de resumo + reservamos margem.
-          maxOutputTokens: 1024,
-          topP: 0.9,
-          thinkingConfig: { thinkingBudget: 0 },
-        },
-        safetySettings: [
-          { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_ONLY_HIGH" },
-          { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_ONLY_HIGH" },
-          { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_ONLY_HIGH" },
-          { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_ONLY_HIGH" },
-        ],
-      }),
-    });
+    const resp = await fetchGemini("enrich-processo-ia", GEMINI_MODEL, {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.3,
+        // Gemini 2.5 Flash usa "thinking tokens" que consomem maxOutputTokens.
+        // Desativamos thinking pra tarefa simples de resumo + reservamos margem.
+        maxOutputTokens: 1024,
+        topP: 0.9,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+      safetySettings: [
+        { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_ONLY_HIGH" },
+        { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_ONLY_HIGH" },
+        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_ONLY_HIGH" },
+        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_ONLY_HIGH" },
+      ],
+    }, { rotina: true, formato: "nativo" });
     if (!resp.ok) {
       const txt = await resp.text();
       console.error("Gemini error:", resp.status, txt.slice(0, 200));
@@ -266,11 +262,11 @@ Deno.serve(async (req) => {
 
       // 4. Gerar resumo IA — com retry em modo compact se o prompt grande falhar
       const prompt = buildPrompt(proc, movimentacoes, nomePessoa, situacaoAtual, false);
-      let resumo = movimentacoes.length === 0 ? semAndamentos : await gerarResumoGemini(GEMINI_API_KEY, prompt);
+      let resumo = movimentacoes.length === 0 ? semAndamentos : await gerarResumoGemini(prompt);
       if (!resumo) {
         await new Promise((r) => setTimeout(r, 700));
         const promptCompact = buildPrompt(proc, movimentacoes, nomePessoa, situacaoAtual, true);
-        resumo = await gerarResumoGemini(GEMINI_API_KEY, promptCompact);
+        resumo = await gerarResumoGemini(promptCompact);
       }
 
       // 5. Salvar

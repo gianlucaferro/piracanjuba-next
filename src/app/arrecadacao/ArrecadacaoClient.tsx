@@ -191,9 +191,9 @@ function CardsResumo({ dados, anoSelecionado }: { dados: ArrecadacaoMunicipal[];
         {cards.map(c => {
           const Icon = c.icon;
           const v = variacao(c.valor, c.anterior);
-          const isExpanded = expandedCard === c.label;
-          const isLoading = loadingResumo === c.label;
           const temValor = c.valor > 0;
+          const isExpanded = temValor && expandedCard === c.label;
+          const isLoading = loadingResumo === c.label;
           return (
             <Card
               key={c.label}
@@ -990,7 +990,7 @@ export default function Arrecadacao() {
 
         {!isLoading && !error && dados.length > 0 && (
           <>
-            <CardsResumo dados={dados} anoSelecionado={anoAtivo} />
+            <CardsResumo key={anoAtivo} dados={dados} anoSelecionado={anoAtivo} />
             <GraficosSection dados={dados} anoSelecionado={anoAtivo} />
             <TabelaDetalhada dados={dados} />
             <SecaoIPVA dados={dados} />

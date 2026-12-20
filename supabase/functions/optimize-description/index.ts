@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -50,20 +51,11 @@ serve(async (req) => {
       .filter(Boolean)
       .join("\n");
 
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${GEMINI_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "gemini-2.5-flash-lite",
-          messages: [
-            {
-              role: "system",
-              content: `Você é um especialista em anúncios de classificados online para uma cidade pequena do interior de Goiás (Piracanjuba). Sua tarefa é otimizar a descrição de um anúncio de compra e venda.
+    const response = await fetchGemini("optimize-description", "gemini-2.5-flash-lite", {
+      messages: [
+        {
+          role: "system",
+          content: `Você é um especialista em anúncios de classificados online para uma cidade pequena do interior de Goiás (Piracanjuba). Sua tarefa é otimizar a descrição de um anúncio de compra e venda.
 
 Regras:
 - Reescreva a descrição de forma profissional, clara e atrativa
@@ -77,17 +69,21 @@ Regras:
 - NÃO invente informações que o vendedor não mencionou
 - NÃO inclua preço nem dados de contato na descrição
 - Responda APENAS com o texto da descrição otimizada, sem explicações`,
-            },
-            {
-              role: "user",
-              content: userInput,
-            },
-          ],
-          max_tokens: 300,
-        }),
-      }
-    );
+        },
+        {
+          role: "user",
+          content: userInput,
+        },
+      ],
+      max_tokens: 300,
+    });
 
+    if (response.status === 402) {
+      return new Response(
+        JSON.stringify({ error: "O limite de textos por IA foi atingido. Escreva a descrição ou tente mais tarde." }),
+        { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
     if (!response.ok) {
       const errBody = await response.text();
       console.error("Gemini API error:", response.status, errBody);

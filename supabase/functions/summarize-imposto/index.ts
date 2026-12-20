@@ -1,8 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
-import { lerPedidoImposto, totaisImposto } from "../_shared/imposto-resumo.ts";
+import { chaveImposto, lerPedidoImposto, totaisImposto } from "../_shared/imposto-resumo.ts";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 
 // Nome novo: os resumos do contexto "imposto" foram feitos com números enviados pelo navegador.
 const CONTEXTO = "imposto_v2";
@@ -34,31 +35,33 @@ serve(async (req) => {
     }
 
     const { categoria, ano: anoAtual } = pedido;
-    // Check cache first
-    const { data: cached } = await supabase
-      .from("resumos_ia_cache")
-      .select("resumo")
-      .eq("contexto", CONTEXTO)
-      .eq("chave", categoria)
-      .eq("ano", anoAtual)
-      .maybeSingle();
-
-    if (cached?.resumo) {
-      return new Response(JSON.stringify({ resumo: cached.resumo, cached: true }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
     const { data: linhas, error: erroLeitura } = await supabase
       .from("arrecadacao_municipal")
       .select("tipo, categoria, ano, valor")
       .in("ano", [anoAtual, anoAtual - 1])
       .limit(5_000);
     if (erroLeitura) throw new Error("Falha ao ler a arrecadação");
-    const { atual: valorAtual, anterior: valorAnterior } = totaisImposto(linhas ?? [], pedido);
+    const totais = totaisImposto(linhas ?? [], pedido);
+    const { atual: valorAtual, anterior: valorAnterior } = totais;
     if (valorAtual <= 0) {
       return new Response(JSON.stringify({ error: "Sem valor publicado para este ano." }), {
         status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Check cache first
+    const chave = chaveImposto(categoria, totais);
+    const { data: cached } = await supabase
+      .from("resumos_ia_cache")
+      .select("resumo")
+      .eq("contexto", CONTEXTO)
+      .eq("chave", chave)
+      .eq("ano", anoAtual)
+      .maybeSingle();
+
+    if (cached?.resumo) {
+      return new Response(JSON.stringify({ resumo: cached.resumo, cached: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -89,20 +92,12 @@ Não use bullet points, escreva em texto corrido. Seja direto e objetivo.`;
     if (!_g.allowed) return guardBlockedResponse(_g);
 
 
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${GEMINI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash-lite",
-        max_tokens: 800,
-        messages: [
-          { role: "system", content: "Você é um assistente de transparência pública municipal. Responda sempre em português brasileiro, de forma simples e acessível." },
-          { role: "user", content: prompt },
-        ],
-      }),
+    const response = await fetchGemini("summarize-imposto", "gemini-2.5-flash-lite", {
+      max_tokens: 800,
+      messages: [
+        { role: "system", content: "Você é um assistente de transparência pública municipal. Responda sempre em português brasileiro, de forma simples e acessível." },
+        { role: "user", content: prompt },
+      ],
     });
 
     if (!response.ok) {
@@ -113,7 +108,7 @@ Não use bullet points, escreva em texto corrido. Seja direto e objetivo.`;
         });
       }
       if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Créditos de IA esgotados." }), {
+        return new Response(JSON.stringify({ error: "O limite de resumos por IA foi atingido. Tente mais tarde ou consulte a fonte oficial." }), {
           status: 402,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -123,15 +118,22 @@ Não use bullet points, escreva em texto corrido. Seja direto e objetivo.`;
       throw new Error("Gemini API error");
     }
 
-    const data = await response.json();
-    const resumo = data.choices?.[0]?.message?.content || "Resumo não disponível.";
+    const escolha = (await response.json()).choices?.[0];
+    const resumo = escolha?.message?.content?.trim();
+    // Resposta vazia ou cortada não fica guardada como se fosse o resumo.
+    if (!resumo || escolha.finish_reason !== "stop") {
+      return new Response(JSON.stringify({ error: "Não foi possível gerar o resumo agora." }), {
+        status: 502,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Save to cache (fire-and-forget)
     supabase
       .from("resumos_ia_cache")
       .upsert({
         contexto: CONTEXTO,
-        chave: categoria,
+        chave,
         ano: anoAtual,
         resumo,
       }, { onConflict: "contexto,chave,ano" })
@@ -144,8 +146,7 @@ Não use bullet points, escreva em texto corrido. Seja direto e objetivo.`;
     });
   } catch (e) {
     console.error("summarize-imposto error:", e);
-    const msg = e instanceof Error ? e.message : "Unknown error";
-    return new Response(JSON.stringify({ error: msg }), {
+    return new Response(JSON.stringify({ error: "Não foi possível gerar o resumo no momento." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

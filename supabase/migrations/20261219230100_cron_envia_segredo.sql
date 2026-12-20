@@ -37,5 +37,6 @@ begin
 end;
 $function$;
 
+-- Permissões como na 20260724074700: quem dispara é o pg_cron, como postgres. Nenhum grant novo, que a
+-- volta não desfaria.
 revoke all on function public.invoke_edge_function(text) from public, anon, authenticated;
-grant execute on function public.invoke_edge_function(text) to service_role;

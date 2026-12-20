@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -79,20 +80,12 @@ Responda em português, de forma clara e objetiva. Não invente dados.`;
     if (!_g.allowed) return guardBlockedResponse(_g);
 
 
-    const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${GEMINI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash",
-        max_tokens: 4_096,
-        messages: [
-          { role: "system", content: "Você é um assistente de transparência pública. Seja conciso e informativo." },
-          { role: "user", content: prompt },
-        ],
-      }),
+    const aiResponse = await fetchGemini("summarize-secretario", "gemini-2.5-flash", {
+      max_tokens: 4_096,
+      messages: [
+        { role: "system", content: "Você é um assistente de transparência pública. Seja conciso e informativo." },
+        { role: "user", content: prompt },
+      ],
     });
 
     if (!aiResponse.ok) {
@@ -103,25 +96,29 @@ Responda em português, de forma clara e objetiva. Não invente dados.`;
         });
       }
       if (status === 402) {
-        return new Response(JSON.stringify({ error: "Créditos de IA esgotados." }), {
+        return new Response(JSON.stringify({ error: "O limite de resumos por IA foi atingido. Tente mais tarde ou consulte a fonte oficial." }), {
           status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
       throw new Error(`AI error: ${status}`);
     }
 
-    const aiData = await aiResponse.json();
-    const resumo = aiData.choices?.[0]?.message?.content || "Não foi possível gerar o resumo.";
-
-    // Salva no cache (so quando gerou de verdade, nunca o fallback de erro)
-    if (resumo && resumo !== "Não foi possível gerar o resumo.") {
-      await sb.from("resumos_ia_cache").upsert({
-        contexto: "secretario",
-        chave: cacheChave,
-        ano: cacheAno,
-        resumo,
-      }, { onConflict: "contexto,chave,ano" });
+    const escolha = (await aiResponse.json()).choices?.[0];
+    const resumo = escolha?.message?.content?.trim();
+    // Resposta vazia ou cortada não fica guardada como se fosse o resumo.
+    if (!resumo || escolha.finish_reason !== "stop") {
+      return new Response(JSON.stringify({ error: "Não foi possível gerar o resumo agora." }), {
+        status: 502,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
+
+    await sb.from("resumos_ia_cache").upsert({
+      contexto: "secretario",
+      chave: cacheChave,
+      ano: cacheAno,
+      resumo,
+    }, { onConflict: "contexto,chave,ano" });
 
     return new Response(
       JSON.stringify({ secretaria, resumo }),

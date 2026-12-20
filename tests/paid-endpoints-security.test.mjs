@@ -11,7 +11,7 @@ async function sandbox({ slug, client = {}, fetcher, env = {}, extra = {} } = {}
   const claudeInesperada = async () => { calls.claude++; throw new Error("Claude inesperada no teste"); };
   const context = vm.createContext({
     console: { log() {}, warn() {}, error() {} }, Request, Response, Headers, URL,
-    TextEncoder, TextDecoder, Uint8Array, AbortSignal, crypto: webcrypto,
+    TextEncoder, TextDecoder, Uint8Array, AbortSignal, ReadableStream, crypto: webcrypto,
     setTimeout: callback => { callback(); return 0; },
     corsHeaders: { "Access-Control-Allow-Origin": "*" },
     buildBenefitContextRows: () => [],
@@ -96,13 +96,38 @@ for (const slug of ["backfill-servidor-resumos", "analyze-contrato-risco"]) {
   });
 }
 
+const ROTINA = { "x-cron-secret": "fixture-cron" };
+/** Consulta ao banco que aceita qualquer filtro e volta vazia. */
+const semDados = new Proxy(() => semDados, { get: (_alvo, campo) => (campo === "then" ? ok => Promise.resolve({ data: null, count: null, error: null }).then(ok) : semDados) });
+
+test("ai-search, sem tela no site, recusa visitante e chave anon antes de banco ou IA", async () => {
+  const { context, calls } = await sandbox({ slug: "ai-search" });
+  for (const headers of [{}, { Authorization: "Bearer fixture-anon", apikey: "fixture-anon" }]) {
+    assert.equal((await context.handler(request({ question: "Como estão as obras?" }, headers))).status, 401);
+  }
+  assert.deepEqual([calls.client, calls.fetch.length], [0, 0]);
+});
+
+test("ai-search gasta do teto da rotina e repassa o stream; com o teto atingido, responde 402 sem chamar a IA", async () => {
+  const client = { rpc: async () => ({ data: { allowed: true }, error: null }), from: () => semDados };
+  for (const permitido of [true, false]) {
+    const { context, calls } = await sandbox({ slug: "ai-search", client, fetcher: async url => (
+      url.includes("/rpc/") ? Response.json({ permitido, id: "r" }) : new Response("data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } })
+    ) });
+    const response = await context.handler(request({ question: "Como estão as obras?" }, ROTINA));
+    assert.deepEqual([response.status, await response.text()], permitido ? [200, "data: [DONE]\n\n"] : [402, '{"error":"Créditos insuficientes para IA."}']);
+    assert.equal(JSON.parse(calls.fetch[0].options.body).p_escopo, "gemini:rotina");
+    assert.equal(calls.fetch.length, permitido ? 2 : 1);
+  }
+});
+
 test("ai-search bloqueia quota antes das leituras de contexto e do fornecedor", async () => {
   let reads = 0;
   const { context, calls } = await sandbox({ slug: "ai-search", client: {
     rpc: async () => ({ data: null, error: { message: "offline" } }),
     from: () => { reads++; throw new Error("Contexto não deveria ser lido"); },
   } });
-  const response = await context.handler(request({ question: "Como estão as obras?" }));
+  const response = await context.handler(request({ question: "Como estão as obras?" }, ROTINA));
   assert.equal(response.status, 503);
   assert.equal(reads, 0);
   assert.equal(calls.fetch.length, 0);
@@ -111,9 +136,9 @@ test("ai-search bloqueia quota antes das leituras de contexto e do fornecedor", 
 test("ai-search valida pergunta e corpo antes da quota", async () => {
   let reservations = 0;
   const { context } = await sandbox({ slug: "ai-search", client: { rpc: async () => { reservations++; throw new Error("Não deveria reservar"); } } });
-  assert.equal((await context.handler(request({ question: "" }))).status, 400);
-  assert.equal((await context.handler(request({ question: "a".repeat(4001) }))).status, 400);
-  assert.equal((await context.handler(request({ question: "ok", pad: "a".repeat(16384) }))).status, 413);
+  assert.equal((await context.handler(request({ question: "" }, ROTINA))).status, 400);
+  assert.equal((await context.handler(request({ question: "a".repeat(4001) }, ROTINA))).status, 400);
+  assert.equal((await context.handler(request({ question: "ok", pad: "a".repeat(16384) }, ROTINA))).status, 413);
   assert.equal(reservations, 0);
 });
 
@@ -175,23 +200,24 @@ test("visitante não altera provider ou modelo de resumo", async () => {
   assert.equal(calls.client, 0);
 });
 
-test("análise administrativa sinaliza 503 sem pagar quando quota fica indisponível", async () => {
+test("análise administrativa não gasta a quota de visitantes nem para com ela esgotada", async () => {
+  const consultadas = [];
   const client = {
-    rpc: async () => ({ data: null, error: { message: "offline" } }),
+    rpc: async (nome) => { consultadas.push(nome); return { data: { allowed: false, reason: "budget" }, error: null }; },
     from(table) {
       const data = table === "contratos" ? [{ id: "fixture", numero: "1", vigencia_inicio: "2025-01-01", empresa: "Fixture", valor: 10 }] : [];
       return { select() { return this; }, order() { return this; }, range() { return this; }, eq() { return this; },
+        upsert: async () => ({ error: null }),
         then(resolve, reject) { return Promise.resolve({ data, error: null }).then(resolve, reject); } };
     },
   };
-  const { context, calls } = await sandbox({ slug: "analyze-contrato-risco", client });
+  const { context } = await sandbox({
+    slug: "analyze-contrato-risco", client,
+    extra: { claudeText: async () => JSON.stringify({ risco_alto: false, score: 10, fatores: [] }) },
+  });
   const response = await context.handler(request({ desde: "2025-01-01", batch_size: 12 }, { "x-cron-secret": "fixture-cron" }));
-  assert.equal(response.status, 503);
-  const result = await response.json();
-  assert.equal(result.success, false);
-  assert.equal(result.stopped_reason, "unavailable");
-  assert.equal(result.analyzed, 0);
-  assert.equal(calls.fetch.length + calls.claude, 0);
+  const { success, analyzed } = await response.json();
+  assert.deepEqual([response.status, success, analyzed, consultadas], [200, true, 1, []]);
 });
 
 const dentroDoTeto = { permitido: true, dia: "2026-12-19" };

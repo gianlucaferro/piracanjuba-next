@@ -1,6 +1,7 @@
 // Atas Camara: extrair texto dos PDFs via FireCrawl com dedup
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { firecrawlScrape, limiteColeta } from "../_shared/firecrawl.ts";
+import { baixarPdfOficial, urlOficial } from "../_shared/pdf-oficial.ts";
 import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
@@ -33,7 +34,7 @@ Deno.serve(async (req) => {
 
     const candidatos = sessoes
       .map((s: any) => ({ data: s.sessao_data, url: s.ata_url || s.pdf_url || s.fonte_url }))
-      .filter(c => c.url && /\.pdf(\?|$)/i.test(c.url));
+      .filter(c => c.url && /\.pdf(\?|$)/i.test(c.url) && urlOficial(c.url));
     if (!candidatos.length) throw new Error("Nenhum PDF encontrado em presenca_sessoes");
 
     const urls = candidatos.map(c => c.url);
@@ -43,6 +44,8 @@ Deno.serve(async (req) => {
 
     const upserted: string[] = [];
     for (const c of novas) {
+      // O FireCrawl baixa sozinho e cobra pela leitura: so vai para la o PDF que passa nos limites.
+      if (!await baixarPdfOficial(c.url, { timeoutMs: 25_000 })) continue;
       const scraped = await firecrawlScrape(c.url, { formats: ["markdown"], parsePDF: true, onlyMainContent: false });
       creditsUsed += 1;
       if (!scraped.success || !scraped.data) continue;

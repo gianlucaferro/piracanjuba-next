@@ -8,6 +8,9 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+/** Depois disso, um PDF que o portal não entrega não deve voltar: o ato fica com o resumo dos dados. */
+const DIAS_DE_ESPERA = 7;
+
 // Pre-gera resumos de IA para atos da camara (default: Indicacoes, tipo 24) e guarda em
 // camara_atos.resumo_ia, pra UI mostrar o resumo direto no card sem o cidadao clicar.
 // Reutiliza summarize-generic (Claude, com o OpenRouter de reserva).
@@ -28,9 +31,11 @@ Deno.serve(async (req) => {
 
     const { data: alvos, error } = await sb
       .from("camara_atos")
-      .select("id")
+      .select("id, data_publicacao")
       .eq("tipo_codigo", tipoCodigo)
       .is("resumo_ia", null)
+      // Os novos primeiro: ato que falha todo dia não pode ocupar o lote inteiro.
+      .order("data_publicacao", { ascending: false, nullsFirst: false })
       .limit(batchSize);
     if (error) throw error;
 
@@ -48,25 +53,28 @@ Deno.serve(async (req) => {
 
     let gerados = 0, erros = 0, quotaParou = false;
     const conc = 6;
+    const limite = new Date(Date.now() - DIAS_DE_ESPERA * 86_400_000).toISOString().slice(0, 10);
 
-    const processOne = async (a: { id: string }) => {
+    const processOne = async (a: { id: string; data_publicacao: string | null }) => {
       try {
         const resp = await fetch(`${supabaseUrl}/functions/v1/summarize-generic`, {
           method: "POST",
           headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ origem: "ato_camara", id: a.id }),
+          // Sem data (a fonte traz data errada, e a coleta descarta), vale como antigo.
+          body: JSON.stringify({ origem: "ato_camara", id: a.id, aceita_sem_documento: (a.data_publicacao ?? "") < limite }),
           signal: AbortSignal.timeout(90000),
         });
         if (resp.ok) {
           const d = await resp.json().catch(() => ({}));
           const r = d?.resumo;
           if (r && typeof r === "string") {
-            await sb.from("camara_atos").update({
+            const { error: falha } = await sb.from("camara_atos").update({
               resumo_ia: r,
               resumo_ia_gerado_em: new Date().toISOString(),
               resumo_ia_modelo: d?.modelo || "openrouter",
             }).eq("id", a.id);
-            gerados++;
+            if (falha) erros++;
+            else gerados++;
           } else { erros++; }
         } else if (resp.status === 429 || resp.status === 402) {
           quotaParou = true;
@@ -85,7 +93,7 @@ Deno.serve(async (req) => {
       .is("resumo_ia", null);
 
     return new Response(
-      JSON.stringify({ success: true, gerados, erros, quotaParou, restantes: restantes ?? null }),
+      JSON.stringify({ success: gerados > 0, gerados, erros, quotaParou, restantes: restantes ?? null }),
       { headers: json },
     );
   } catch (e) {

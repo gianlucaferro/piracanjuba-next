@@ -1,12 +1,7 @@
-// Wrapper para Google Gemini API.
-// Substitui o antigo gateway `ai.gateway.lovable.dev` (lock-in Lovable).
-// Chat: usa endpoint OpenAI-compat (https://generativelanguage.googleapis.com/v1beta/openai/).
-// Áudio: usa generateContent nativo com inline_data (Whisper não existe no Gemini).
+// Peças comuns das funções de IA: cabeçalhos, erros e o chat pelo OpenRouter. As chamadas pagas saem
+// só de claude.ts e de orcamento-ia.ts, que reserva o gasto antes.
 
 import { fetchOpenRouter } from "./orcamento-ia.ts";
-
-const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
-const OPENAI_COMPAT_URL = `${GEMINI_BASE_URL}/openai/chat/completions`;
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,26 +9,10 @@ export const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-export const MODELS = {
-  // Equivalentes 1:1 aos nomes que o Lovable expunha (com prefixo `google/`).
-  flashPreview: "gemini-3-flash-preview",
-  flash: "gemini-2.5-flash",
-  flashLite: "gemini-2.5-flash-lite",
-} as const;
-
 export type ChatRole = "system" | "user" | "assistant";
 export interface ChatMessage {
   role: ChatRole;
   content: string;
-}
-
-interface GeminiChatOptions {
-  model: string;
-  messages: ChatMessage[];
-  maxTokens?: number;
-  temperature?: number;
-  /** Quando true, devolve o Response cru (com body em SSE) para repassar ao cliente. */
-  stream?: boolean;
 }
 
 export class GeminiAuthError extends Error {
@@ -54,47 +33,10 @@ export class GeminiUpstreamError extends Error {
   }
 }
 
-function getApiKey(): string {
-  const key = Deno.env.get("GEMINI_API_KEY");
-  if (!key) throw new GeminiAuthError();
-  return key;
-}
-
-/**
- * Tira o prefixo `google/` que era exigido pelo gateway Lovable.
- * `google/gemini-2.5-flash-lite` → `gemini-2.5-flash-lite`
- */
-export function normalizeModelName(model: string): string {
-  return model.startsWith("google/") ? model.slice("google/".length) : model;
-}
-
-export async function geminiChat(options: GeminiChatOptions): Promise<Response> {
-  const apiKey = getApiKey();
-  const body = {
-    model: normalizeModelName(options.model),
-    messages: options.messages,
-    ...(options.maxTokens !== undefined ? { max_tokens: options.maxTokens } : {}),
-    ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
-    ...(options.stream ? { stream: true } : {}),
-  };
-
-  return await fetch(OPENAI_COMPAT_URL, {
-    signal: AbortSignal.timeout(60_000),
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-}
-
 // --- OpenRouter (reserva da Claude, que é o provedor principal desde 2026-12-12: claude.ts) ---
 // O chatbot foi migrado do Gemini direto porque a key do Gemini é free-tier e satura (429).
 // TRAVA DE CUSTO DA RESERVA: modelo único mais barato + provider.allow_fallbacks:false, para NUNCA
 // escalar para um modelo/provider mais caro. Não aceita modelo por parâmetro de propósito.
-export { OPENROUTER_MODEL } from "./orcamento-ia.ts";
-
 export function hasOpenRouter(): boolean {
   return !!Deno.env.get("OPENROUTER_API_KEY");
 }
@@ -116,89 +58,6 @@ export async function openrouterChat({ fn, messages, temperature, maxTokens, str
     ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
     ...(stream ? { stream: true } : {}),
   });
-}
-
-interface ChatResponseShape {
-  choices?: Array<{ message?: { content?: string } }>;
-}
-
-/** Versão "completion": retorna só o texto (`choices[0].message.content`). */
-export async function geminiChatComplete(options: Omit<GeminiChatOptions, "stream">): Promise<string> {
-  const response = await geminiChat({ ...options, stream: false });
-  if (!response.ok) {
-    const bodyText = await response.text();
-    throw new GeminiUpstreamError(response.status, bodyText);
-  }
-  const data = (await response.json()) as ChatResponseShape;
-  return data.choices?.[0]?.message?.content?.trim() ?? "";
-}
-
-interface GeminiTranscribeOptions {
-  audio: Uint8Array;
-  mimeType: string;
-  /** Instrução adicional para o modelo. Por padrão pede transcrição em português. */
-  prompt?: string;
-  model?: string;
-}
-
-/**
- * Transcreve áudio usando `models/{model}:generateContent` com inline_data.
- * Substitui o uso de Whisper no antigo gateway Lovable. Limite prático: 20MB.
- */
-export async function geminiTranscribeAudio({
-  audio,
-  mimeType,
-  prompt = "Transcreva o áudio em português brasileiro de forma fiel. Responda apenas com a transcrição, sem comentários.",
-  model = MODELS.flash,
-}: GeminiTranscribeOptions): Promise<string> {
-  const apiKey = getApiKey();
-  const base64 = uint8ToBase64(audio);
-  const url = `${GEMINI_BASE_URL}/models/${normalizeModelName(model)}:generateContent`;
-
-  const response = await fetch(url, {
-    method: "POST",
-    signal: AbortSignal.timeout(45_000),
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            { inline_data: { mime_type: mimeType, data: base64 } },
-          ],
-        },
-      ],
-      generationConfig: { maxOutputTokens: 2_000 },
-    }),
-  });
-
-  if (!response.ok) {
-    const bodyText = await response.text();
-    throw new GeminiUpstreamError(response.status, bodyText);
-  }
-
-  const data = (await response.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-
-  const text = data.candidates?.[0]?.content?.parts
-    ?.map((p) => p.text ?? "")
-    .join("")
-    .trim() ?? "";
-
-  return text;
-}
-
-function uint8ToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
 }
 
 /**

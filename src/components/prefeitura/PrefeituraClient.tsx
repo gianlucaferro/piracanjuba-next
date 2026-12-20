@@ -68,6 +68,12 @@ type Portaria = Database["public"]["Tables"]["portarias"]["Row"];
 type LeiMunicipal = Database["public"]["Tables"]["leis_municipais"]["Row"];
 type SyncLog = Database["public"]["Tables"]["sync_log"]["Row"];
 
+/** Em erro HTTP, o corpo da resposta vem em `error.context`. Null: a função nem respondeu. */
+async function lerErroDaFuncao(erro: unknown): Promise<{ error?: string; error_code?: string } | null> {
+  const contexto = (erro as { context?: unknown } | null)?.context;
+  return contexto instanceof Response ? await contexto.json().catch(() => ({})) : null;
+}
+
 /**
  * Foto de pessoa com fallback gracioso: se a URL for nula OU falhar ao carregar,
  * mostra o ícone de pessoa em vez de deixar uma caixa vazia.
@@ -668,15 +674,12 @@ function ContratosTab({ ativo }: { ativo: boolean }) {
       const { data: respData, error } = await supabase.functions.invoke("summarize-contrato", {
         body: { contrato_id: c.id },
       });
-      // Edge function pode retornar { error, error_code } no body em vez de throw
-      const body = (respData ?? (error as { context?: { body?: Record<string, unknown> } })?.context?.body) as
-        | { resumo?: string; error?: string; error_code?: string; cached?: boolean }
-        | undefined;
+      const body: { resumo?: string; error?: string; error_code?: string } | null = respData ?? (await lerErroDaFuncao(error));
       if (body?.resumo) {
         setResumo(body.resumo);
         setResumoError(null);
-      } else if (body?.error_code) {
-        setResumoError({ code: body.error_code, message: body.error ?? "Não foi possível gerar o resumo." });
+      } else if (body) {
+        setResumoError({ code: body.error_code ?? "unknown", message: body.error ?? "Não foi possível gerar o resumo no momento." });
       } else if (error) {
         setResumoError({
           code: "network",
@@ -2053,7 +2056,8 @@ function DecretosTab() {
       setResumoCache((prev) => ({ ...prev, [decreto.id]: data?.resumo || "Não foi possível gerar o resumo." }));
     } catch (e) {
       console.error(e);
-      setResumoCache((prev) => ({ ...prev, [decreto.id]: "Erro ao gerar resumo." }));
+      const recusa = await lerErroDaFuncao(e);
+      setResumoCache((prev) => ({ ...prev, [decreto.id]: recusa?.error ?? "Erro ao gerar resumo." }));
     } finally { setLoadingResumo(null); }
   };
 

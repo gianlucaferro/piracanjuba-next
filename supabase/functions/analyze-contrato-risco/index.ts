@@ -1,9 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hasCronOrServiceRoleAuth } from "../_shared/service-role-auth.ts";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
-import { aiGuard } from "../_shared/ratelimit.ts";
 import { CLAUDE_MODEL, claudeText, hasClaude } from "../_shared/claude.ts";
-import { fetchOpenRouter, OPENROUTER_MODEL } from "../_shared/orcamento-ia.ts";
+import { fetchGemini, fetchOpenRouter, OPENROUTER_MODEL } from "../_shared/orcamento-ia.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -247,12 +246,7 @@ ${contratoAditivos.length > 0 ? `- Aditivos: ${contratoAditivos.length} termos, 
 
 NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falsos negativos neste contexto.`;
 
-        const guard = await aiGuard(supabase, req, "analyze-contrato-risco");
-        if (!guard.allowed) {
-          stoppedReason = guard.reason ?? "unavailable";
-          errors.push(guard.reason === "unavailable" ? "Quota de IA temporariamente indisponível." : "Limite de IA atingido.");
-          break;
-        }
+        // Sem aiGuard: a quota dele é dos visitantes. Aqui o limite é o teto de gasto da rotina.
         const claude = useClaude
           ? await claudeText({ fn: "analyze-contrato-risco", prompt, schema: RISCO_SCHEMA, effort: "medium", timeoutMs: 25_000, rotina: true })
           : null;
@@ -278,12 +272,7 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
           };
           const aiResponse = useOR
             ? await fetchOpenRouter("analyze-contrato-risco", pedido, { rotina: true })
-            : await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-              method: "POST",
-              headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
-              body: JSON.stringify({ ...pedido, model: "gemini-2.5-flash" }),
-              signal: AbortSignal.timeout(60_000),
-            });
+            : await fetchGemini("analyze-contrato-risco", "gemini-2.5-flash", pedido, { rotina: true });
 
           if (!aiResponse.ok) {
             const errText = await aiResponse.text();
@@ -342,7 +331,8 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
         // limite apertado (300ms), pra fechar o backfill rapido.
         await new Promise(r => setTimeout(r, claude ? 300 : reservaDelayMs));
       } catch (e) {
-        errors.push(`Contrato ${(contrato as any).numero}: ${(e as Error).message}`);
+        console.error(`Contrato ${(contrato as any).numero}:`, e);
+        errors.push(`Contrato ${(contrato as any).numero}: falha na análise`);
       }
     }
 
@@ -357,12 +347,12 @@ NA DÚVIDA, CLASSIFIQUE COMO BAIXO RISCO. Falsos positivos são piores que falso
         errors: errors.slice(0, 10),
         stopped_reason: stoppedReason,
       }),
-      { status: stoppedReason === "unavailable" ? 503 : stoppedReason ? 429 : 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: stoppedReason ? 429 : 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (e) {
     console.error("analyze-contrato-risco error:", e);
     return new Response(
-      JSON.stringify({ success: false, error: e instanceof Error ? e.message : "Erro desconhecido" }),
+      JSON.stringify({ success: false, error: "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

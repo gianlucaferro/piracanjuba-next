@@ -1,5 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hasServiceRoleAuth } from "../_shared/service-role-auth.ts";
+import { fetchGemini } from "../_shared/orcamento-ia.ts";
+import { contarPaginas } from "../_shared/pdf-oficial.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,7 +11,7 @@ const corsHeaders = {
 
 const PDF_URL = "https://piracanjuba.go.gov.br/downloads/lei_organica_atualizada_2020.pdf";
 
-async function callGemini(lovableKey: string, pdfBase64: string, rangePrompt: string): Promise<any[]> {
+async function callGemini(pdfBase64: string, paginas: number | undefined, rangePrompt: string): Promise<any[]> {
   const prompt = `Você é um assistente jurídico. Analise este PDF da Lei Orgânica do Município de Piracanjuba-GO.
 
 ${rangePrompt}
@@ -25,25 +27,18 @@ Retorne JSON array com objetos: {"titulo": "TÍTULO X - Nome", "capitulo": "CAP�
 
 Retorne SOMENTE o JSON array, sem markdown, sem explicações.`;
 
-  const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${lovableKey}`,
-    },
-    body: JSON.stringify({
-      model: "gemini-2.5-flash",
-      messages: [{
-        role: "user",
-        content: [
-          { type: "text", text: prompt },
-          { type: "image_url", image_url: { url: `data:application/pdf;base64,${pdfBase64}` } },
-        ],
-      }],
-      max_tokens: 100000,
-      temperature: 0.05,
-    }),
-  });
+  const resp = await fetchGemini("extract-lei-organica-pdf", "gemini-2.5-flash", {
+    messages: [{
+      role: "user",
+      content: [
+        { type: "text", text: prompt },
+        { type: "image_url", image_url: { url: `data:application/pdf;base64,${pdfBase64}` } },
+      ],
+    }],
+    max_tokens: 65_536,
+    temperature: 0.05,
+    // O lote pode levar minutos, e o Supabase encerra a função em 400 s.
+  }, { rotina: true, paginas, timeoutMs: 360_000 });
 
   if (!resp.ok) {
     const errText = await resp.text();
@@ -96,7 +91,6 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const lovableKey = Deno.env.get("GEMINI_API_KEY")!;
   const supabase = createClient(supabaseUrl, serviceKey);
 
   let body: any = {};
@@ -128,7 +122,7 @@ Deno.serve(async (req) => {
     const prompt = BATCH_PROMPTS[batch];
     if (!prompt) throw new Error(`Invalid batch: ${batch}`);
 
-    const raw = await callGemini(lovableKey, pdfBase64, prompt);
+    const raw = await callGemini(pdfBase64, (await contarPaginas(pdfBytes)) ?? undefined, prompt);
     console.log(`Batch ${batch}: ${raw.length} articles extracted`);
     
     // Deduplicate by artigo_numero

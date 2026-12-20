@@ -2,8 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { claudeText, hasClaude } from "../_shared/claude.ts";
 import { readAdminActionBody } from "../_shared/admin-session-auth.ts";
-import { fetchOpenRouter } from "../_shared/orcamento-ia.ts";
+import { fetchGemini, fetchOpenRouter } from "../_shared/orcamento-ia.ts";
 import { baixarPdfOficial } from "../_shared/pdf-oficial.ts";
+import { chaveSemDocumento } from "../_shared/resumo-registro.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,18 +12,24 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+/** Só o texto que terminou. Cortado ou vazio é falha: iria para o cache como resumo definitivo. */
+function textoCompleto(d: { choices?: Array<{ finish_reason?: string; message?: { content?: string } }> }): string {
+  const escolha = d?.choices?.[0];
+  return escolha?.finish_reason === "stop" ? (escolha.message?.content ?? "").trim() : "";
+}
+
 // OpenRouter (reserva da Claude), com modelo, provedor e teto de gasto travados no módulo comum.
-async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<{ resumo: string } | { erro: number }> {
+// `paginas` só quando o conteúdo leva o PDF.
+async function chamarOpenRouter(content: unknown, paginas?: number): Promise<{ resumo: string } | { erro: number }> {
   try {
     const resp = await fetchOpenRouter("summarize-camara-contrato", {
       messages: [{ role: "user", content }],
-      ...(multimodal ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
+      ...(paginas ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {}),
       max_tokens: 700,
       temperature: 0.3,
-    }, { timeoutMs: 45_000 });
+    }, { timeoutMs: 45_000, paginas });
     if (resp.ok) {
-      const d = await resp.json();
-      const txt = d?.choices?.[0]?.message?.content?.trim();
+      const txt = textoCompleto(await resp.json());
       if (txt) return { resumo: txt };
       return { erro: 500 };
     }
@@ -33,23 +40,17 @@ async function chamarOpenRouter(content: unknown, multimodal: boolean): Promise<
 }
 
 // Fallback Gemini free (texto) quando nao ha OPENROUTER_API_KEY.
-async function resumirGeminiTexto(geminiKey: string, prompt: string): Promise<{ resumo: string } | { erro: number }> {
+async function resumirGeminiTexto(prompt: string): Promise<{ resumo: string } | { erro: number }> {
   try {
-    const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${geminiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "gemini-2.5-flash-lite",
-        messages: [
-          { role: "system", content: "Você é um especialista em transparência pública municipal." },
-          { role: "user", content: prompt },
-        ],
-      }),
-      signal: AbortSignal.timeout(30000),
-    });
+    const resp = await fetchGemini("summarize-camara-contrato", "gemini-2.5-flash-lite", {
+      messages: [
+        { role: "system", content: "Você é um especialista em transparência pública municipal." },
+        { role: "user", content: prompt },
+      ],
+      max_tokens: 700,
+    }, { timeoutMs: 30_000 });
     if (resp.ok) {
-      const d = await resp.json();
-      const txt = d?.choices?.[0]?.message?.content?.trim();
+      const txt = textoCompleto(await resp.json());
       if (txt) return { resumo: txt };
     }
     return { erro: resp.status };
@@ -95,16 +96,19 @@ Deno.serve(async (req) => {
       ? Number(String(contrato.vigencia_inicio).slice(0, 4))
       : new Date().getFullYear();
 
-    const { data: cached } = await supabase
-      .from("resumos_ia_cache")
-      .select("resumo")
-      .eq("contexto", "camara_contrato")
-      .eq("chave", cacheChave)
-      .eq("ano", cacheAno)
-      .maybeSingle();
+    const chaveDoDia = chaveSemDocumento(cacheChave, new Date());
+    for (const chave of contrato.documento_url ? [cacheChave, chaveDoDia] : [cacheChave]) {
+      const { data: cached } = await supabase
+        .from("resumos_ia_cache")
+        .select("resumo")
+        .eq("contexto", "camara_contrato")
+        .eq("chave", chave)
+        .eq("ano", cacheAno)
+        .maybeSingle();
 
-    if (cached?.resumo) {
-      return new Response(JSON.stringify({ resumo: cached.resumo, cached: true }), { headers: json });
+      if (cached?.resumo) {
+        return new Response(JSON.stringify({ resumo: cached.resumo, cached: true }), { headers: json });
+      }
     }
 
     const metadados = `Número: ${contrato.numero || "não informado"}
@@ -150,18 +154,20 @@ Responda em português, objetivo, máximo 4 frases, sem markdown. Não invente d
       const r = await chamarOpenRouter([
         { type: "text", text: promptPdf },
         { type: "file", file: { filename: "contrato.pdf", file_data: "data:application/pdf;base64," + documento.base64 } },
-      ], true);
+      ], documento.paginas);
       if ("resumo" in r) resumo = r.resumo;
       else if (r.erro === 429 || r.erro === 402) erro = r.erro;
     }
 
+    // O PDF existe e não foi lido: o resumo vale só no dia, e amanhã a leitura é tentada de novo.
+    const semDocumento = Boolean(contrato.documento_url) && !resumo;
     if (!resumo && !erro) resumo = (await claudeText({ fn: "summarize-camara-contrato", prompt: promptTexto, timeoutMs: 20_000 })) ?? "";
 
     if (!resumo && !erro) {
       const r = OPENROUTER_API_KEY
-        ? await chamarOpenRouter(promptTexto, false)
+        ? await chamarOpenRouter(promptTexto)
         : GEMINI_API_KEY
-        ? await resumirGeminiTexto(GEMINI_API_KEY, promptTexto)
+        ? await resumirGeminiTexto(promptTexto)
         : { erro: 503 };
       if ("resumo" in r) resumo = r.resumo;
       else erro = r.erro;
@@ -170,7 +176,7 @@ Responda em português, objetivo, máximo 4 frases, sem markdown. Não invente d
     if (!resumo) {
       const status = erro === 402 || erro === 429 ? erro : 503;
       const msg = status === 402
-        ? "Créditos de IA esgotados."
+        ? "O limite de resumos por IA foi atingido. Tente mais tarde ou consulte a fonte oficial."
         : status === 429
         ? "Limite de requisições excedido. Tente novamente em instantes."
         : "O serviço de IA está indisponível no momento. Tente novamente em instantes.";
@@ -178,14 +184,14 @@ Responda em português, objetivo, máximo 4 frases, sem markdown. Não invente d
     }
 
     await supabase.from("resumos_ia_cache").upsert(
-      { contexto: "camara_contrato", chave: cacheChave, ano: cacheAno, resumo },
+      { contexto: "camara_contrato", chave: semDocumento ? chaveDoDia : cacheChave, ano: cacheAno, resumo },
       { onConflict: "contexto,chave,ano" }
     );
 
     return new Response(JSON.stringify({ resumo, cached: false }), { headers: json });
   } catch (e) {
     console.error("summarize-camara-contrato error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Erro desconhecido" }), {
+    return new Response(JSON.stringify({ error: "Erro inesperado ao gerar resumo. Tente novamente." }), {
       status: 500, headers: json,
     });
   }
