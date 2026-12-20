@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import SiteLayout from "@/components/layout/SiteLayout";
+import Avisos from "@/components/Avisos";
 import MetricoolTracker from "@/components/MetricoolTracker";
 import { scriptGoogleAnalytics } from "@/lib/analytics";
 import { OG_IMAGEM_PADRAO, ROBOTS_INDEXAVEL, siteIdentityGraph } from "@/lib/seo";
@@ -106,6 +107,7 @@ export default function RootLayout({
         </Script>
 
         <SiteLayout>{children}</SiteLayout>
+        <Avisos />
         <MetricoolTracker />
 
         {/* GA4 só em piracanjuba.ai e www: testes, next dev e prévias não viram audiência. */}

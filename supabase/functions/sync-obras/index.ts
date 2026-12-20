@@ -7,6 +7,7 @@ import {
   parseObrasRequest,
   planejarObras,
 } from "../_shared/obras-nucleogov.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,6 +23,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
   const sb = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,

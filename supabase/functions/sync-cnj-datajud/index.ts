@@ -1,6 +1,7 @@
 // CNJ DataJud: processos com Prefeitura/Camara de Piracanjuba como parte
 // Docs: https://datajud-wiki.cnj.jus.br/api-publica/
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,6 +22,8 @@ const PARTES_BUSCA = [
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
   const url = new URL(req.url);
   const dryRun = url.searchParams.get("dry_run") === "1";
   const size = parseInt(url.searchParams.get("size") || "50");

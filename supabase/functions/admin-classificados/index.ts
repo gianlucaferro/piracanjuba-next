@@ -99,6 +99,15 @@ Deno.serve(async (req) => {
         .from("classificados")
         .update(sanitized)
         .eq("id", id);
+      // Recusa de classificados_tamanhos, no banco: sem isto o painel receberia o texto em inglês do PostgreSQL.
+      if (error?.code === "23514") {
+        return new Response(JSON.stringify({
+          error: "Nada foi salvo: algum campo passa do limite. Título, nome e bairro vão até 200 caracteres, descrição até 10.000 e WhatsApp até 20. O preço precisa ser menor que R$ 1 trilhão.",
+        }), {
+          status: 422,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       if (error) throw error;
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

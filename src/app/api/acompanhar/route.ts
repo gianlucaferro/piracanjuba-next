@@ -6,7 +6,11 @@ import type { FollowFeed, FollowItem } from "@/lib/following";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  // A CDN guarda a resposta por URL: aceitar query faria de cada variação uma nova consulta ao banco.
+  if (new URL(request.url).search) {
+    return Response.json({ error: "Esta consulta não aceita parâmetros." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
   const now = new Date();
   const items: FollowItem[] = [];
   const unavailable: FollowFeed["unavailable"] = [];

@@ -12,6 +12,7 @@ import {
   type LinhaRemuneracaoMensal,
   type VereadorCadastro,
 } from "../_shared/remuneracao-vereadores.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 // Remuneração mensal dos vereadores (tabela remuneracao_mensal), lida da folha
 // pública da Câmara no portal NúcleoGov. Até 2026-07 a fonte era o portal Centi
@@ -170,6 +171,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   let params: Awaited<ReturnType<typeof lerParametros>>;
   let periodos: ReturnType<typeof folhaCompetencias>;

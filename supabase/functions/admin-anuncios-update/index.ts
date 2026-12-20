@@ -1,6 +1,6 @@
 // Edge function para operacoes de escrita em anuncios via painel admin.
 // Usa service_role (bypassa RLS) apos validar o token de sessao admin.
-// Acoes: toggle_ativo | delete | update_link | update_whatsapp | reset_stats | create
+// Acoes: toggle_ativo | delete | update_link | update_whatsapp | reset_stats | create | create_upload_url
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -62,6 +62,17 @@ Deno.serve(async (req) => {
     let result;
 
     switch (action) {
+      // O bucket deixa de aceitar envio direto do navegador: o caminho sai daqui, assinado.
+      case "create_upload_url": {
+        const slug = String(nome_empresa ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9\s-]/g, "")
+          .trim().replace(/[\s-]+/g, "-").slice(0, 60);
+        const bucket = supabase.storage.from("anuncios");
+        const { data, error } = await bucket.createSignedUploadUrl(`${slug || "anuncio"}-${Date.now()}.webp`);
+        if (error) throw error;
+        result = { success: true, path: data.path, token: data.token, public_url: bucket.getPublicUrl(data.path).data.publicUrl };
+        break;
+      }
+
       case "toggle_ativo": {
         if (!id || typeof ativo !== "boolean") {
           return new Response(JSON.stringify({ error: "id and ativo required" }), {

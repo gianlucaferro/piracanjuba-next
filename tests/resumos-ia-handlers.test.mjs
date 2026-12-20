@@ -208,6 +208,38 @@ for (const [slug, tabela, coluna, corpo, registro] of [
     assert.equal((await handler(pedido(corpo))).status, 200);
     assert.equal(db.tabelas[tabela][0][coluna], "Resumo bom.");
   });
+
+  test(`${slug}: documento em PDF, que a função não lê, paga um resumo só`, async () => {
+    let encerrados = 0;
+    const pdf = () => new ReadableStream({
+      pull: (fila) => fila.enqueue(new Uint8Array(1024 * 1024)),
+      cancel: () => { encerrados++; },
+    });
+    const { handler, reservas } = await carregar(slug, {
+      db: banco({ [tabela]: [{ id: "a", descricao: "Emenda", titulo: "Título", ...registro }] }),
+      rede: (url) => url.includes("fixture.invalid/pagina")
+        ? new Response(pdf(), { headers: { "content-type": "application/pdf" } }) : gemini("Resumo bom."),
+    });
+    for (let i = 0; i < 3; i++) assert.equal((await lida(await handler(pedido(corpo)))).resumo, "Resumo bom.");
+    assert.equal(reservas.length, 1);
+    assert.equal(encerrados, 1, "o download não fica aberto enquanto o resumo é gerado");
+  });
+
+  // A da Lei Orgânica já era mais rígida e não mudou.
+  if (slug === "summarize-atuacao") test(`${slug}: lê a página mesmo com o tipo escrito de outro jeito`, async () => {
+    let prompt = "";
+    const { handler } = await carregar(slug, {
+      db: banco({ [tabela]: [{ id: "a", descricao: "Emenda", titulo: "Título", ...registro }] }),
+      rede: (url, init) => {
+        if (url.includes("fixture.invalid/pagina"))
+          return new Response(`<body>${"Texto da emenda. ".repeat(5)}</body>`, { headers: { "content-type": "application/xhtml+xml" } });
+        prompt = String(init?.body);
+        return gemini("Resumo bom.");
+      },
+    });
+    await handler(pedido(corpo));
+    assert.match(prompt, /Texto da emenda/);
+  });
 }
 
 // summarize-generic

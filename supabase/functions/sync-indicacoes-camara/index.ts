@@ -7,6 +7,7 @@
 // Cron: toda segunda-feira 06:00 UTC
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -67,6 +68,8 @@ async function pageRows(pagina: number): Promise<{ rows: Row[]; rawCount: number
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,

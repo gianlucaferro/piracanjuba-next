@@ -2,6 +2,7 @@
 // QEdu publica detalhes do Censo Escolar em JSON estruturado
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,6 +16,8 @@ const QEDU_BASE = "https://academia.qedu.org.br/dados/api/v1";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
   const url = new URL(req.url);
   const dryRun = url.searchParams.get("dry_run") === "1";
   const ano = parseInt(url.searchParams.get("ano") || String(new Date().getFullYear() - 1));
