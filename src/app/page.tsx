@@ -533,10 +533,10 @@ export default async function HomePage() {
               Emendas Parlamentares ({new Date().getFullYear()})
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <MiniCard label="Total recebido" value={totalEmendas.toLocaleString("pt-BR", { style: "currency", currency: "BRL", notation: "compact" })} />
+              <MiniCard label="Valor já pago" value={totalEmendas.toLocaleString("pt-BR", { style: "currency", currency: "BRL", notation: "compact" })} />
               <Link href="/emendas" className="stat-card card-hover flex items-center gap-3 group">
                 <div className="flex-1">
-                  <p className="text-sm text-muted-foreground">{emendas.length} emendas registradas</p>
+                  <p className="text-sm text-muted-foreground">{emendas.length} registros de emendas do orçamento do ano</p>
                   <p className="text-sm font-semibold text-foreground">Ver emendas parlamentares →</p>
                 </div>
               </Link>

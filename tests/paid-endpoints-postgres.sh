@@ -81,3 +81,14 @@ run_sql -c "TRUNCATE public.fixture_requests; SELECT public.invoke_edge_function
 run_sql < "$root/$cron"
 igual "$depois" "$(helper)" 'a reaplicação mudou a definição ou as permissões'
 printf 'PostgreSQL: ACLs, wrappers, quotas, função opcional, teto de gasto, segredo do cron, voltas e reservas concorrentes aprovados.\n'
+# Emendas: a troca de um ano é tudo ou nada, e execuções ao mesmo tempo não repetem linhas.
+run_sql < "$root/tests/sql/emendas-troca-fixture.sql"
+run_sql < "$root/supabase/migrations/20261220190100_troca_emendas_atomica.sql"
+run_sql < "$root/tests/sql/emendas-troca-assertions.sql"
+pids=()
+for slot in {1..4}; do
+  run_sql -tAc "select public.trocar_emendas_estaduais(2027, '[{\"parlamentar_nome\":\"A\",\"valor_pago\":10},{\"parlamentar_nome\":\"B\",\"valor_pago\":20}]')" >/dev/null &
+  pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+run_sql -c "SELECT public.fixture_assert(count(*)=2,'trocas simultâneas não repetem emendas') FROM public.emendas_parlamentares;"

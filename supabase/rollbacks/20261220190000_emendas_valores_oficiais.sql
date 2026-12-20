@@ -2,6 +2,20 @@
 begin;
 lock table public.emendas_parlamentares in share row exclusive mode;
 
+create function pg_temp.resumo_emendas() returns text language sql as $$
+  select count(*) || ':' || md5(string_agg(concat_ws('|', id, coalesce(parlamentar_nome, '~'), coalesce(parlamentar_esfera, '~'),
+    coalesce(trim_scale(valor_empenhado)::text, '~'), coalesce(trim_scale(valor_pago)::text, '~'),
+    coalesce(objeto, '~'), ano, coalesce(fonte_url, '~')), E'\n' order by id))
+  from public.emendas_parlamentares
+$$;
+
+do $$
+begin
+  if pg_temp.resumo_emendas() <> '206:60e9e0ad8470a7652fd53817f5f23ae7' then
+    raise exception 'emendas_parlamentares mudou depois da migração: conferir as linhas novas antes de voltar';
+  end if;
+end $$;
+
 delete from public.emendas_parlamentares where id in (
   '97851478-2774-5945-9e34-97c374c0971d',
   'eb9a403e-df43-530b-91fc-ef0cbf417e9b',
@@ -13,6 +27,7 @@ delete from public.emendas_parlamentares where id in (
   '9bd25bb7-7c50-5505-89c1-21825863a4e5',
   '22a15356-acea-5594-a8d6-e45aae60d8ce',
   '8c541737-d358-5f8e-8a2a-3bd7845036e0',
+  '93967d8a-9642-5337-a942-0e7809fff77b',
   '13d91d5d-b576-5576-86b7-9c5eaa1cb826',
   'c05245d6-0765-50c7-9253-a16e128c96b4',
   'c21c78cb-ce8e-59e0-80e6-7d19f6c80518',
@@ -132,7 +147,6 @@ from (values
   ('47dcdd65-5145-4aa3-98f0-f681af3a0d97'::uuid, 'Andre Luiz Gomes Gontijo', 1250000::numeric, 1250000::numeric, 'SAÚDE - Custeio para ações oftalmológicas', '2026-11-06 17:15:48.854+00'::timestamptz),
   ('4dbbf592-d7f4-4c4c-ad73-dafb9425b25d'::uuid, 'Bruno Regiany Peixoto Pimenta', 1000000::numeric, 1000000::numeric, 'CUSTEIO PARA A SECRETARIA MUNICIPAL DE SAÚDE', '2026-11-06 17:15:48.854+00'::timestamptz),
   ('b20cde3d-b09d-4b61-9356-1de990bf2e9f'::uuid, 'Cristiano Galindo de Carvalho', 1000000::numeric, 1000000::numeric, 'EDUCAÇÃO - Custeio', '2026-11-06 17:15:48.854+00'::timestamptz),
-  ('2f5bb863-9ca8-452f-b7da-8e47e22cea0d'::uuid, 'George Morais Ferreira', 0::numeric, 0::numeric, 'Custeio na Área da Saúde', '2026-11-06 17:15:48.854+00'::timestamptz),
   ('498dc11f-2be7-421a-84dd-e03870f186a7'::uuid, 'Maria Euzebia de Lima', 500000::numeric, 500000::numeric, 'EDUCAÇÃO - Investimento: Aquisição de equipamentos e/ou mobiliário para atender a Creche Municipal Sininho no município de Piracanjuba.', '2026-11-06 17:15:48.854+00'::timestamptz)
 ) as v(id, nome, empenhado, pago, objeto, quando)
 where e.id = v.id;
@@ -171,6 +185,15 @@ insert into public.emendas_parlamentares
   ('3ce43c42-9b66-4b5e-8767-aa0f3937d549', 'Glaustin Fokus (PODE-GO)', 'federal', 150000, 150000, 'Emenda Individual - Segurança Alimentar - Apoio ao Programa de Aquisição de Alimentos', 2025, 'https://portaldatransparencia.gov.br/emendas', '2026-03-01 05:05:28.415432+00'),
   ('065b94ad-1468-4764-92c6-c44465ca8b47', 'Professor Alcides (PL-GO)', 'federal', 400000, 200000, 'Emenda Individual - Educação Básica - Ampliação de escola municipal no Setor Sul', 2025, 'https://portaldatransparencia.gov.br/emendas', '2026-03-01 05:05:28.415432+00'),
   ('3e41d5dd-b60d-4de5-bc81-b91cdd6cac0d', 'Rubens Otoni (PT-GO)', 'federal', 350000, 350000, 'Emenda Individual - Atenção Primária à Saúde - Custeio de Equipes de Saúde da Família', 2025, 'https://portaldatransparencia.gov.br/emendas', '2026-03-01 05:05:28.415432+00'),
-  ('56678185-0f7c-474e-a08a-4407602b7464', 'Governo Federal / MIDR / MAPA', 'federal', 769990, 769990, 'Aquisição de motoniveladora nova para manutenção de assentamentos agrícolas - Convênio 979025', 2025, 'https://portaldatransparencia.gov.br/localidades/5217104-piracanjuba', '2026-02-28 07:51:57.530997+00');
+  ('56678185-0f7c-474e-a08a-4407602b7464', 'Governo Federal / MIDR / MAPA', 'federal', 769990, 769990, 'Aquisição de motoniveladora nova para manutenção de assentamentos agrícolas - Convênio 979025', 2025, 'https://portaldatransparencia.gov.br/localidades/5217104-piracanjuba', '2026-02-28 07:51:57.530997+00'),
+  ('2f5bb863-9ca8-452f-b7da-8e47e22cea0d', 'George Morais Ferreira', 'estadual', 0, 0, 'Custeio na Área da Saúde', 2026, 'https://dadosabertos.go.gov.br/dataset/emendas-parlamentares', '2026-11-06 17:15:48.854+00');
 
+do $$
+begin
+  if pg_temp.resumo_emendas() <> '145:5efd510f7a860f16725824e3b637b872' then
+    raise exception 'emendas_parlamentares não voltou ao estado de 2026-12-20';
+  end if;
+end $$;
+
+drop function pg_temp.resumo_emendas();
 commit;

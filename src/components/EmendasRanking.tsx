@@ -27,7 +27,10 @@ interface Props {
 }
 
 export default function EmendasRanking({ emendas }: Props) {
-  const ranking = useMemo(() => rankingDeParlamentares(emendas).slice(0, 10), [emendas]);
+  const ranking = useMemo(
+    () => rankingDeParlamentares(emendas).filter((r) => r.pago > 0).slice(0, 10),
+    [emendas]
+  );
 
   if (ranking.length === 0) return null;
 
@@ -40,8 +43,8 @@ export default function EmendasRanking({ emendas }: Props) {
         <h2 className="font-bold text-foreground">Ranking de parlamentares</h2>
       </div>
       <p className="text-sm text-muted-foreground -mt-2">
-        Os 10 deputados e senadores com mais emendas pagas a Piracanjuba. Emendas de grupo, como
-        as de bancada, aparecem só na lista abaixo.
+        Até 10 deputados e senadores, do maior valor pago para o menor. Emenda de comissão conta para
+        quem a apoiou. Emendas de bancada e do relator do orçamento aparecem só na lista abaixo.
       </p>
 
       {/* Legend */}
@@ -91,7 +94,7 @@ export default function EmendasRanking({ emendas }: Props) {
           <div key={r.nome} className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">
               <span className="font-semibold text-foreground">{i + 1}º</span> {r.nome}
-              <span className="text-muted-foreground/70 ml-1">({r.qtd} {r.qtd === 1 ? "emenda" : "emendas"})</span>
+              <span className="text-muted-foreground/70 ml-1">({r.qtd} {r.qtd === 1 ? "registro" : "registros"})</span>
             </span>
             <span className="font-semibold text-foreground">{formatCurrencyShort(r.pago)} pagos</span>
           </div>

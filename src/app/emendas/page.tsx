@@ -7,7 +7,7 @@ import EmendasClient from "./EmendasClient";
 export const metadata = pageMetadata({
   title: "Emendas Parlamentares para Piracanjuba GO",
   description:
-    "Emendas parlamentares federais e estaduais destinadas a Piracanjuba: parlamentar autor, valor empenhado, valor pago e objeto.",
+    "Emendas parlamentares federais e estaduais destinadas a Piracanjuba: autor ou apoiador, valor empenhado, valor pago e objeto.",
   path: "/emendas",
 });
 
@@ -20,12 +20,10 @@ function fmtBRL(n: number | string | null | undefined) {
 
 export default async function EmendasPage() {
   const emendas = await fetchEmendas();
-  const isTransfer = (e: (typeof emendas)[number]) => ehRepasseDoGoverno(e.parlamentar_nome);
-  const nominais = emendas.filter((e) => !isTransfer(e));
+  const nominais = emendas.filter((e) => !ehRepasseDoGoverno(e.parlamentar_nome));
   const totalPagoNominal = nominais.reduce((s, e) => s + Number(e.valor_pago || 0), 0);
   const anos = nominais.map((e) => Number(e.ano)).filter(Boolean);
   const periodo = anos.length > 0 ? ` de ${Math.min(...anos)} a ${Math.max(...anos)}` : "";
-  const totalTransfer = emendas.filter(isTransfer).reduce((s, e) => s + Number(e.valor_pago || 0), 0);
 
   return (
     <>
@@ -36,14 +34,9 @@ export default async function EmendasPage() {
             Emendas Parlamentares
           </h1>
           <p className="mt-3 text-muted-foreground max-w-2xl">
-            {nominais.length} emendas de deputados, senadores e bancadas para Piracanjuba{periodo}, somando{" "}
-            {fmtBRL(totalPagoNominal)} pagos. Para ver um ano só, use os filtros.
-            {totalTransfer > 0 && (
-              <>
-                {" "}O município também recebeu {fmtBRL(totalTransfer)} em transferências federais
-                constitucionais e legais (FPM, INSS, FNDE), que não são emendas parlamentares.
-              </>
-            )}
+            {nominais.length} registros de emendas para Piracanjuba{periodo}, somando {fmtBRL(totalPagoNominal)}{" "}
+            pagos. São emendas de deputados, senadores, bancadas, comissões e do relator do orçamento. Para ver um
+            ano só, use os filtros.
           </p>
         </div>
       </section>
@@ -51,10 +44,12 @@ export default async function EmendasPage() {
       <div className="container py-8">
         <EmendasClient emendas={nominais} />
         <p className="mt-6 text-sm text-muted-foreground">
-          Empenhado é o dinheiro reservado para a emenda. Pago é o que já foi enviado. Emendas federais: Portal da
+          Empenhado é o dinheiro reservado para a emenda. Pago é o que já foi enviado, à Prefeitura ou a entidades
+          da cidade. O ano é o do orçamento: o pagamento pode ter saído depois. Emendas federais: Portal da
           Transparência, desde 2015, só com a parte de Piracanjuba. Emenda de comissão conta para o parlamentar
           que aparece como apoiador no registro oficial. O link de cada emenda federal mostra o valor total,
-          que pode atender várias cidades. Emendas estaduais: Dados Abertos de Goiás, desde 2019.
+          que pode atender várias cidades. Emendas estaduais: Dados Abertos de Goiás, desde 2019. Conferência de
+          20 de dezembro de 2026, com pagamentos do Estado até 30 de novembro e da União até 16 de dezembro.
         </p>
       </div>
     </>

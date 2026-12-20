@@ -1,21 +1,29 @@
 -- Emendas parlamentares: valores oficiais no lugar dos errados e dos de exemplo.
 -- 1. O sync-emendas lia "390000.0" como 3.900.000: as emendas estaduais de 2025 e 2026 estavam 10 vezes maiores.
--- 2. As 32 linhas cadastradas à mão em 2026-03-01 (24 federais e 8 estaduais) não existem na fonte oficial.
--- 3. Entram as 83 emendas federais de 2015 a 2026 do Portal da Transparência e 11 estaduais que faltavam,
---    confirmadas nos pagamentos do Estado. Sai o convênio 979025, que estava como pago e agora é a emenda 202550480002.
+-- 2. Saem as 32 linhas cadastradas à mão em 2026-03-01 (24 federais e 8 estaduais), sem correspondência na fonte oficial.
+-- 3. Entram as 83 emendas federais de 2015 a 2026 do Portal da Transparência e 12 estaduais que faltavam,
+--    confirmadas nos pagamentos do Estado. Sai o convênio 979025, que estava como pago e entra como a emenda 202550480002, só empenhada.
+--    Sai também a emenda 325 de 2026 (Dr. George Morais), que a LOA estadual passou de Piracanjuba para Goiânia em 2026-11-24.
 -- 4. Cada deputado fica com um nome só. O pago de cada deputado estadual, ano a ano, bate com os pagamentos do Estado até 2026-11-30.
 -- Fontes, conciliação e backup das 145 linhas: ~/dev/claude-code/output/piracanjuba-emendas-valores-20261220/ (fora do Git).
 -- Rollback: supabase/rollbacks/20261220190000_emendas_valores_oficiais.sql
 begin;
 lock table public.emendas_parlamentares in share row exclusive mode;
 
+create function pg_temp.resumo_emendas() returns text language sql as $$
+  select count(*) || ':' || md5(string_agg(concat_ws('|', id, coalesce(parlamentar_nome, '~'), coalesce(parlamentar_esfera, '~'),
+    coalesce(trim_scale(valor_empenhado)::text, '~'), coalesce(trim_scale(valor_pago)::text, '~'),
+    coalesce(objeto, '~'), ano, coalesce(fonte_url, '~')), E'\n' order by id))
+  from public.emendas_parlamentares
+$$;
+
 do $$
 begin
-  if (select count(*) from public.emendas_parlamentares) <> 145
-     or (select sum(valor_pago) from public.emendas_parlamentares) <> 150906866.03 then
+  if pg_temp.resumo_emendas() <> '145:5efd510f7a860f16725824e3b637b872' then
     raise exception 'emendas_parlamentares mudou desde 2026-12-20: refazer a conciliação antes de aplicar';
   end if;
 end $$;
+
 
 update public.emendas_parlamentares e
 set parlamentar_nome = v.nome, valor_empenhado = v.empenhado, valor_pago = v.pago, objeto = v.objeto, atualizado_em = now()
@@ -50,7 +58,6 @@ from (values
   ('47dcdd65-5145-4aa3-98f0-f681af3a0d97'::uuid, 'André do Premium', 125000::numeric, 125000::numeric, 'SAÚDE - Custeio para ações oftalmológicas'),
   ('4dbbf592-d7f4-4c4c-ad73-dafb9425b25d'::uuid, 'Bruno Peixoto', 100000::numeric, 100000::numeric, 'CUSTEIO PARA A SECRETARIA MUNICIPAL DE SAÚDE'),
   ('b20cde3d-b09d-4b61-9356-1de990bf2e9f'::uuid, 'Cristiano Galindo', 100000::numeric, 100000::numeric, 'EDUCAÇÃO - Custeio'),
-  ('2f5bb863-9ca8-452f-b7da-8e47e22cea0d'::uuid, 'Dr. George Morais', 0::numeric, 0::numeric, 'Custeio na Área da Saúde'),
   ('498dc11f-2be7-421a-84dd-e03870f186a7'::uuid, 'Bia de Lima', 50000::numeric, 50000::numeric, 'EDUCAÇÃO - Investimento: Aquisição de equipamentos e/ou mobiliário para atender a Creche Municipal Sininho no município de Piracanjuba.')
 ) as v(id, nome, empenhado, pago, objeto)
 where e.id = v.id;
@@ -88,7 +95,8 @@ delete from public.emendas_parlamentares where id in (
   '3ce43c42-9b66-4b5e-8767-aa0f3937d549',
   '065b94ad-1468-4764-92c6-c44465ca8b47',
   '3e41d5dd-b60d-4de5-bc81-b91cdd6cac0d',
-  '56678185-0f7c-474e-a08a-4407602b7464'
+  '56678185-0f7c-474e-a08a-4407602b7464',
+  '2f5bb863-9ca8-452f-b7da-8e47e22cea0d'
 );
 
 insert into public.emendas_parlamentares
@@ -103,6 +111,7 @@ insert into public.emendas_parlamentares
   ('9bd25bb7-7c50-5505-89c1-21825863a4e5', 'Amauri Ribeiro', 'estadual', 40000, 40000, 'Aquisição de mata-burros para a região do Povoado do Rochedo (emenda 1492)', 2022, 'https://dadosabertos.go.gov.br/dataset/pagamentos'),
   ('22a15356-acea-5594-a8d6-e45aae60d8ce', 'Amilton Filho', 'estadual', 100000, 100000, 'Grama sintética, alambrado e iluminação para campo society (emenda 1912)', 2022, 'https://dadosabertos.go.gov.br/dataset/pagamentos'),
   ('8c541737-d358-5f8e-8a2a-3bd7845036e0', 'Amauri Ribeiro', 'estadual', 200000, 200000, 'EDUCAÇÃO - Reforma e ampliação da EMEB Dona Maria Barbosa de Amorim (emenda 815)', 2023, 'https://dadosabertos.go.gov.br/dataset/pagamentos'),
+  ('93967d8a-9642-5337-a942-0e7809fff77b', 'Dra. Zeli', 'estadual', 60000, 60000, '14º Encontro de Motociclistas de Piracanjuba, pago à Associação Brasil de Motociclistas (emenda 837)', 2025, 'https://dadosabertos.go.gov.br/dataset/pagamentos'),
   ('13d91d5d-b576-5576-86b7-9c5eaa1cb826', 'Lincoln Tejota', 'estadual', 100000, 100000, '14º Encontro de Motociclistas de Piracanjuba, pago à Associação Brasil de Motociclistas (emenda 1036)', 2025, 'https://dadosabertos.go.gov.br/dataset/pagamentos'),
   ('c05245d6-0765-50c7-9253-a16e128c96b4', 'Wilder Morais', 'federal', 249744.56, 249744.56, 'SAÚDE - Equipamentos e estrutura para atendimento especializado. Emenda individual 201529690010.', 2015, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=201529690010'),
   ('c21c78cb-ce8e-59e0-80e6-7d19f6c80518', 'Cyro Miranda', 'federal', 149836.9, 149836.9, 'SAÚDE - Equipamentos e estrutura para atendimento especializado. Emenda individual 201528910013.', 2015, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=201528910013'),
@@ -172,7 +181,7 @@ insert into public.emendas_parlamentares
   ('1d04ca5b-b4ff-5cbd-9ead-0eb810d48911', 'Rubens Otoni', 'federal', 100000, 100000, 'SAÚDE - Custeio de atendimento hospitalar e especializado. Emenda individual 202419600016.', 2024, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=202419600016'),
   ('0472200b-c011-5d22-bb28-696c5e443ee6', 'Bancada de Goiás', 'federal', 200000, 200000, 'SAÚDE - Custeio de atendimento hospitalar e especializado. Emenda de bancada 202471100006.', 2024, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=202471100006'),
   ('ad4bf2a1-091a-55f1-a6a7-606fda97caab', 'Jorge Kajuru', 'federal', 200000, 200000, 'SAÚDE - Custeio de atendimento hospitalar e especializado. Emenda individual 202492060001.', 2024, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=202492060001'),
-  ('87edcc55-1d48-5fc6-8a6c-5118bff83672', 'Adriano do Baldy', 'federal', 749675, 0, 'INFRAESTRUTURA - Máquinas e equipamentos. Emenda de comissão 202550480002, da Comissão de Integração Nacional e Desenvolvimento Regional, com apoio registrado de Adriano do Baldy.', 2025, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=202550480002'),
+  ('87edcc55-1d48-5fc6-8a6c-5118bff83672', 'Adriano do Baldy', 'federal', 749675, 0, 'INFRAESTRUTURA - Compra de motoniveladora, convênio 979025. Emenda de comissão 202550480002, da Comissão de Integração Nacional e Desenvolvimento Regional, com apoio registrado de Adriano do Baldy.', 2025, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=202550480002'),
   ('16d5d6f9-5d09-54c3-8ef6-9d9b004b7474', 'Flávia Morais', 'federal', 202906, 202906, 'SAÚDE - Custeio dos postos de saúde (atenção primária). Emenda individual 202528330002.', 2025, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=202528330002'),
   ('27dc3a31-d8c0-56c1-b33f-7db4f4107dc9', 'Adriano do Baldy', 'federal', 314200, 314200, 'SAÚDE - Equipamentos e estrutura para atendimento especializado. Emenda individual 202539000006.', 2025, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=202539000006'),
   ('a322b288-3d52-543b-a896-f5f8d35d611b', 'Adriano do Baldy', 'federal', 976392, 0, 'SAÚDE - Equipamentos e estrutura para atendimento especializado. Emenda individual 202539000011.', 2025, 'https://portaldatransparencia.gov.br/emendas/detalhe?codigoEmenda=202539000011'),
@@ -190,11 +199,10 @@ insert into public.emendas_parlamentares
 
 do $$
 begin
-  if (select count(*) from public.emendas_parlamentares) <> 206
-     or (select sum(valor_pago) from public.emendas_parlamentares) <> 130698144.79
-     or (select sum(valor_pago) from public.emendas_parlamentares where ano = 2026 and parlamentar_nome not like 'Governo%') <> 4343411 then
-    raise exception 'emendas_parlamentares: total final diferente do conferido na fonte';
+  if pg_temp.resumo_emendas() <> '206:60e9e0ad8470a7652fd53817f5f23ae7' then
+    raise exception 'emendas_parlamentares ficou diferente do conferido na fonte';
   end if;
 end $$;
 
+drop function pg_temp.resumo_emendas();
 commit;

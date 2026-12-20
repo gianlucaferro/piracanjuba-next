@@ -1,16 +1,30 @@
 /** Regras do sync-emendas, separadas para terem teste (a fonte é o CKAN do Estado de Goiás). */
 
 /**
+ * Último ano conferido à mão, pagamento por pagamento, em 2026-12-20. A rotina não mexe nele nem nos
+ * anteriores: a fonte dela traz autor errado e deixa de fora pagamentos que o Estado confirma.
+ */
+export const ULTIMO_ANO_CONFERIDO = 2026;
+
+/**
  * Lê o valor da fonte nos dois formatos em que ela publica: "390000.0" e "390.000,00".
  * Até 2026-12-20 todo ponto era tratado como separador de milhar, e "390000.0" virava 3.900.000.
+ * Texto que não é número para a carga, em vez de virar zero.
  */
 export function valorDaFonte(valor: unknown): number {
-  if (typeof valor === "number") return Number.isFinite(valor) ? valor : 0;
+  if (typeof valor === "number") return valor;
   const texto = String(valor ?? "").replace(/[R$\s]/g, "");
-  if (!texto) return 0;
-  const milhar = texto.includes(",") || /^-?\d{1,3}(\.\d{3})+$/.test(texto);
-  const numero = Number(milhar ? texto.replace(/\./g, "").replace(",", ".") : texto);
-  return Number.isFinite(numero) ? numero : 0;
+  if (!texto || texto === "-") return 0;
+  if (/^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(texto)) return Number(texto.replace(/\./g, "").replace(",", "."));
+  if (/^-?\d+\.\d+$/.test(texto)) return Number(texto);
+  throw new Error(`valor fora do formato esperado na fonte: "${texto}"`);
+}
+
+/** Ano com quatro dígitos. Sem ele, a carga para: antes, o ano ilegível virava o ano atual. */
+export function anoDaFonte(valor: unknown): number {
+  const texto = String(valor ?? "").trim();
+  if (!/^20\d{2}$/.test(texto)) throw new Error(`ano fora do formato esperado na fonte: "${texto}"`);
+  return Number(texto);
 }
 
 const semAcento = (texto: string) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -59,27 +73,4 @@ export function semRepeticao<T extends RegistroDaFonte>(registros: T[]): T[] {
     unicos.set(`${registro["Numero Emenda"]}|${registro["Exercicio (Ano)"]}|${processo}`, registro);
   }
   return [...unicos.values()];
-}
-
-type LinhaDeEmenda = { ano: number; valor_pago: number | null };
-
-/**
- * Diz quais anos podem ser trocados pelos dados novos. O banco tem emendas confirmadas nos pagamentos
- * do Estado que a fonte do sync não mostra; por isso o ano só é trocado quando a fonte traz pelo menos
- * a mesma quantidade de emendas e o mesmo valor pago.
- */
-export function anosParaSubstituir(atuais: LinhaDeEmenda[], novos: LinhaDeEmenda[]) {
-  const resumo = (linhas: LinhaDeEmenda[], ano: number) => {
-    const doAno = linhas.filter((linha) => linha.ano === ano);
-    return { quantidade: doAno.length, pago: doAno.reduce((soma, linha) => soma + Number(linha.valor_pago || 0), 0) };
-  };
-  const trocar: number[] = [];
-  const manter: number[] = [];
-  for (const ano of [...new Set(novos.map((linha) => linha.ano))].sort((a, b) => a - b)) {
-    const antes = resumo(atuais, ano);
-    const depois = resumo(novos, ano);
-    const completo = depois.quantidade >= antes.quantidade && depois.pago >= antes.pago - 0.01;
-    (completo ? trocar : manter).push(ano);
-  }
-  return { trocar, manter };
 }
