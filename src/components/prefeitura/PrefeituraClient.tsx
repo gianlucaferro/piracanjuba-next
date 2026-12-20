@@ -19,7 +19,7 @@ import { ChevronLeft, ChevronRight, Download, BookOpen, ScrollText, FileBarChart
 import {
   ExternalLink, Phone, Mail, MapPin, Clock, Building2,
   Users, DollarSign, FileText, Gavel, Briefcase, HardHat,
-  Search, Info, BarChart3, RefreshCw, Settings, CheckCircle2,
+  Search, Info, BarChart3, Settings, CheckCircle2,
   AlertCircle, AlertTriangle, Loader2, Sparkles, Truck, Landmark
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -1814,8 +1814,6 @@ function EmendasSubTab() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loadingResumo, setLoadingResumo] = useState<string | null>(null);
   const [resumoCache, setResumoCache] = useState<Record<string, string>>({});
-  const [syncing, setSyncing] = useState(false);
-  const queryClient = useQueryClient();
 
   const { data: docs = [], isLoading } = useQuery({
     queryKey: ["lei-organica"],
@@ -1834,19 +1832,6 @@ function EmendasSubTab() {
     const q = search.toLowerCase();
     return d.descricao.toLowerCase().includes(q) || (d.observacao && d.observacao.toLowerCase().includes(q));
   });
-
-  const handleSync = async () => {
-    setSyncing(true);
-    try {
-      const { error } = await supabase.functions.invoke("sync-lei-organica");
-      if (error) console.error("Sync error:", error);
-      queryClient.invalidateQueries({ queryKey: ["lei-organica"] });
-    } catch (e) {
-      console.error("Sync error:", e);
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const handleResumo = async (doc: LeiOrganicaDoc) => {
     if (expandedId === doc.id) { setExpandedId(null); return; }
@@ -1877,15 +1862,9 @@ function EmendasSubTab() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input placeholder="Buscar emendas..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleSync} disabled={syncing}>
-            <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? "animate-spin" : ""}`} />
-            {syncing ? "Sincronizando..." : "Atualizar"}
-          </Button>
-          <a href={LEI_ORGANICA_PORTAL_URL} target="_blank" rel="noopener noreferrer">
-            <Button variant="outline" size="sm"><ExternalLink className="w-4 h-4 mr-1" /> Portal</Button>
-          </a>
-        </div>
+        <a href={LEI_ORGANICA_PORTAL_URL} target="_blank" rel="noopener noreferrer">
+          <Button variant="outline" size="sm"><ExternalLink className="w-4 h-4 mr-1" /> Portal</Button>
+        </a>
       </div>
 
       {!isLoading && docs.length > 0 && (
@@ -1912,9 +1891,6 @@ function EmendasSubTab() {
         <div className="stat-card text-center py-8 space-y-3">
           <BookOpen className="w-12 h-12 text-muted-foreground mx-auto" />
           <p className="text-muted-foreground">Nenhuma emenda cadastrada.</p>
-          <Button onClick={handleSync} disabled={syncing}>
-            <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? "animate-spin" : ""}`} /> Sincronizar
-          </Button>
         </div>
       )}
 
@@ -2004,9 +1980,8 @@ function DecretosTab() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [resumoCache, setResumoCache] = useState<Record<string, string>>({});
   const [loadingResumo, setLoadingResumo] = useState<string | null>(null);
-  const [syncing, setSyncing] = useState(false);
 
-  const { data: decretos, isLoading, refetch } = useQuery({
+  const { data: decretos, isLoading } = useQuery({
     queryKey: ["decretos"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -2026,19 +2001,6 @@ function DecretosTab() {
 
   const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-
-  const handleSync = async () => {
-    setSyncing(true);
-    try {
-      const { error } = await supabase.functions.invoke("sync-decretos");
-      if (error) throw error;
-      await refetch();
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const handleResumo = async (decreto: Decreto) => {
     if (expandedId === decreto.id) { setExpandedId(null); return; }
@@ -2069,16 +2031,10 @@ function DecretosTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input placeholder="Buscar decretos por número ou ementa..." value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(0); }} className="pl-9" />
-        </div>
-        <Button variant="outline" size="sm" onClick={handleSync} disabled={syncing}>
-          <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? "animate-spin" : ""}`} />
-          {syncing ? "Sincronizando..." : "Atualizar"}
-        </Button>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input placeholder="Buscar decretos por número ou ementa..." value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(0); }} className="pl-9" />
       </div>
 
       {!isLoading && (decretos?.length || 0) > 0 && (
@@ -2109,10 +2065,6 @@ function DecretosTab() {
         <div className="stat-card text-center py-8 space-y-3">
           <ScrollText className="w-12 h-12 text-muted-foreground mx-auto" />
           <p className="text-muted-foreground">Nenhum decreto cadastrado.</p>
-          <p className="text-sm text-muted-foreground">Clique em &quot;Atualizar&quot; para importar do portal da prefeitura.</p>
-          <Button onClick={handleSync} disabled={syncing}>
-            <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? "animate-spin" : ""}`} /> Importar Decretos
-          </Button>
         </div>
       )}
 
@@ -2218,9 +2170,8 @@ function PortariasTab() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [resumoCache, setResumoCache] = useState<Record<string, string>>({});
   const [loadingResumo, setLoadingResumo] = useState<string | null>(null);
-  const [syncing, setSyncing] = useState(false);
 
-  const { data: portarias, isLoading, refetch } = useQuery({
+  const { data: portarias, isLoading } = useQuery({
     queryKey: ["portarias"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -2240,19 +2191,6 @@ function PortariasTab() {
 
   const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-
-  const handleSync = async () => {
-    setSyncing(true);
-    try {
-      const { error } = await supabase.functions.invoke("sync-portarias");
-      if (error) throw error;
-      await refetch();
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const handleResumo = async (portaria: Portaria) => {
     if (expandedId === portaria.id) { setExpandedId(null); return; }
@@ -2282,16 +2220,10 @@ function PortariasTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input placeholder="Buscar portarias por número ou ementa..." value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(0); }} className="pl-9" />
-        </div>
-        <Button variant="outline" size="sm" onClick={handleSync} disabled={syncing}>
-          <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? "animate-spin" : ""}`} />
-          {syncing ? "Sincronizando..." : "Atualizar"}
-        </Button>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input placeholder="Buscar portarias por número ou ementa..." value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(0); }} className="pl-9" />
       </div>
 
       {!isLoading && (portarias?.length || 0) > 0 && (
@@ -2322,10 +2254,6 @@ function PortariasTab() {
         <div className="stat-card text-center py-8 space-y-3">
           <FileText className="w-12 h-12 text-muted-foreground mx-auto" />
           <p className="text-muted-foreground">Nenhuma portaria cadastrada.</p>
-          <p className="text-sm text-muted-foreground">Clique em &quot;Atualizar&quot; para importar do portal da prefeitura.</p>
-          <Button onClick={handleSync} disabled={syncing}>
-            <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? "animate-spin" : ""}`} /> Importar Portarias
-          </Button>
         </div>
       )}
 
@@ -2432,7 +2360,6 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [resumoCache, setResumoCache] = useState<Record<string, { resumo: string; categoria?: string | null }>>({});
   const [loadingResumo, setLoadingResumo] = useState<string | null>(null);
-  const [syncing, setSyncing] = useState(false);
   const [categoriaFilter, setCategoriaFilter] = useState<string>("todas");
 
   const CATEGORIA_COLORS: Record<string, string> = {
@@ -2450,7 +2377,7 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
     "Denominação e Homenagens": "bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300",
     "Outros": "bg-muted text-muted-foreground",
   };
-  const { data: leis, isLoading, refetch } = useQuery({
+  const { data: leis, isLoading } = useQuery({
     queryKey: ["leis_municipais"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -2474,19 +2401,6 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
 
   const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-
-  const handleSync = async () => {
-    setSyncing(true);
-    try {
-      const { error } = await supabase.functions.invoke("sync-leis-municipais");
-      if (error) throw error;
-      await refetch();
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const handleResumo = async (lei: LeiMunicipal) => {
     if (expandedId === lei.id) { setExpandedId(null); return; }
@@ -2528,16 +2442,10 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input placeholder="Buscar leis por número ou ementa..." value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(0); }} className="pl-9" />
-        </div>
-        <Button variant="outline" size="sm" onClick={handleSync} disabled={syncing}>
-          <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? "animate-spin" : ""}`} />
-          {syncing ? "Sincronizando..." : "Atualizar"}
-        </Button>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input placeholder="Buscar leis por número ou ementa..." value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(0); }} className="pl-9" />
       </div>
 
       {/* Category filter chips */}
@@ -2580,7 +2488,7 @@ function LeisMunicipaisTab({ initialSearch }: { initialSearch?: string }) {
       {isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="stat-card animate-pulse h-20" />)}</div>
       ) : !leis?.length ? (
-        <EmptyState icon={Gavel} title="Nenhuma lei municipal" description="Clique em 'Atualizar' para importar do portal." />
+        <EmptyState icon={Gavel} title="Nenhuma lei municipal" description="Ainda não há leis importadas do portal da prefeitura." />
       ) : (
         <div className="space-y-3">
           {paged.map((lei: LeiMunicipal) => {

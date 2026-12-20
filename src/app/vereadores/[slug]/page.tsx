@@ -12,7 +12,7 @@ import {
   DollarSign,
 } from "lucide-react";
 import Instagram from "@/components/icons/InstagramIcon";
-import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+import { breadcrumbJsonLd, pageMetadata, serializarJsonLd } from "@/lib/seo";
 import { FONTES_CAMARA } from "@/lib/fontes-oficiais";
 import { fetchVereadorBySlug, listVereadorSlugs } from "@/lib/data/vereadores";
 import {
@@ -41,7 +41,7 @@ import {
 } from "../remuneracao";
 import { referenciaParlamentar, tituloPerfilParlamentar, tratamentoParlamentar } from "../tratamento";
 import { ANO_ELEICAO_NOME_URNA, identidadeParlamentar, nomeUrnaDiferente } from "../identidade";
-import { pessoaVereadorJsonLd, serializarJsonLd } from "../schema";
+import { pessoaVereadorJsonLd } from "../schema";
 
 export const revalidate = 3600;
 

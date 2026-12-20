@@ -9,7 +9,7 @@ const corsHeaders = {
 // (matching por nome feito offline, pois a CPF do candidato vem mascarada nas receitas
 // publicas). Recebe as linhas via JSON e grava em tse_doador_campanha. Idempotente:
 // apaga as linhas existentes do mesmo ano + pessoas antes de inserir.
-// Guard: exige Authorization Bearer == SUPABASE_ANON_KEY (insere apenas dado publico do TSE).
+// Quem chama é um script offline, com o segredo INGEST_TSE_SECRET em x-ingest-secret. Não usa o do cron.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const json = { ...corsHeaders, "Content-Type": "application/json" };

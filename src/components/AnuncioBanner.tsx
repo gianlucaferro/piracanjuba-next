@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { imagemDoPortal, linkSeguro } from "@/lib/url-segura";
 
 type Anuncio = {
   id: string;
@@ -47,13 +48,14 @@ function AnuncioCard({ anuncio }: { anuncio: Anuncio }) {
   }, [anuncio.id]);
 
   const href =
-    anuncio.link_destino ||
+    linkSeguro(anuncio.link_destino) ||
     (anuncio.whatsapp ? `https://wa.me/${anuncio.whatsapp.replace(/\D/g, "")}` : null);
+  const imagem = imagemDoPortal(anuncio.imagem_url);
   const isDestaque = anuncio.plano === "destaque";
   // Banner que leva a uma página do próprio portal (por exemplo /anuncie) abre na mesma aba.
   const interno = !!href && (href.startsWith("/") || /^https:\/\/(www\.)?piracanjuba\.ai(\/|$)/.test(href));
 
-  if (!anuncio.imagem_url && !href) return null;
+  if (!imagem && !href) return null;
 
   return (
     <a
@@ -65,10 +67,10 @@ function AnuncioCard({ anuncio }: { anuncio: Anuncio }) {
         isDestaque ? "ring-1 ring-primary/20" : ""
       }`}
     >
-      {anuncio.imagem_url ? (
+      {imagem ? (
         <Image
           unoptimized
-          src={anuncio.imagem_url}
+          src={imagem}
           alt={`Anúncio: ${anuncio.nome_empresa}`}
           className="w-full h-auto rounded-xl"
           loading="lazy"

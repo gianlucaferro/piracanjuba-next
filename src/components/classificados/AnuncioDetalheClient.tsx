@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import Layout from "@/components/Layout";
 import SEO from "@/components/SEO";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { COLUNAS_ANUNCIO_PUBLICO } from "./anuncio-publico";
+import { COLUNAS_ANUNCIO_PUBLICO, normalizarAnuncio } from "./anuncio-publico";
 
 // O detalhe também renderiza no servidor (o anúncio chega pronto em initialAnuncio):
 // o cliente Supabase do browser só é criado na primeira consulta ou ação, no browser.
@@ -62,11 +62,10 @@ export type AnuncioDetalheClientProps = {
 function normalizeClassificado(item: ClassificadoRecord | null | undefined): Classificado | null {
   if (!item) return null;
   return {
-    ...item,
+    ...normalizarAnuncio(item),
     created_at: item.created_at || new Date(0).toISOString(),
     denuncias: item.denuncias || 0,
     expira_em: item.expira_em,
-    fotos: Array.isArray(item.fotos) ? item.fotos : [],
     preco_tipo: item.preco_tipo || "fixo",
     updated_at: item.updated_at,
     visualizacoes: item.visualizacoes || 0,
@@ -355,7 +354,7 @@ function AnunciosSimilares({ currentId, categoria }: { currentId: string; catego
         .order("created_at", { ascending: false })
         .limit(6);
       if (error) throw error;
-      return data as Pick<Classificado, "id" | "titulo" | "preco" | "preco_tipo" | "fotos" | "bairro" | "categoria">[];
+      return (data as Pick<Classificado, "id" | "titulo" | "preco" | "preco_tipo" | "fotos" | "bairro" | "categoria">[]).map(normalizarAnuncio);
     },
     staleTime: 60_000,
   });
@@ -486,11 +485,7 @@ export default function AnuncioDetalhe({ initialAnuncio }: AnuncioDetalheClientP
   // Track WhatsApp click
   const trackWhatsAppClick = () => {
     if (!item) return;
-    supabaseBrowser()
-      .from("classificados")
-      .update({ whatsapp_clicks: (item.whatsapp_clicks || 0) + 1 })
-      .eq("id", item.id)
-      .then(() => {});
+    supabaseBrowser().rpc("increment_classificado_whatsapp", { classificado_id: item.id }).then(() => {});
   };
 
   const handleDenunciar = async () => {

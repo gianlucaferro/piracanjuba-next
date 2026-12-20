@@ -1,5 +1,5 @@
 -- Volta da migration 20261219230110: o registro de envio aceita repetição e o público grava qualquer
--- coluna de subscriptions, como em produção em 2026-12-19. Com a 20261219230200 aplicada, o privilégio
+-- coluna de subscriptions, como em produção em 2026-12-19. Com a 20261219230500 aplicada, o privilégio
 -- continua como ela deixou.
 begin;
 set local lock_timeout = '5s';

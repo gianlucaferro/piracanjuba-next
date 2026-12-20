@@ -190,8 +190,8 @@ export default function ConsultaCpfAdmin() {
           <div>
             <p className="font-semibold text-amber-700">Uso restrito (LGPD art. 7º IX)</p>
             <p className="text-muted-foreground mt-1">
-              Toda consulta fica registrada com data, justificativa, IP e User-Agent. CPF completo é
-              retido por 30 dias para fins de auditoria. Use apenas para validação interna.
+              Toda consulta fica registrada com data, CPF mascarado, justificativa, IP e User-Agent. O
+              CPF completo não é gravado. Use apenas para validação interna.
             </p>
           </div>
         </div>

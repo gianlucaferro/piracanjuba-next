@@ -1,7 +1,7 @@
 -- O resumo semanal envia para os 200 inscritos mais antigos. O público podia gravar created_at e furar
 -- essa fila: agora só grava a coluna que o formulário envia. E o registro de envio passa a aceitar uma
 -- linha por inscrito e semana, para duas execuções juntas não mandarem o mesmo e-mail.
--- Pode entrar antes ou depois da função nova e da 20261219230200, e pode ser reaplicada.
+-- Pode entrar antes ou depois da função nova e da 20261219230500, e pode ser reaplicada.
 -- Volta: supabase/rollbacks/20261219230110_inscricao_so_email.sql
 begin;
 set local lock_timeout = '5s';

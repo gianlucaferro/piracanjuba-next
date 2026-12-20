@@ -305,6 +305,9 @@ verify_jwt = false
 [functions.sync-detran-go]
 verify_jwt = false
 
+[functions.sync-infraestrutura-mensal]
+verify_jwt = false
+
 [functions.sync-mpgo-atuacao]
 verify_jwt = false
 

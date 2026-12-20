@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -59,6 +60,8 @@ const ORGAOS = [22, 55, 67, 66];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: log } = await sb.from("sync_log")
@@ -119,13 +122,18 @@ Deno.serve(async (req) => {
           const mesStr = `${ano}-${String(mes).padStart(2, "0")}`;
           // Despesas da PREFEITURA vao pra tabela `despesas` (lida pela aba da prefeitura).
           // Antes iam por engano pra camara_despesas (copia de uma funcao da camara).
-          const { data: existing } = await sb.from("despesas")
-            .select("favorecido, data, valor")
+          const { data: existing, error: existingErr, count } = await sb.from("despesas")
+            .select("favorecido, data, valor", { count: "exact" })
             .gte("data", `${mesStr}-01`)
-            .lte("data", `${mesStr}-31`);
+            .lte("data", `${mesStr}-${lastDay}`);
+          // Sem a lista completa do que já existe (erro ou corte do PostgREST), gravar duplicaria o mês.
+          if (existingErr || !existing || (count ?? 0) > existing.length) {
+            errors.push(`Existentes orgao${orgao}/${mes}: ${existingErr?.message ?? "leitura incompleta"}`);
+            continue;
+          }
 
           const existingKeys = new Set(
-            (existing || []).map(e => `${e.favorecido}|${e.data}|${e.valor}`)
+            existing.map(e => `${e.favorecido}|${e.data}|${e.valor}`)
           );
 
           const toInsert = scraped

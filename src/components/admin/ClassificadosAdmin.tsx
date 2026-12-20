@@ -15,6 +15,7 @@ import {
   Home as HomeIcon, Car, Wheat, Smartphone, Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
+import { normalizarAnuncio } from "@/components/classificados/anuncio-publico";
 import { getErrorMessage } from "./request-error";
 
 type Classificado = {
@@ -303,7 +304,7 @@ export default function ClassificadosAdmin({ adminToken }: { adminToken: string 
         .select("*")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data || []) as Classificado[];
+      return ((data || []) as Classificado[]).map(normalizarAnuncio);
     },
   });
 

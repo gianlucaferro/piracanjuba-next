@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +17,7 @@ const corsHeaders = {
  * Strategy:
  * 1. Discover available datastore resources from the CKAN package
  * 2. For each resource with datastore_active=true, query for PIRACANJUBA
- * 3. Delete stale estadual CKAN-sourced records, then insert fresh data
+ * 3. Insert fresh data, then delete the older estadual records from the same sources
  */
 
 const CKAN_BASE = "https://dadosabertos.go.gov.br/api/3/action";
@@ -98,14 +99,12 @@ async function fetchCkanRecords(resourceId: string): Promise<CkanRecord[]> {
     console.log(`Fetching CKAN offset=${offset}...`);
     const resp = await fetch(url);
     if (!resp.ok) {
-      console.error(`CKAN API error: ${resp.status}`);
-      break;
+      throw new Error(`CKAN API error: ${resp.status}`);
     }
 
     const json = await resp.json();
     if (!json.success) {
-      console.error("CKAN API returned success=false");
-      break;
+      throw new Error("CKAN API returned success=false");
     }
 
     const records = json.result?.records || [];
@@ -136,6 +135,8 @@ async function discoverResources(): Promise<{ id: string; name: string }[]> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -170,6 +171,7 @@ Deno.serve(async (req) => {
     console.log(`Total unique records after dedup: ${uniqueRecords.length} (from ${allRecords.length} raw)`);
 
     // 4. Transform into our table format
+    const agora = new Date().toISOString();
     const emendas = uniqueRecords.map(r => ({
       parlamentar_nome: formatAutorNome(r["Autor (Deputado)"]),
       parlamentar_esfera: "estadual" as const,
@@ -178,42 +180,33 @@ Deno.serve(async (req) => {
       valor_pago: parseNumber(r["OP (Saldo)"]),
       objeto: cleanObjeto(r["Objeto"], r["Descricao Despesa"], r["Funcao (Nome)"]),
       fonte_url: FONTE_URL_PREFIX,
-      atualizado_em: new Date().toISOString(),
+      atualizado_em: agora,
     }));
 
-    // 5. Delete existing estadual emendas sourced from CKAN (will be replaced)
-    const { error: deleteErr } = await supabase
+    // 5. Resposta vazia ou bem menor que a gravada é falha da fonte, não emenda cancelada.
+    const fontes = ["%dadosabertos.go.gov.br%", "%sislog.go.gov.br%"];
+    const { count: atuais, error: atuaisErr } = await supabase
       .from("emendas_parlamentares")
-      .delete()
+      .select("id", { count: "exact", head: true })
       .eq("parlamentar_esfera", "estadual")
-      .like("fonte_url", "%dadosabertos.go.gov.br%");
-
-    if (deleteErr) {
-      console.error("Error deleting stale CKAN records:", deleteErr);
-      // Also try sislog source
+      .or(fontes.map((fonte) => `fonte_url.like.${fonte}`).join(","));
+    if (atuaisErr) throw atuaisErr;
+    if (emendas.length === 0 || emendas.length < (atuais ?? 0) / 2) {
+      throw new Error(`A fonte trouxe ${emendas.length} emendas e há ${atuais ?? 0} gravadas: nada foi trocado`);
     }
 
-    // Also delete sislog-sourced estadual records (will be replaced by CKAN data)
-    await supabase
-      .from("emendas_parlamentares")
-      .delete()
-      .eq("parlamentar_esfera", "estadual")
-      .like("fonte_url", "%sislog.go.gov.br%");
-
-    // 6. Insert fresh records in batches of 50
-    let inserted = 0;
-    const batchSize = 50;
-    for (let i = 0; i < emendas.length; i += batchSize) {
-      const batch = emendas.slice(i, i + batchSize);
-      const { error: insertErr } = await supabase
+    // 6. Grava tudo num pedido só, que entra inteiro ou não entra, e só então apaga as linhas antigas.
+    const { error: insertErr } = await supabase.from("emendas_parlamentares").insert(emendas);
+    if (insertErr) throw insertErr;
+    const inserted = emendas.length;
+    for (const fonte of fontes) {
+      const { error: deleteErr } = await supabase
         .from("emendas_parlamentares")
-        .insert(batch);
-
-      if (insertErr) {
-        console.error(`Insert error batch ${i}:`, insertErr);
-      } else {
-        inserted += batch.length;
-      }
+        .delete()
+        .eq("parlamentar_esfera", "estadual")
+        .like("fonte_url", fonte)
+        .lt("atualizado_em", agora);
+      if (deleteErr) throw deleteErr;
     }
 
     // 7. Log sync status
@@ -253,11 +246,11 @@ Deno.serve(async (req) => {
       tipo: "emendas",
       status: "error",
       finished_at: new Date().toISOString(),
-      detalhes: { error: error.message },
-    }).catch(() => {});
+      detalhes: { error: (error as Error).message },
+    });
 
     return new Response(
-      JSON.stringify({ error: error.message || "Erro interno" }),
+      JSON.stringify({ error: (error as Error).message || "Erro interno" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

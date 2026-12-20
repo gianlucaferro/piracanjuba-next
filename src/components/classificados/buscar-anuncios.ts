@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import {
   anuncioPublico,
   COLUNAS_ANUNCIO_PUBLICO,
+  normalizarAnuncio,
   STATUS_PUBLICOS,
   type AnuncioPublico,
 } from "./anuncio-publico.ts";
@@ -26,7 +27,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Devolve só os anúncios públicos (anuncioPublico): o vencido some da lista do servidor,
  * da hidratação e de todo refetch do cliente, como já some do detalhe.
  */
-export async function buscarAnuncios<T extends Pick<AnuncioPublico, "id" | "status" | "expira_em">>(
+export async function buscarAnuncios<T extends Pick<AnuncioPublico, "id" | "status" | "expira_em" | "fotos" | "foto_perfil">>(
   supabase: SupabaseClient,
   agora: Date = new Date(),
 ): Promise<T[]> {
@@ -46,7 +47,7 @@ export async function buscarAnuncios<T extends Pick<AnuncioPublico, "id" | "stat
       // Anúncio novo publicado entre duas páginas empurra a lista e repete uma linha.
       if (vistos.has(anuncio.id)) continue;
       vistos.add(anuncio.id);
-      anuncios.push(anuncio);
+      anuncios.push(normalizarAnuncio(anuncio));
     }
     if (pagina.length < TAMANHO_PAGINA_ANUNCIOS) break;
   }
@@ -58,7 +59,10 @@ export async function buscarAnuncios<T extends Pick<AnuncioPublico, "id" | "stat
  * linha não existe; erro da consulta sobe, para o cache do servidor não guardar uma
  * falha passageira como anúncio inexistente (404 e noindex por 60 segundos).
  */
-export async function buscarAnuncioPorId<T>(supabase: SupabaseClient, id: string): Promise<T | null> {
+export async function buscarAnuncioPorId<T extends Pick<AnuncioPublico, "fotos" | "foto_perfil">>(
+  supabase: SupabaseClient,
+  id: string,
+): Promise<T | null> {
   if (!UUID.test(id)) return null;
   const { data, error } = await supabase
     .from("classificados")
@@ -66,7 +70,7 @@ export async function buscarAnuncioPorId<T>(supabase: SupabaseClient, id: string
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
-  return (data as T | null) ?? null;
+  return data ? normalizarAnuncio(data as T) : null;
 }
 
 function chaveDaLista(chave: readonly unknown[]): boolean {

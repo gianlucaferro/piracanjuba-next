@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -70,20 +71,28 @@ async function scrapeAtos(tipoCodigo: number): Promise<any[]> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   let body: Record<string, any> = {};
   try { body = await req.json(); } catch { /* ok */ }
-  const onlyTipos: number[] | undefined = body?.tipos;
+  const conhecidos = Object.keys(TIPOS).map(Number);
+  const pedidos: number[] = body?.tipos === undefined ? conhecidos : Array.isArray(body.tipos) ? body.tipos : [];
+  const tiposToSync = [...new Set(pedidos)];
+  if (tiposToSync.length === 0 || !tiposToSync.every((tipo) => conhecidos.includes(tipo))) {
+    return new Response(JSON.stringify({ success: false, error: "tipos inválidos" }), {
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const currentYear = new Date().getFullYear();
   const errors: string[] = [];
   const counts: Record<string, number> = {};
 
-  const tiposToSync = onlyTipos || Object.keys(TIPOS).map(Number);
-
   for (const tipoCodigo of tiposToSync) {
-    const tipoNome = TIPOS[tipoCodigo] || `Tipo ${tipoCodigo}`;
+    const tipoNome = TIPOS[tipoCodigo];
     counts[tipoNome] = 0;
     try {
       await delay(1000);

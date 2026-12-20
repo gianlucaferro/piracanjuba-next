@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,22 +10,29 @@ const CKAN_BASE = "https://dadosabertos.go.gov.br/api/3/action/datastore_search"
 const SRAG_RESOURCE_ID = "f7336b71-f38e-45cb-b07d-a20990c37e18";
 const MUNICIPIO = "PIRACANJUBA";
 const PAGE_SIZE = 100;
+// Os que esta rotina grava na categoria covid. Os óbitos anuais do SIM são do sync-saude-sesgo.
+const INDICADORES = [
+  "internacoes_covid_mes", "obitos_covid_mes", "internacoes_srag_total_mes",
+  "internacoes_covid_anual", "obitos_covid_anual", "internacoes_srag_anual",
+];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
+
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+  );
+
+  // Log sync start
+  const { data: logEntry } = await supabase.from("sync_log").insert({
+    tipo: "saude_srag",
+    status: "running",
+  }).select("id").single();
 
   try {
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
-
-    // Log sync start
-    const { data: logEntry } = await supabase.from("sync_log").insert({
-      tipo: "saude_srag",
-      status: "running",
-    }).select("id").single();
-
     // Fetch all SRAG records for Piracanjuba from CKAN API
     const allRecords: any[] = [];
     let offset = 0;
@@ -41,6 +49,7 @@ Deno.serve(async (req) => {
       allRecords.push(...json.result.records);
       offset += PAGE_SIZE;
     }
+    if (allRecords.length < total) throw new Error(`Leitura incompleta da fonte: ${allRecords.length} de ${total}`);
 
     console.log(`Fetched ${allRecords.length} SRAG records for ${MUNICIPIO}`);
 
@@ -94,12 +103,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Delete old covid indicators
-    await supabase.from("saude_indicadores")
-      .delete()
-      .eq("categoria", "covid");
-
-    // Insert aggregated data
+    // Build aggregated data
     const rows: any[] = [];
     const fonteUrl = "https://dadosabertos.go.gov.br/dataset/srag";
 
@@ -180,12 +184,28 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Batch insert
-    const batchSize = 50;
-    for (let i = 0; i < rows.length; i += batchSize) {
-      const batch = rows.slice(i, i + batchSize);
-      const { error } = await supabase.from("saude_indicadores").insert(batch);
-      if (error) console.error("Insert error:", error);
+    const { data: atuais, error: atuaisErr } = await supabase.from("saude_indicadores")
+      .select("id, indicador, ano, mes")
+      .eq("categoria", "covid")
+      .in("indicador", INDICADORES);
+    if (atuaisErr) throw atuaisErr;
+    if (rows.length === 0 || rows.length < (atuais?.length ?? 0) / 2) {
+      throw new Error(`A fonte rendeu ${rows.length} indicadores e há ${atuais?.length ?? 0} gravados: nada foi trocado`);
+    }
+
+    // Um pedido só, que entra inteiro ou não entra. O índice único da tabela usa expressões, que o upsert
+    // não aceita como chave: por isso a linha existente é reaproveitada pelo id.
+    const chave = (r: any) => `${r.indicador}|${r.ano}|${r.mes ?? ""}`;
+    const antigas = new Map<string, string>((atuais ?? []).map((r: any) => [chave(r), r.id]));
+    const novas = rows.map((r) => ({ ...r, id: antigas.get(chave(r)) ?? crypto.randomUUID(), updated_at: new Date().toISOString() }));
+    const { error: gravarErr } = await supabase.from("saude_indicadores").upsert(novas, { onConflict: "id" });
+    if (gravarErr) throw gravarErr;
+
+    const mantidas = new Set(novas.map((r) => r.id));
+    const sobras = [...antigas.values()].filter((id) => !mantidas.has(id));
+    if (sobras.length) {
+      const { error: apagarErr } = await supabase.from("saude_indicadores").delete().in("id", sobras);
+      if (apagarErr) throw apagarErr;
     }
 
     // Update sync log
@@ -212,7 +232,14 @@ Deno.serve(async (req) => {
 
   } catch (error) {
     console.error("Sync error:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    if (logEntry?.id) {
+      await supabase.from("sync_log").update({
+        status: "error",
+        finished_at: new Date().toISOString(),
+        detalhes: { error: (error as Error).message },
+      }).eq("id", logEntry.id);
+    }
+    return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

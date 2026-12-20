@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { createAuthSupabaseClient } from "@/lib/supabase/server";
+import { caminhoInterno } from "@/lib/url-segura";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const next = url.searchParams.get("next") ?? "/";
+  const next = caminhoInterno(url.searchParams.get("next")) ?? "/";
 
   if (code) {
     const supabase = await createAuthSupabaseClient();
@@ -14,5 +15,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(new URL("/login?error=auth_failed", url.origin));
+  return NextResponse.redirect(new URL("/compra-e-venda?error=auth_failed", url.origin));
 }

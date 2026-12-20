@@ -26,18 +26,6 @@ export default function SubscriptionForm() {
     try {
       const supabase = createBrowserSupabaseClient();
 
-      const { data: existing } = await supabase
-        .from("subscriptions")
-        .select("id")
-        .eq("email", email.trim().toLowerCase())
-        .maybeSingle();
-
-      if (existing) {
-        toast.info("Este e-mail já está cadastrado para receber alertas.");
-        setSubscribed(true);
-        return;
-      }
-
       const { error } = await supabase
         .from("subscriptions")
         .insert({ email: email.trim().toLowerCase() });
@@ -45,10 +33,9 @@ export default function SubscriptionForm() {
       if (error) throw error;
 
       setSubscribed(true);
-      toast.success("Inscrição realizada com sucesso!");
     } catch (e) {
       console.error(e);
-      toast.error("Erro ao realizar inscrição. Tente novamente.");
+      toast.error("Não foi possível inscrever agora. Confira o e-mail ou tente mais tarde.");
     } finally {
       setLoading(false);
     }
@@ -59,7 +46,7 @@ export default function SubscriptionForm() {
       <div className="flex items-center gap-2 text-accent py-2">
         <CheckCircle2 className="w-5 h-5" />
         <span className="text-sm font-medium">
-          Inscrição realizada! Você receberá atualizações semanais.
+          Tudo certo! O resumo semanal será enviado para este e-mail.
         </span>
       </div>
     );

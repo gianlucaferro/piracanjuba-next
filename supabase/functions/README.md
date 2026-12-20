@@ -79,7 +79,8 @@ A chave anon vai no JavaScript do site, então qualquer pessoa a tem. `verify_jw
 
 - **Rotina ou coleta:** `exigirRotina(req, corsHeaders)` de `_shared/service-role-auth.ts` na primeira linha do
   handler. O cron manda o segredo pelos helpers `invoke_edge_function_secure` (lista própria) e
-  `invoke_edge_function` (só as rotinas da lista da migration `20261219230100`).
+  `invoke_edge_function` (lista na migration mais recente que recria o helper, hoje `20261219230300`). Para incluir
+  uma rotina, copie essa lista: partir de uma antiga deixa as outras coletas sem o segredo.
 - **Função pública com custo:** recebe só o id do registro, nunca texto, URL ou valor para o prompt. O corpo é lido
   com `readAdminActionBody`/`readLimitedBody`, e o `aiGuard` vem antes de qualquer download ou geração.
 - **IA paga:** só por uma destas três saídas. Cada uma reserva em dólar o máximo que a chamada pode custar, não chama

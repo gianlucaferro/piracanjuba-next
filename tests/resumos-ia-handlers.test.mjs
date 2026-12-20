@@ -208,6 +208,25 @@ for (const [slug, tabela, coluna, corpo, registro] of [
     assert.equal((await handler(pedido(corpo))).status, 200);
     assert.equal(db.tabelas[tabela][0][coluna], "Resumo bom.");
   });
+
+  for (const [caso, pagina, tipo, gravacoes] of [
+    ["página vazia não fica guardado", "<body><script>montar();</script></body>", "text/html; charset=utf-8", 0],
+    ["página só com um aviso curto não fica guardado", "<body><h1>Acesso Negado</h1></body>", "text/html", 0],
+    // A função não lê PDF, de qualquer tamanho: refazer a cada visita só gastaria.
+    ["PDF fica guardado", "%PDF-1.7".padEnd(3 * 1024 * 1024, "0"), "application/pdf", 1],
+  ]) {
+    test(`${slug}: resumo de ${caso}`, async () => {
+      const db = banco({ [tabela]: [{ id: "a", descricao: "Emenda", titulo: "Título", ...registro }] });
+      const { handler, chamadas } = await carregar(slug, {
+        db,
+        rede: (url) => url.includes("fixture.invalid/pagina") ? new Response(pagina, { headers: { "content-type": tipo } }) : gemini("Resumo bom."),
+      });
+      assert.deepEqual([(await lida(await handler(pedido(corpo)))).resumo, db.gravacoes.length], ["Resumo bom.", gravacoes]);
+      // Sem texto aproveitável, a IA recebe o que está no registro, e não o aviso da página.
+      const enviado = JSON.stringify(chamadas.at(-1).corpo);
+      assert.ok(enviado.includes("Emenda") && !enviado.includes("Acesso Negado"));
+    });
+  }
 }
 
 // summarize-generic
@@ -535,6 +554,11 @@ test("resumo semanal: erro interno volta com texto fixo", async () => {
   assert.deepEqual([resposta.status, resposta.error], [500, "Erro interno"]);
 });
 
+test("inscrição: recusa do banco nunca aparece como inscrição feita", async () => {
+  const formulario = await readFile(new URL("../src/app/sobre/SubscriptionForm.tsx", import.meta.url), "utf8");
+  assert.match(formulario, /\.insert\([^;]*;\s*if \(error\) throw error;\s*setSubscribed\(true\);/);
+});
+
 test("inscrição: o público só grava as colunas que o formulário envia", async () => {
   const formulario = await readFile(new URL("../src/app/sobre/SubscriptionForm.tsx", import.meta.url), "utf8");
   const migration = await readFile(new URL("../supabase/migrations/20261219230110_inscricao_so_email.sql", import.meta.url), "utf8");
@@ -583,7 +607,6 @@ test("classificados: a gravação para sozinha em 4 minutos, e parar antes desar
   assert.deepEqual([cancelado.state, enviado, solto, relogio.fim], ["inactive", false, true, null]);
   contexto.descartarGravacao(null);
   contexto.descartarGravacao(curto);
-  assert.equal(tela.match(/useEffect\(\(\) => \(\) => descartarGravacao\(/g)?.length, 2);
 
   // O cliente do Supabase guarda a resposta da função em `context`; a mensagem dele é em inglês.
   const recusa = Object.assign(new Error("Edge Function returned a non-2xx status code"), { context: Response.json({ error: "Áudio muito longo." }, { status: 413 }) });
@@ -596,4 +619,41 @@ test("classificados: a gravação para sozinha em 4 minutos, e parar antes desar
   assert.equal(tela.match(/\biniciarGravacao\(\w+\);/g)?.length, 2);
   assert.equal(tela.match(/toast\.error\(await erroDaFuncao\(/g)?.length, 2);
   assert.match(trecho, /audioBitsPerSecond: 32_000/);
+});
+
+test("classificados: permissão do microfone que chega com a tela fechada não grava", async () => {
+  const tela = await readFile(new URL("../src/components/classificados/ClassificadosClient.tsx", import.meta.url), "utf8");
+  const trecho = tela.slice(tela.indexOf("// ===== GRAVAÇÃO DE VOZ"), tela.indexOf("// ===== CONSTANTS"));
+  let permitir;
+  const contexto = vm.createContext({ navigator: { mediaDevices: { getUserMedia: () => new Promise((ok) => { permitir = ok; }) } } });
+  vm.runInContext(stripTypeScriptTypes(trecho), contexto);
+  const microfone = () => {
+    const trilha = { ligada: true, stop() { this.ligada = false; } };
+    return { trilha, getTracks: () => [trilha] };
+  };
+  const aberto = { current: false }, gravador = { current: null };
+
+  // O modo estrito do React monta, desmonta e monta de novo: a tela continua aberta e grava.
+  contexto.acompanharGravador(aberto, gravador)();
+  const fechar = contexto.acompanharGravador(aberto, gravador);
+  const naTela = contexto.abrirMicrofone(aberto);
+  const usado = microfone();
+  permitir(usado);
+  assert.equal(await naTela, usado);
+  assert.equal(usado.trilha.ligada, true);
+
+  let parado = false;
+  gravador.current = { state: "recording", stop: () => { parado = true; }, stream: usado };
+  const depoisDeFechar = contexto.abrirMicrofone(aberto);
+  fechar();
+  assert.deepEqual([parado, usado.trilha.ligada], [true, false]);
+  const solto = microfone();
+  permitir(solto);
+  assert.equal(await depoisDeFechar, null);
+  assert.equal(solto.trilha.ligada, false);
+
+  // Os dois gravadores passam por aqui e desistem sem o microfone.
+  assert.equal(tela.match(/getUserMedia\(/g).length, 1);
+  assert.equal(tela.match(/useEffect\(\(\) => acompanharGravador\(\w+, \w+\), \[\]\);/g)?.length, 2);
+  assert.equal(tela.match(/const stream = await abrirMicrofone\(\w+\);\s*if \(!stream\) return;/g)?.length, 2);
 });

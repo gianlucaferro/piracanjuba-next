@@ -11,6 +11,8 @@ import Link from "next/link";
 import Layout from "@/components/Layout";
 import SEO from "@/components/SEO";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { imagemDoPortal } from "@/lib/url-segura";
+import { normalizarAnuncio } from "./anuncio-publico";
 import { buscarAnuncios, CHAVE_LISTA_ANUNCIOS } from "./buscar-anuncios";
 const supabase = createBrowserSupabaseClient();
 import { useAuth } from "@/hooks/useAuth";
@@ -23,7 +25,7 @@ import {
   Home as HomeIcon, Car, Wheat, Smartphone, Wrench, Package,
   Send, AlertTriangle, LogIn, LogOut, User, CheckCircle2,
   ShoppingBag, Trash2, Share2, RefreshCw, MapPin, ArrowUpDown,
-  Mic, MicOff, Sparkles, Heart, ZoomIn, Pencil, Save, Mail, Lock, KeyRound, Camera,
+  Mic, MicOff, Sparkles, Heart, ZoomIn, Pencil, Save, Mail, Lock, Camera,
 } from "lucide-react";
 import { toast } from "sonner";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
@@ -76,6 +78,23 @@ function descartarGravacao(gravador: MediaRecorder | null) {
   gravador.onstop = null;
   gravador.stop();
   gravador.stream.getTracks().forEach((trilha) => trilha.stop());
+}
+
+/** Marca a tela aberta ao montar, e não no useRef, porque o modo estrito monta, desmonta e monta de novo. */
+function acompanharGravador(aberto: { current: boolean }, gravador: { current: MediaRecorder | null }) {
+  aberto.current = true;
+  return () => {
+    aberto.current = false;
+    descartarGravacao(gravador.current);
+  };
+}
+
+/** A permissão pode chegar com a tela já fechada: aí solta o microfone e não há o que gravar. */
+async function abrirMicrofone(aberto: { current: boolean }): Promise<MediaStream | null> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  if (aberto.current) return stream;
+  stream.getTracks().forEach((trilha) => trilha.stop());
+  return null;
 }
 
 /** A mensagem que a função mandou. A do cliente do Supabase é em inglês e igual para qualquer recusa. */
@@ -299,15 +318,19 @@ function formatStoredPrecoForInput(preco: number | null) {
   return formatPrecoInput(preco.toString());
 }
 
-// ===== CÓDIGO DE GERENCIAMENTO =====
+// ===== RECUSAS DO BANCO =====
 
-function generateCodigoGestao(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem I/O/0/1 para evitar confusão
-  let code = "PBA-";
-  for (let i = 0; i < 5; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
+// O banco e o Storage recusam em inglês; só o teto de anúncios já vem escrito para a pessoa.
+const RECUSAS: [RegExp, string][] = [
+  [/row-level security/i, "O envio foi recusado. Se você já mandou muitas fotos hoje, tente amanhã; se não, saia da conta e entre de novo."],
+  [/permission denied/i, "Sua sessão expirou. Entre de novo na conta."],
+  [/check constraint/i, "Algum texto ficou longo demais ou o preço não é válido."],
+  [/maximum allowed size|mime type/i, "A foto passou de 5 MB ou está em um formato que não aceitamos."],
+];
+
+function mensagemDeRecusa(error: unknown, fallback: string) {
+  const mensagem = getErrorMessage(error, fallback);
+  return RECUSAS.find(([padrao]) => padrao.test(mensagem))?.[1] ?? mensagem;
 }
 
 // ===== FAVORITOS (localStorage) =====
@@ -466,13 +489,11 @@ function LoginPrompt({
   onEmailLogin,
   onEmailSignUp,
   onResetPassword,
-  onSkipLogin,
 }: {
   onGoogle: () => void;
   onEmailLogin: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   onEmailSignUp: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   onResetPassword: (email: string) => Promise<{ error: AuthError | null }>;
-  onSkipLogin?: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
   const [email, setEmail] = useState("");
@@ -577,198 +598,6 @@ function LoginPrompt({
           )}
         </div>
       </div>
-
-      {/* Skip login — publish with code */}
-      {onSkipLogin && (
-        <>
-          <div className="flex items-center gap-3">
-            <div className="flex-1 h-px bg-border" />
-            <span className="text-sm text-muted-foreground">ou sem conta</span>
-            <div className="flex-1 h-px bg-border" />
-          </div>
-          <div className="text-center">
-            <Button variant="outline" onClick={onSkipLogin} className="gap-2 text-sm h-11 w-full max-w-sm">
-              <KeyRound className="w-4 h-4" /> Anunciar sem criar conta
-            </Button>
-            <p className="text-sm text-muted-foreground mt-2">
-              Você receberá um código para gerenciar seu anúncio
-            </p>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-// ===== GERENCIAMENTO POR CÓDIGO =====
-
-function GerenciarComCodigo({ onClose }: { onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const [codigo, setCodigo] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [item, setItem] = useState<Classificado | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [titulo, setTitulo] = useState("");
-  const [descricao, setDescricao] = useState("");
-  const [preco, setPreco] = useState("");
-  const [precoTipo, setPrecoTipo] = useState("fixo");
-  const [saving, setSaving] = useState(false);
-
-  const buscar = async () => {
-    const c = codigo.trim().toUpperCase();
-    if (!c) return toast.error("Digite o código do anúncio");
-    setLoading(true);
-    const { data, error } = await supabase
-      .from("classificados")
-      .select("*")
-      .eq("codigo_gestao", c)
-      .single();
-    setLoading(false);
-    if (error || !data) return toast.error("Código não encontrado. Verifique e tente novamente.");
-    setItem(data as Classificado);
-    setTitulo(data.titulo);
-    setDescricao(data.descricao || "");
-    setPreco(data.preco ? formatPrecoInput(Math.round(data.preco * 100).toString()) : "");
-    setPrecoTipo(data.preco_tipo);
-  };
-
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ["classificados"] });
-    setItem(null);
-    setCodigo("");
-    setEditing(false);
-  };
-
-  const marcarVendido = async () => {
-    if (!item) return;
-    await supabase.from("classificados").update({ status: "vendido" }).eq("id", item.id);
-    toast.success("Marcado como vendido!");
-    invalidate();
-  };
-
-  const excluir = async () => {
-    if (!item || !confirm(`Excluir "${item.titulo}"? Esta ação não pode ser desfeita.`)) return;
-    await supabase.from("classificados").delete().eq("id", item.id);
-    toast.success("Anúncio excluído!");
-    invalidate();
-  };
-
-  const salvarEdicao = async () => {
-    if (!item || !titulo.trim()) return toast.error("Título é obrigatório");
-    setSaving(true);
-    const { error } = await supabase
-      .from("classificados")
-      .update({
-        titulo: titulo.trim(),
-        descricao: descricao.trim() || null,
-        preco: precoTipo === "gratuito" ? 0 : parsePrecoInput(preco),
-        preco_tipo: precoTipo,
-      })
-      .eq("id", item.id);
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    toast.success("Anúncio atualizado!");
-    invalidate();
-  };
-
-  return (
-    <div className="stat-card border-primary/30 space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-          <KeyRound className="w-4 h-4 text-primary" /> Gerenciar com código
-        </h3>
-        <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {!item ? (
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">
-            Digite o código que você recebeu ao publicar seu anúncio.
-          </p>
-          <div className="flex gap-2">
-            <Input
-              placeholder="Ex: PBA-A7K3F"
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value.toUpperCase())}
-              className="font-mono tracking-wider"
-              onKeyDown={(e) => e.key === "Enter" && buscar()}
-            />
-            <Button onClick={buscar} disabled={loading} className="shrink-0">
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Buscar"}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {/* Ad info */}
-          <div className="flex items-start gap-3 p-3 bg-muted/30 rounded-lg">
-            {item.fotos[0] && (
-              <NextImage unoptimized width={800} height={800} src={item.fotos[0]} alt={item.titulo} className="w-16 h-16 rounded-lg object-cover shrink-0" />
-            )}
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-foreground">{item.titulo}</p>
-              <p className="text-sm font-bold text-primary">{formatPreco(item.preco, item.preco_tipo)}</p>
-              <p className="text-sm text-muted-foreground">
-                Status: {item.status} · {item.visualizacoes} views
-              </p>
-            </div>
-          </div>
-
-          {!editing ? (
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditing(true)}>
-                <Pencil className="w-3 h-3" /> Editar
-              </Button>
-              {item.status === "ativo" && (
-                <Button size="sm" variant="outline" className="gap-1.5" onClick={marcarVendido}>
-                  <CheckCircle2 className="w-3 h-3" /> Vendido
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" className="gap-1.5 text-destructive" onClick={excluir}>
-                <Trash2 className="w-3 h-3" /> Excluir
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Título" />
-              <textarea
-                value={descricao}
-                onChange={(e) => setDescricao(e.target.value)}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 min-h-[60px] resize-y"
-                placeholder="Descrição"
-              />
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
-                  <Input
-                    placeholder="0,00"
-                    value={preco}
-                    onChange={(e) => setPreco(formatPrecoInput(e.target.value))}
-                    className="pl-10"
-                    inputMode="numeric"
-                  />
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={salvarEdicao} disabled={saving} className="gap-1.5">
-                  {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  Salvar
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancelar</Button>
-              </div>
-            </div>
-          )}
-
-          <button
-            onClick={() => { setItem(null); setCodigo(""); setEditing(false); }}
-            className="text-sm text-muted-foreground hover:text-foreground"
-          >
-            ← Buscar outro código
-          </button>
-        </div>
-      )}
     </div>
   );
 }
@@ -780,17 +609,14 @@ function NovoAnuncioForm({
   onSuccess,
   userName,
   userId,
-  isAnon,
   userProfilePhoto,
 }: {
   onClose: () => void;
   onSuccess: () => void;
   userName: string;
   userId: string;
-  isAnon?: boolean;
   userProfilePhoto?: string | null;
 }) {
-  const [codigoGerado, setCodigoGerado] = useState<string | null>(null);
   const [nome, setNome] = useState(userName);
   const [whatsapp, setWhatsapp] = useState("");
   const formatWhatsapp = (raw: string) => {
@@ -830,7 +656,8 @@ function NovoAnuncioForm({
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  useEffect(() => () => descartarGravacao(mediaRecorderRef.current), []);
+  const abertoRef = useRef(false);
+  useEffect(() => acompanharGravador(abertoRef, mediaRecorderRef), []);
 
   const toggleMic = async () => {
     if (recording && mediaRecorderRef.current) {
@@ -840,7 +667,8 @@ function NovoAnuncioForm({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await abrirMicrofone(abertoRef);
+      if (!stream) return;
       const mediaRecorder = new MediaRecorder(stream, GRAVACAO);
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
@@ -1018,9 +846,6 @@ function NovoAnuncioForm({
       // Usar foto de perfil do session bar
       const fotoPerfilUrl = userProfilePhoto || null;
 
-      // Gerar código de gerenciamento para anúncios anônimos
-      const codigo = isAnon ? generateCodigoGestao() : null;
-
       const { error } = await supabase.from("classificados").insert({
         nome: nome.trim(),
         whatsapp: whatsapp.replace(/\D/g, ""),
@@ -1033,89 +858,32 @@ function NovoAnuncioForm({
             : parsePrecoInput(preco),
         preco_tipo: precoTipo,
         fotos: fotoUrls,
-        user_id: userId || null,
+        user_id: userId,
         bairro: bairro.trim() || null,
         foto_perfil: fotoPerfilUrl,
-        ...(codigo ? { codigo_gestao: codigo } : {}),
       });
       if (error) throw error;
-
-      if (codigo) {
-        setCodigoGerado(codigo);
-        return; // não fecha o form, mostra o código primeiro
-      }
 
       toast.success("Anúncio publicado com sucesso!");
       onSuccess();
       onClose();
     } catch (e: unknown) {
-      toast.error(getErrorMessage(e, "Erro ao publicar"));
+      toast.error(mensagemDeRecusa(e, "Erro ao publicar"));
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Tela de código gerado
-  if (codigoGerado) {
-    return (
-      <div className="stat-card border-green-500/30 space-y-4 text-center py-8">
-        <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto" />
-        <div>
-          <h3 className="text-lg font-bold text-foreground">Anúncio publicado!</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Salve o código abaixo para gerenciar seu anúncio:
-          </p>
-        </div>
-        <div className="bg-muted rounded-xl py-4 px-6 inline-block mx-auto">
-          <p className="text-3xl font-mono font-bold tracking-widest text-primary">{codigoGerado}</p>
-        </div>
-        <div className="space-y-2 max-w-sm mx-auto">
-          <p className="text-sm text-muted-foreground">
-            Com este código você pode editar, renovar, marcar como vendido ou excluir seu anúncio.
-          </p>
-          <p className="text-sm text-destructive font-medium">
-            ⚠️ Anote este código! Sem ele, você não conseguirá gerenciar seu anúncio.
-          </p>
-          <Button
-            className="w-full mt-3"
-            onClick={() => {
-              navigator.clipboard?.writeText(codigoGerado).then(() => toast.success("Código copiado!")).catch(() => {});
-            }}
-          >
-            Copiar código
-          </Button>
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={() => {
-              onSuccess();
-              onClose();
-            }}
-          >
-            Fechar
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="stat-card border-primary/30 space-y-4 overflow-hidden max-w-full" style={{ touchAction: 'pan-y' }}>
       <div className="flex items-center justify-between">
         <h3 className="text-base font-semibold text-foreground">
-          {isAnon ? "Publicar anúncio (sem conta)" : "Publicar anúncio"}
+          Publicar anúncio
         </h3>
         <button onClick={onClose}>
           <X className="w-5 h-5 text-muted-foreground" />
         </button>
       </div>
-
-      {isAnon && (
-        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
-          <KeyRound className="w-3.5 h-3.5 inline mr-1" />
-          Ao publicar, você receberá um <strong>código de gerenciamento</strong> para editar e controlar seu anúncio.
-        </div>
-      )}
 
       {/* Nome + WhatsApp */}
       <div className="space-y-3">
@@ -1490,23 +1258,34 @@ function MeusAnuncioItem({
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const marcarVendido = async () => {
-    await supabase.from("classificados").update({ status: "vendido" }).eq("id", item.id);
-    toast.success("Marcado como vendido!");
+  // Sem linha de volta o banco não mudou nada: anúncio em análise, removido ou sessão vencida.
+  const conferir = ({ data, error }: { data: { id: string }[] | null; error: unknown }) => {
+    if (error) throw error;
+    if (!data?.length) throw new Error("Este anúncio não pode ser alterado agora.");
+  };
+  const mudar = async (mudanca: Partial<Classificado>) =>
+    conferir(await supabase.from("classificados").update(mudanca).eq("id", item.id).select("id"));
+
+  const agir = async (acao: () => Promise<void>, aviso: string) => {
+    try {
+      await acao();
+      toast.success(aviso);
+    } catch (e: unknown) {
+      toast.error(mensagemDeRecusa(e, "Erro ao salvar"));
+    }
     invalidate();
   };
 
-  const reativar = async () => {
-    await supabase.from("classificados").update({ status: "ativo" }).eq("id", item.id);
-    toast.success("Reativado!");
-    invalidate();
-  };
+  const marcarVendido = () => agir(() => mudar({ status: "vendido" }), "Marcado como vendido!");
+
+  const reativar = () => agir(() => mudar({ status: "ativo" }), "Reativado!");
 
   const excluir = async () => {
     if (!confirm(`Excluir "${item.titulo}"? Esta ação não pode ser desfeita.`)) return;
-    await supabase.from("classificados").delete().eq("id", item.id);
-    toast.success("Anúncio excluído");
-    invalidate();
+    await agir(
+      async () => conferir(await supabase.from("classificados").delete().eq("id", item.id).select("id")),
+      "Anúncio excluído",
+    );
   };
 
   const addNewFoto = (file: File) => {
@@ -1550,28 +1329,24 @@ function MeusAnuncioItem({
 
       const allFotos = [...fotos, ...uploadedUrls];
 
-      const { error } = await supabase
-        .from("classificados")
-        .update({
-          titulo: titulo.trim(),
-          descricao: descricao.trim() || null,
-          categoria,
-          preco: precoTipo === "gratuito"
-            ? 0
-            : parsePrecoInput(preco),
-          preco_tipo: precoTipo,
-          bairro: bairro.trim() || null,
-          fotos: allFotos,
-        })
-        .eq("id", item.id);
-      if (error) throw error;
+      await mudar({
+        titulo: titulo.trim(),
+        descricao: descricao.trim() || null,
+        categoria,
+        preco: precoTipo === "gratuito"
+          ? 0
+          : parsePrecoInput(preco),
+        preco_tipo: precoTipo,
+        bairro: bairro.trim() || null,
+        fotos: allFotos,
+      });
 
       toast.success("Anúncio atualizado!");
       setEditing(false);
       setNewFotos([]);
       invalidate();
     } catch (e: unknown) {
-      toast.error(getErrorMessage(e, "Erro ao salvar"));
+      toast.error(mensagemDeRecusa(e, "Erro ao salvar"));
     } finally {
       setSaving(false);
     }
@@ -1646,13 +1421,17 @@ function MeusAnuncioItem({
       {/* Action buttons — ALWAYS visible, prominent */}
       {!editing && (
         <div className="flex items-center gap-0 border-t bg-muted/30">
-          <button
-            onClick={() => { setEditing(true); }}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
-          >
-            <Pencil className="w-3.5 h-3.5" /> Editar
-          </button>
-          <div className="w-px h-6 bg-border" />
+          {(item.status === "ativo" || item.status === "vendido") && (
+            <>
+              <button
+                onClick={() => { setEditing(true); }}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+              >
+                <Pencil className="w-3.5 h-3.5" /> Editar
+              </button>
+              <div className="w-px h-6 bg-border" />
+            </>
+          )}
           {item.status === "ativo" && (
             <>
               <button
@@ -1856,7 +1635,7 @@ function MeusAnuncios({ userId, onNovoAnuncio }: { userId: string; onNovoAnuncio
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data || []) as Classificado[];
+      return ((data || []) as Classificado[]).map(normalizarAnuncio);
     },
   });
 
@@ -2145,11 +1924,7 @@ function AnuncioCard({
             rel="noopener noreferrer"
             className="flex-1"
             onClick={() => {
-              supabase
-                .from("classificados")
-                .update({ whatsapp_clicks: (item.whatsapp_clicks || 0) + 1 })
-                .eq("id", item.id)
-                .then(() => {});
+              supabase.rpc("increment_classificado_whatsapp", { classificado_id: item.id }).then(() => {});
             }}
           >
             <Button size="sm" className="w-full bg-[#25D366] hover:bg-[#20BD5A] text-white text-sm h-8">
@@ -2199,6 +1974,11 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
     user, loading: authLoading,
     signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, signOut,
   } = useAuth();
+  // Volta do login que falhou (src/app/auth/callback). Vai na tela: o site não monta o Toaster.
+  const [loginFalhou] = useState(() => new URLSearchParams(window.location.search).get("error") === "auth_failed");
+  useEffect(() => {
+    if (loginFalhou) window.history.replaceState(null, "", window.location.pathname);
+  }, [loginFalhou]);
   const favoritos = useFavoritos();
   const [creating, setCreating] = useState(false);
   const [busca, setBusca] = useState("");
@@ -2206,15 +1986,14 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [showMeus, setShowMeus] = useState(false);
   const [showFavs, setShowFavs] = useState(false);
-  const [showCodeManager, setShowCodeManager] = useState(false);
-  const [anonMode, setAnonMode] = useState(false);
   const [ordenacao, setOrdenacao] = useState<Ordenacao>("recentes");
   const [bairroFiltro, setBairroFiltro] = useState<string>("todos");
   const [buscaRecording, setBuscaRecording] = useState(false);
   const [buscaTranscribing, setBuscaTranscribing] = useState(false);
   const buscaMediaRef = useRef<MediaRecorder | null>(null);
   const buscaChunksRef = useRef<Blob[]>([]);
-  useEffect(() => () => descartarGravacao(buscaMediaRef.current), []);
+  const abertoRef = useRef(false);
+  useEffect(() => acompanharGravador(abertoRef, buscaMediaRef), []);
   const [uploadingProfilePhoto, setUploadingProfilePhoto] = useState(false);
   const profileBarInputRef = useRef<HTMLInputElement>(null);
 
@@ -2231,7 +2010,7 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
         .order("created_at", { ascending: false })
         .limit(1);
       if (error) throw error;
-      return (ads?.[0]?.foto_perfil as string | null | undefined) ?? null;
+      return imagemDoPortal(ads?.[0]?.foto_perfil);
     },
   });
 
@@ -2249,10 +2028,11 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
       const url = urlData.publicUrl;
       queryClient.setQueryData(["classificados-profile-photo", user.id], url);
       // Update all user's ads with new profile photo
-      await supabase
+      const { error } = await supabase
         .from("classificados")
         .update({ foto_perfil: url })
         .eq("user_id", user.id);
+      if (error) throw error;
       toast.success("Foto de perfil atualizada!");
     } catch {
       toast.error("Erro ao enviar foto de perfil.");
@@ -2293,7 +2073,8 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await abrirMicrofone(abertoRef);
+      if (!stream) return;
       const mr = new MediaRecorder(stream, GRAVACAO);
       buscaMediaRef.current = mr;
       buscaChunksRef.current = [];
@@ -2515,33 +2296,18 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
               </>
             ) : (
               <>
-                <p className="text-sm text-muted-foreground">
+                <p role={loginFalhou ? "alert" : undefined} className={`text-sm ${loginFalhou ? "font-medium text-red-800 dark:text-red-200" : "text-muted-foreground"}`}>
                   <LogIn className="w-4 h-4 inline mr-1.5 -mt-0.5" />
-                  Faça login para publicar e gerenciar anúncios
+                  {loginFalhou ? "Não foi possível entrar. Tente de novo." : "Faça login para publicar e gerenciar anúncios"}
                 </p>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <Button size="sm" variant="outline" className="gap-1.5 h-9" onClick={signInWithGoogle}>
                     <GoogleIcon className="w-4 h-4" /> Google
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="gap-1 text-sm text-muted-foreground"
-                    onClick={() => setShowCodeManager(!showCodeManager)}
-                    title="Gerenciar com código"
-                  >
-                    <KeyRound className="w-4 h-4" />
-                    <span className="hidden sm:inline">Código</span>
-                  </Button>
                 </div>
               </>
             )}
           </div>
-        )}
-
-        {/* Gerenciar com código */}
-        {showCodeManager && !user && (
-          <GerenciarComCodigo onClose={() => setShowCodeManager(false)} />
         )}
 
         {/* Meus Anúncios */}
@@ -2708,22 +2474,21 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
 
         {/* Create form or login prompt */}
         {creating && (
-          (user || anonMode) ? (
+          user ? (
             <NovoAnuncioForm
               key="novo-anuncio-form"
-              onClose={() => { setCreating(false); setAnonMode(false); }}
+              onClose={() => setCreating(false)}
               onSuccess={() => {
                 queryClient.invalidateQueries({ queryKey: ["classificados"] });
-                if (user) queryClient.invalidateQueries({ queryKey: ["meus-anuncios", user.id] });
+                queryClient.invalidateQueries({ queryKey: ["meus-anuncios", user.id] });
               }}
               userName={
-                user?.user_metadata?.full_name
-                || user?.user_metadata?.name
-                || user?.user_metadata?.preferred_username
+                user.user_metadata?.full_name
+                || user.user_metadata?.name
+                || user.user_metadata?.preferred_username
                 || ""
               }
-              userId={user?.id || ""}
-              isAnon={!user}
+              userId={user.id}
               userProfilePhoto={userProfilePhoto}
             />
           ) : (
@@ -2732,7 +2497,6 @@ export default function CompraEVendaPBA({ cabecalho }: { cabecalho?: ReactNode }
               onEmailLogin={signInWithEmail}
               onEmailSignUp={signUpWithEmail}
               onResetPassword={resetPassword}
-              onSkipLogin={() => setAnonMode(true)}
             />
           )
         )}

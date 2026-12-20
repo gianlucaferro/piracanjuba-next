@@ -1,21 +1,24 @@
 import { notFound } from "next/navigation";
-import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+import { breadcrumbJsonLd, pageMetadata, serializarJsonLd } from "@/lib/seo";
 import { fetchAnuncioPublicoPorId } from "@/lib/data/classificados";
 import AnuncioDetalheClient from "@/components/classificados/AnuncioDetalheWrapper";
 import {
   anuncioPublico,
   descricaoAnuncio,
   produtoJsonLd,
-  serializarJsonLd,
   tituloAnuncio,
 } from "@/components/classificados/anuncio-publico";
 
 export const revalidate = 60;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Anúncio inexistente, removido, em análise ou expirado responde 404 (nunca uma
 // página vazia indexável). Ativo e vendido são públicos; o vendido sai com SoldOut.
 // Falha da consulta não vira 404: o erro sobe e não entra no cache (fetchAnuncioPublicoPorId).
 async function anuncioDaPagina(id: string) {
+  // Antes da função em cache, que guarda uma entrada por id recebido.
+  if (!UUID.test(id)) return null;
   const anuncio = await fetchAnuncioPublicoPorId(id);
   if (!anuncio || !anuncioPublico(anuncio, new Date())) return null;
   return anuncio;

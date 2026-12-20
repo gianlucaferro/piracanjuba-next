@@ -1,6 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  const negado = exigirRotina(req, {});
+  if (negado) return negado;
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;

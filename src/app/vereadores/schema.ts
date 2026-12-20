@@ -96,8 +96,3 @@ export function listaVereadoresJsonLd(vereadores: Array<Omit<DadosVereadorSchema
     }),
   };
 }
-
-/** JSON para <script type="application/ld+json">, sem permitir fechar a tag. */
-export function serializarJsonLd(dado: unknown): string {
-  return JSON.stringify(dado).replace(/</g, "\\u003c");
-}

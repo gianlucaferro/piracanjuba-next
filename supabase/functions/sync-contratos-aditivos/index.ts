@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +10,8 @@ const corsHeaders = {
 const PREFEITURA_URL = "https://piracanjuba.centi.com.br";
 const CAMARA_URL = "https://camarapiracanjuba.centi.com.br";
 const UA = "piracanjuba.ai/1.0 (transparencia municipal)";
+const ORGAOS_PREFEITURA = [22, 23, 55, 67, 66, 44, 71, 68, 70, 72, 56];
+const ORGAOS_CAMARA = [3, 12, 13, 14];
 
 function parseBRL(str: string): number | null {
   if (!str || str.trim() === "") return null;
@@ -90,24 +93,35 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
 
   try {
     const body = await req.json().catch(() => ({}));
     const anoParam = body?.ano;
     const orgaoParam = body?.orgao;
-    
+    const anoAtualAdt = new Date().getFullYear();
+    // Os dois entram na URL do portal, e o ano também vai para a tabela.
+    const anoValido = anoParam == null || (Number.isInteger(anoParam) && anoParam >= 2013 && anoParam <= anoAtualAdt);
+    if (!anoValido || (orgaoParam != null && ![...ORGAOS_PREFEITURA, ...ORGAOS_CAMARA].includes(orgaoParam))) {
+      return new Response(JSON.stringify({ success: false, error: "ano ou órgão inválido" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const doPedido = (orgao: number) => orgaoParam == null || orgao === orgaoParam;
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, serviceKey);
 
     const sources = [
-      { name: "prefeitura", baseUrl: PREFEITURA_URL, orgaos: orgaoParam ? [orgaoParam] : [22, 23, 55, 67, 66, 44, 71, 68, 70, 72, 56] },
-      { name: "camara", baseUrl: CAMARA_URL, orgaos: orgaoParam ? [orgaoParam] : [3, 12, 13, 14] },
+      { name: "prefeitura", baseUrl: PREFEITURA_URL, orgaos: ORGAOS_PREFEITURA.filter(doPedido) },
+      { name: "camara", baseUrl: CAMARA_URL, orgaos: ORGAOS_CAMARA.filter(doPedido) },
     ];
     // Range completo 2013..ano atual (contratos da Camara vao desde 2013;
     // aditivos podem existir pra qualquer contrato historico). Anos sem
     // dados retornam 404/vazio e o loop quebra rapido.
-    const anoAtualAdt = new Date().getFullYear();
     const anos = anoParam
       ? [anoParam]
       : Array.from({ length: anoAtualAdt - 2012 }, (_, i) => anoAtualAdt - i);

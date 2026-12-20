@@ -75,6 +75,13 @@ antes="$(helper)"
 run_sql < "$root/$cron"
 depois="$(helper)"
 run_sql < "$root/tests/sql/cron-segredo-assertions.sql"
+coletas="20261219230300_cron_segredo_coletas.sql"
+for _ in 1 2; do
+  run_sql < "$root/supabase/migrations/$coletas"
+  run_sql < "$root/tests/sql/cron-segredo-coletas-assertions.sql"
+done
+run_sql < "$root/supabase/rollbacks/$coletas"
+run_sql < "$root/tests/sql/cron-segredo-assertions.sql"
 run_sql < "$root/supabase/rollbacks/20261219230100_cron_envia_segredo.sql"
 igual "$antes" "$(helper)" 'a volta não restaurou a definição ou as permissões de antes'
 run_sql -c "TRUNCATE public.fixture_requests; SELECT public.invoke_edge_function('send-weekly-digest'); SELECT public.fixture_assert(count(*)=1 AND NOT bool_or(headers ? 'x-cron-secret') AND bool_and(url LIKE '%/send-weekly-digest'),'volta restaura o helper antigo') FROM public.fixture_requests;"

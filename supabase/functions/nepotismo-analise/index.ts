@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { mesmoSegredo, RECUSA_DE_SENHA, reservarTentativa } from "../_shared/admin-tentativas.ts";
+import { clientIpHash } from "../_shared/ratelimit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,13 +35,21 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const json = { ...corsHeaders, "Content-Type": "application/json" };
 
+  const recusar = (status: number, error: string) => new Response(JSON.stringify({ error }), { status, headers: json });
   const senha = Deno.env.get("NEPOTISMO_SENHA");
-  if (!senha || req.headers.get("x-nepo-senha") !== senha) {
-    return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: json });
-  }
+  const recebida = req.headers.get("x-nepo-senha");
+  if (!senha || !recebida) return recusar(401, "Senha incorreta.");
 
   try {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const vaga = await reservarTentativa(sb, "nepotismo-analise", await clientIpHash(req));
+    if (!vaga.permitida) return recusar(vaga.status, RECUSA_DE_SENHA[vaga.motivo]);
+    if (!await mesmoSegredo(recebida, senha)) {
+      console.warn("nepotismo-analise: senha recusada");
+      return recusar(401, "Senha incorreta.");
+    }
+    await vaga.acertou();
+
     const [exec, vers, servs, secs] = await Promise.all([
       sb.from("executivo").select("nome, tipo"),
       sb.from("vereadores").select("nome, slug"),
@@ -82,6 +92,7 @@ Deno.serve(async (req) => {
       resultado,
     }), { headers: json });
   } catch (e) {
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "erro" }), { status: 500, headers: json });
+    console.error("nepotismo-analise:", e);
+    return recusar(500, "Erro interno. Tente novamente.");
   }
 });

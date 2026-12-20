@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
+import vm from "node:vm";
 
 // Toda função nova precisa dizer quem pode chamá-la. A chave anon é pública (vai no JavaScript do
 // site), então `verify_jwt` não conta como proteção. Motivo: abuso de 2026-12-14 a 2026-12-16.
@@ -79,19 +81,6 @@ const PUBLICAS_COM_CUSTO = [
 const PUBLICAS = [
   "admin-login", "auth-email-hook", "create-donation", "descadastro-email", "historia-fotos", "nepotismo-analise",
   "pedido-pagina-empresa", "sitemap-classificados", "unsubscribe-push",
-  "notify-expiring-ads", // desativada: só responde que não faz nada
-];
-
-/** Coletas ainda sem autorização, que não usam serviço pago. Esta lista só pode diminuir. */
-const PENDENTES = [
-  "backfill-contrato-objeto", "backup-zap-pba", "enrich-camara-contratos", "enrich-contratos", "ingest-tse-receitas",
-  "sync-agro", "sync-arrecadacao", "sync-arrecadacao-comparativo", "sync-atividades-legislativas", "sync-atuacao", "sync-camara-atos", "sync-camara-despesas",
-  "sync-camara-siconfi", "sync-cde-subsidios", "sync-clima-historico", "sync-cnj-datajud", "sync-contas-publicas",
-  "sync-contratos-aditivos", "sync-decretos", "sync-despesas", "sync-diarias", "sync-economia-mensal", "sync-educacao",
-  "sync-emendas", "sync-executivo-secretarias", "sync-frota-veiculos", "sync-indicacoes-camara", "sync-indicadores-home", "sync-inep-escolas",
-  "sync-inmet-clima", "sync-lei-organica", "sync-obras", "sync-pncp-licitacoes", "sync-portarias", "sync-prestacao-contas", "sync-projetos",
-  "sync-remuneracao-vereadores", "sync-saude-estabelecimentos", "sync-saude-hiv", "sync-saude-sesgo", "sync-saude-srag",
-  "sync-seguranca", "sync-tse-eleicoes", "sync-vereadores", "sync-votacoes", "watchdog-dados-anuais",
 ];
 
 /**
@@ -135,6 +124,7 @@ const TRAVAS = [
   /!\(?(?:await )?(?:checkCentiAuth|hasCronOrServiceRoleAuth|hasServiceRoleAuth|hasAdminSessionAuth|validateAdmin)\(/,
   /const (\w+) = hasCronOrServiceRoleAuth\([^;]*\);[\s\S]*!\1\b/,
   /=== (?:CRON_SECRET|CENTI_INGEST_SECRET)\b/,
+  /if \(!secret \|\| req\.headers\.get\("x-ingest-secret"\) !== secret\) \{\s*return /,
   /serve\(create(?:SyncHealth|SendPush|FarmaciaAdmin|AdminSyncStatus|NucleoGovSync)Handler\(/,
   /from\("admin_sessions"\)/,
 ];
@@ -142,14 +132,18 @@ const TRAVAS = [
 /** O limite por visitante só vale se a recusa voltar como resposta. */
 const LIMITE = /const (\w+) = await aiGuard\([^;]*\);\s*if \(!\1\.allowed\) return /;
 
+/** Texto entre aspas ou crases. Interpolação com crase aninhada não é suportada. */
+const TEXTO = /(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\[\s\S]|[^\\`])*`/y;
+
 /** Trecho que abre em `inicio` e vai até o par que fecha. */
 function trecho(codigo: string, inicio: number): string {
   const abre = codigo[inicio];
   const fecha = abre === "{" ? "}" : ")";
   let nivel = 0;
   for (let i = inicio; i < codigo.length; i++) {
-    // Chave ou parêntese dentro de texto entre aspas não abre nem fecha bloco.
-    if (codigo[i] === '"' || codigo[i] === "'") i += (/^(["'])(?:\\.|(?!\1)[^\\\n])*\1/.exec(codigo.slice(i, i + 2_000))?.[0].length ?? 1) - 1;
+    // Chave ou parêntese dentro de texto não abre nem fecha bloco.
+    TEXTO.lastIndex = i;
+    if (TEXTO.test(codigo)) i = TEXTO.lastIndex - 1;
     if (codigo[i] === abre) nivel++;
     if (codigo[i] === fecha && --nivel === 0) return codigo.slice(inicio, i + 1);
   }
@@ -190,9 +184,8 @@ function problemas(fontes: Fontes): string[] {
   for (const nome of nomes(fontes)) {
     const codigo = ler(nome, fontes);
     const index = fontes[`${nome}/index.ts`] ?? "";
-    const pendente = PENDENTES.includes(nome);
-    if (!pendente && !visitantes.has(nome) && !TRAVAS.some((trava) => index.search(trava) >= 0)) achados.push(`${nome}: não confere quem chama`);
-    if ((pendente || PUBLICAS.includes(nome)) && GASTO.test(codigo)) achados.push(`${nome}: aberta e usa serviço pago`);
+    if (!visitantes.has(nome) && !TRAVAS.some((trava) => index.search(trava) >= 0)) achados.push(`${nome}: não confere quem chama`);
+    if (PUBLICAS.includes(nome) && GASTO.test(codigo)) achados.push(`${nome}: aberta e usa serviço pago`);
     if (visitantes.has(nome) && GASTO_DE_ROTINA.test(codigo)) achados.push(`${nome}: visitante usa serviço ou teto só de rotina`);
     if (visitantes.has(nome) && devolveErro(codigo)) achados.push(`${nome}: devolve o erro interno a quem chamou`);
 
@@ -211,7 +204,7 @@ function problemas(fontes: Fontes): string[] {
 }
 
 /** Ainda devolvem o erro interno. Esta lista só pode diminuir: ao corrigir, tire o nome daqui. */
-const ERRO_INTERNO_ABERTO = ["chatbot", "historia-fotos", "nepotismo-analise"];
+const ERRO_INTERNO_ABERTO = ["chatbot"];
 
 test("toda função confere quem chama, reserva o gasto e não vaza erro interno", () => {
   assert.deepEqual(problemas(FONTES), ERRO_INTERNO_ABERTO.map((nome) => `${nome}: devolve o erro interno a quem chamou`));
@@ -253,18 +246,19 @@ for (const [caso, fontes, esperado] of [
   ["Gemini chamado direto por uma função", { "summarize-obra/index.ts": "await fetch(`https://generativelanguage.googleapis.com/v1beta/models/x:generateContent`)" }, "summarize-obra/index.ts: fala com generativelanguage.googleapis.com fora da lista"],
   ["módulo de gasto que chama sem reservar", { "_shared/orcamento-ia.ts": FONTES["_shared/orcamento-ia.ts"].replace("await reservarGasto(pedido)", "await liberar(pedido)") }, "_shared/orcamento-ia.ts: saída paga sem reserva antes"],
   ["módulo de gasto com uma segunda saída", { "_shared/orcamento-ia.ts": `${FONTES["_shared/orcamento-ia.ts"]}\nawait fetchImpl(\`\${GEMINI_URL}/models/x:generateContent\`);` }, "_shared/orcamento-ia.ts: saída paga sem reserva antes"],
-  ["coleta aberta que passa a usar o Gemini", { "sync-agro/index.ts": `serve(async () => fetchGemini("sync-agro", MODELO, corpo));` }, "sync-agro: aberta e usa serviço pago"],
+  ["coleta aberta que passa a usar o Gemini", { "sync-agro/index.ts": `serve(async () => fetchGemini("sync-agro", MODELO, corpo));` }, "sync-agro: não confere quem chama"],
   ["segredo só no comentário", { "nova/index.ts": `import { firecrawlSearch } from "../_shared/firecrawl.ts";\n// confere x-cron-secret === CRON_SECRET\nserve(async (req) => firecrawlSearch("x"));` }, "nova: não confere quem chama"],
   ["segredo lido e não comparado", { "nova/index.ts": `serve(async (req) => chamar(Deno.env.get("CRON_SECRET")));` }, "nova: não confere quem chama"],
   ["trava trocada por comentário", { "nova/index.ts": ROTINA_CERTA.replace(/const negado[\s\S]*return negado;/, "/* const negado = exigirRotina(req, corsHeaders); if (negado) return negado; */") }, "nova: não confere quem chama"],
   ["trava chamada e ignorada", { "nova/index.ts": ROTINA_CERTA.replace("if (negado) return negado;", "") }, "nova: resultado de exigirRotina não é usado"],
   ["trava depois da rede", { "nova/index.ts": ROTINA_CERTA.replace("{\n", `{\n  const corpo = await req.json();\n`) }, "nova: exigirRotina vem depois de ler, abrir o banco ou chamar a rede"],
-  ["coleta aberta que passa a usar IA", { "sync-agro/index.ts": `serve(async () => claudeText({ prompt }));` }, "sync-agro: aberta e usa serviço pago"],
+  ["coleta aberta que passa a usar IA", { "sync-agro/index.ts": `serve(async () => claudeText({ prompt }));` }, "sync-agro: não confere quem chama"],
   ["visitante com leitura paga de página", { "chatbot/index.ts": `import { firecrawlScrape } from "../_shared/firecrawl.ts";` }, "chatbot: visitante usa serviço ou teto só de rotina"],
   ["visitante gastando do teto da rotina", { "chatbot/index.ts": `await fetchGemini("chatbot", MODELO, corpo, { rotina: true });` }, "chatbot: visitante usa serviço ou teto só de rotina"],
   ["limite de visitante ignorado", { "chatbot/index.ts": `const guard = await aiGuard(sb, req, "chatbot"); await claudeText({ prompt });` }, "chatbot: resultado de aiGuard não é usado"],
   ["erro na resposta", { "chatbot/index.ts": `try { x(); } catch (e) { return json({ error: (e as Error).message }, 500); }` }, "chatbot: devolve o erro interno a quem chamou"],
   ["erro depois de um texto com chave", { "chatbot/index.ts": `try { x(); } catch (e) { console.error("}"); return json({ error: e.message }); }` }, "chatbot: devolve o erro interno a quem chamou"],
+  ["erro depois de um log com apóstrofo entre crases", { "chatbot/index.ts": "try { x(); } catch (e) { console.error(`Conta d'água`); return json({ error: 'Falha: ' + e.message }); }" }, "chatbot: devolve o erro interno a quem chamou"],
   ["erro por variável", { "chatbot/index.ts": `try { x(); } catch (erro) { const msg = erro instanceof Error ? erro.message : "?"; return json({ error: msg }); }` }, "chatbot: devolve o erro interno a quem chamou"],
   ["erro por função, depois do log", { "chatbot/index.ts": "try { x(); } catch (err) { console.error(err.message); return jsonError(`Falha: ${err}`); }" }, "chatbot: devolve o erro interno a quem chamou"],
   ["erro em promessa", { "chatbot/index.ts": `await x().catch((e) => json({ error: e.message }));` }, "chatbot: devolve o erro interno a quem chamou"],
@@ -278,10 +272,6 @@ for (const [caso, fontes, esperado] of [
 test("tirar comentários preserva endereço, texto e expressão regular", () => {
   const fonte = 'const a = "https://x.test"; // fora\nconst b = `${c ? `//${d}` : "/*"}`; /* fora */ const e = f.replace(/["\'/]\\/\\//g, ""); const g = 4 / 2 / 1;';
   assert.equal(semComentarios(fonte), fonte.replace("// fora", "").replace("/* fora */", ""));
-});
-
-test("a lista de pendentes só tem função que existe e ainda está aberta", () => {
-  for (const nome of PENDENTES) assert.ok(funcoes.includes(nome) && !/exigirRotina\(/.test(ler(nome)), nome);
 });
 
 test("função pública com custo tem limite de uso e corpo com teto", () => {
@@ -316,4 +306,248 @@ test("chamada ao Gemini tem tamanho máximo de resposta", () => {
 test("o otimizador de imagens não aceita qualquer site", () => {
   const config = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
   assert.doesNotMatch(config, /hostname:\s*["']\*/);
+});
+
+// ---------- Comportamento das rotinas, com banco e rede falsos ----------
+
+type Passo = { tabela: string; op: string; dados: unknown; filtros: string[] };
+type Resposta = { data?: unknown; error?: { message: string } | null; count?: number };
+type Pedido = { url: string; corpo: string };
+
+/** Guarda, na ordem, o que a função pediu ao banco e responde o que o teste mandar. */
+function bancoFalso(responder: (passo: Passo) => Resposta) {
+  const passos: Passo[] = [];
+  const from = (tabela: string) => {
+    const passo: Passo = { tabela, op: "select", dados: undefined, filtros: [] };
+    const consulta: object = new Proxy({}, {
+      get(_alvo, metodo: string) {
+        if (metodo === "then") {
+          return (ok: (valor: Resposta) => unknown, falha: (erro: unknown) => unknown) => {
+            passos.push(passo);
+            return Promise.resolve({ data: null, error: null, ...responder(passo) }).then(ok, falha);
+          };
+        }
+        return (...args: unknown[]) => {
+          if (["insert", "update", "upsert", "delete"].includes(metodo)) {
+            passo.op = metodo;
+            passo.dados = args[0];
+          } else if (metodo !== "select") passo.filtros.push([metodo, ...args].join(" "));
+          return consulta;
+        };
+      },
+    });
+    return consulta;
+  };
+  return { passos, from };
+}
+
+const CRON = { "x-cron-secret": "fixture-cron" };
+
+async function chamar(nome: string, { corpo, url = "https://fixture.invalid/", cabecalhos = CRON, banco = () => ({}), rede = () => new Response("", { status: 500 }) }: {
+  corpo?: unknown; url?: string; cabecalhos?: Record<string, string>; banco?: (passo: Passo) => Resposta; rede?: (pedido: Pedido) => Response;
+} = {}) {
+  const db = bancoFalso(banco);
+  const pedidos: Pedido[] = [];
+  let atender: ((req: Request) => Promise<Response>) | undefined;
+  const registrar = (handler: typeof atender) => { atender = handler; };
+  const ambiente: Record<string, string> = {
+    SUPABASE_URL: "https://fixture.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture-service", CRON_SECRET: "fixture-cron",
+  };
+  const contexto = vm.createContext({
+    console: { log() {}, warn() {}, error() {} }, Request, Response, Headers, URL, URLSearchParams, AbortSignal, TextDecoder, crypto, Uint8Array,
+    setTimeout: (retorno: () => void) => { retorno(); return 0; },
+    createClient: () => db, serve: registrar,
+    Deno: { env: { get: (chave: string) => ambiente[chave] }, serve: registrar },
+    fetch: async (url: unknown, opcoes?: { body?: unknown }) => {
+      const pedido = { url: String(url), corpo: String(opcoes?.body ?? "") };
+      pedidos.push(pedido);
+      return rede(pedido);
+    },
+  });
+  const compartilhados = [...ler(nome).matchAll(/from "\.\.\/(_shared\/[\w-]+\.ts)"/g)].map((achado) => achado[1]);
+  for (const arquivo of [...compartilhados, `${nome}/index.ts`]) {
+    const fonte = stripTypeScriptTypes(readFileSync(new URL(arquivo, RAIZ), "utf8").replace(/^import[\s\S]*?;\n/gm, ""));
+    // Cada módulo no próprio escopo, como no Deno: dois arquivos podem ter constantes de mesmo nome.
+    const exportados = [...fonte.matchAll(/^export (?:async )?(?:function|const|class) (\w+)/gm)].map((achado) => achado[1]);
+    vm.runInContext(`(() => {${fonte.replace(/^export /gm, "")}\nObject.assign(globalThis, { ${exportados} }); })();`, contexto, { filename: arquivo });
+  }
+  assert.ok(atender, `${nome}: sem handler`);
+  const resposta = await atender(new Request(url, {
+    method: "POST", headers: cabecalhos, body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  }));
+  return { status: resposta.status, json: await resposta.json() as Record<string, unknown>, passos: db.passos, pedidos };
+}
+
+const rotinas = () => funcoes.filter((nome) => /exigirRotina\(/.test(ler(nome)));
+
+test("rotina recusa quem só tem a chave pública, sem tocar no banco nem na rede", async () => {
+  for (const nome of rotinas()) {
+    const { status, passos, pedidos } = await chamar(nome, { cabecalhos: { authorization: "Bearer chave-anon", apikey: "chave-anon" } });
+    assert.equal(status, 401, nome);
+    assert.deepEqual([passos.length, pedidos.length], [0, 0], nome);
+  }
+});
+
+test("rotina na lista do segredo do cron existe e exige o segredo", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/20261219230300_cron_segredo_coletas.sql", import.meta.url), "utf8");
+  const lista = [...(sql.match(/any \(array\[([^\]]+)\]\)/)?.[1] ?? "").matchAll(/'([a-z0-9-]+)'/g)].map((achado) => achado[1]);
+  assert.ok(lista.length > 30);
+  assert.deepEqual(lista.filter((nome) => !rotinas().includes(nome)), []);
+});
+
+test("página do site não dispara coleta", () => {
+  const SRC = new URL("../src/", import.meta.url);
+  const paginas = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((nome) => /\.tsx?$/.test(nome));
+  const disparam = paginas.filter((nome) =>
+    rotinas().concat("sync-leis-municipais").some((rotina) => readFileSync(new URL(nome, SRC), "utf8").includes(`invoke("${rotina}"`)));
+  assert.deepEqual(disparam, []);
+});
+
+const PAGINA_SEM_OBJETO = '<span class="dialog-label">Objeto</span> <span class="dialog-text"></span>';
+
+test("parâmetro fora da faixa é recusado antes de gravar ou consultar o portal", async () => {
+  const proximoAno = new Date().getFullYear() + 1;
+  const casos: [string, unknown][] = [
+    ["sync-contratos-aditivos", { ano: "2026&ano=2023" }], ["sync-contratos-aditivos", { ano: 2012 }], ["sync-contratos-aditivos", { ano: proximoAno }],
+    ["sync-contratos-aditivos", { orgao: "22&ano=2023" }], ["sync-contratos-aditivos", { orgao: 999 }],
+    ["sync-camara-atos", { tipos: [300] }], ["sync-camara-atos", { tipos: ["24"] }], ["sync-camara-atos", { tipos: 24 }], ["sync-camara-atos", { tipos: [] }],
+    ["sync-camara-despesas", { years: [2026.5] }], ["sync-camara-despesas", { years: [1999] }], ["sync-camara-despesas", { ano: proximoAno }],
+    ["sync-camara-despesas", { years: Array.from({ length: 16 }, (_, i) => 2013 + i) }],
+  ];
+  for (const [nome, corpo] of casos) {
+    const { status, passos, pedidos } = await chamar(nome, { corpo });
+    assert.equal(status, 400, `${nome} ${JSON.stringify(corpo)}`);
+    assert.deepEqual([passos.length, pedidos.length], [0, 0], nome);
+  }
+});
+
+test("ano, órgão e tipo repetidos são consultados uma vez só", async () => {
+  const vazio = () => new Response("<html></html>");
+  const atos = await chamar("sync-camara-atos", { corpo: { tipos: [24, 24, 7] }, rede: vazio });
+  assert.deepEqual(atos.pedidos.map(({ url }) => url.split("/").pop()), ["24", "7"]);
+  const despesas = await chamar("sync-camara-despesas", { corpo: { years: [2024, 2024] }, rede: vazio, banco: () => ({ data: [] }) });
+  assert.equal(despesas.pedidos.length, 12);
+  const aditivos = await chamar("sync-contratos-aditivos", { corpo: { ano: 2024, orgao: 22 }, rede: vazio });
+  assert.deepEqual(aditivos.pedidos.map(({ url }) => new URL(url).search), ["?ano=2024&idorgao=22&pagina=1&itensporpagina=50"]);
+  const padrao = await chamar("sync-contratos-aditivos", { corpo: { ano: 2024 }, rede: vazio });
+  assert.equal(padrao.pedidos.length, 15);
+});
+
+const jsonDe = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status });
+const emenda = (n: number) => ({ "Numero Emenda": String(n), "Exercicio (Ano)": "2023", "Autor (Deputado)": "FULANO", Objeto: "Reforma", "Funcao (Nome)": "SAÚDE" });
+const redeEmendas = (pagina: () => Response) => ({ url }: Pedido) =>
+  url.includes("package_show") ? jsonDe({ success: true, result: { resources: [{ id: "r1", datastore_active: true }] } }) : pagina();
+const gravacoes = (passos: Passo[], tabela: string) => passos.filter((passo) => passo.tabela === tabela && passo.op !== "select");
+
+test("sync-emendas não apaga nada quando a fonte falha ou traz bem menos que o gravado", async () => {
+  const banco = () => ({ count: 10 });
+  for (const [caso, pagina] of [
+    ["erro HTTP", () => jsonDe({}, 503)],
+    ["success false", () => jsonDe({ success: false })],
+    ["vazia", () => jsonDe({ success: true, result: { records: [] } })],
+    ["pela metade", () => jsonDe({ success: true, result: { records: [1, 2, 3, 4].map(emenda) } })],
+  ] as const) {
+    const { status, passos } = await chamar("sync-emendas", { banco, rede: redeEmendas(pagina) });
+    assert.equal(status, 500, caso);
+    assert.deepEqual(gravacoes(passos, "emendas_parlamentares"), [], caso);
+    assert.equal((gravacoes(passos, "sync_log")[0]?.dados as { status: string }).status, "error", caso);
+  }
+});
+
+test("sync-emendas grava as novas num pedido só e mantém as antigas se a gravação falhar", async () => {
+  const rede = redeEmendas(() => jsonDe({ success: true, result: { records: [1, 2, 3, 4, 5].map(emenda) } }));
+  const certo = await chamar("sync-emendas", { banco: () => ({ count: 10 }), rede });
+  assert.equal(certo.status, 200);
+  const passos = gravacoes(certo.passos, "emendas_parlamentares");
+  assert.deepEqual(passos.map(({ op }) => op), ["insert", "delete", "delete"]);
+  const agora = (passos[0].dados as { atualizado_em: string }[])[0].atualizado_em;
+  for (const apagar of passos.slice(1)) assert.ok(apagar.filtros.includes(`lt atualizado_em ${agora}`));
+
+  const falho = await chamar("sync-emendas", { rede, banco: ({ op, tabela }) => op === "insert" && tabela !== "sync_log" ? { error: { message: "x" } } : { count: 10 } });
+  assert.equal(falho.status, 500);
+  assert.deepEqual(gravacoes(falho.passos, "emendas_parlamentares").map(({ op }) => op), ["insert"]);
+});
+
+const internacao = (mes: string) => ({ data_notificacao: `2024${mes}10`, classificao_final: "COVID", evolucao_final: "CURA" });
+
+test("sync-saude-srag só troca os indicadores com a resposta inteira da fonte", async () => {
+  const banco = ({ tabela, op }: Passo) => ({ data: tabela === "sync_log" ? { id: "log" } : op === "select" ? Array.from({ length: 20 }, (_, i) => ({ id: `a${i}`, indicador: "x", ano: 2023, mes: i })) : null });
+  for (const [caso, resultado] of [
+    ["vazia", { total: 0, records: [] }],
+    ["cortada", { total: 50, records: [internacao("01")] }],
+    ["bem menor", { total: 1, records: [internacao("01")] }],
+  ] as const) {
+    const { status, passos } = await chamar("sync-saude-srag", { banco, rede: () => jsonDe({ success: true, result: resultado }) });
+    assert.equal(status, 500, caso);
+    assert.deepEqual(gravacoes(passos, "saude_indicadores"), [], caso);
+    assert.equal((gravacoes(passos, "sync_log").at(-1)?.dados as { status: string }).status, "error", caso);
+  }
+});
+
+test("sync-saude-srag aproveita a linha existente e só depois apaga a que saiu da fonte", async () => {
+  const antigas = [
+    { id: "jan", indicador: "internacoes_covid_mes", ano: 2024, mes: 1 },
+    { id: "anual", indicador: "internacoes_covid_anual", ano: 2024, mes: null },
+    { id: "sumiu", indicador: "internacoes_covid_mes", ano: 2019, mes: 5 },
+  ];
+  const banco = ({ tabela, op }: Passo) => ({ data: tabela === "sync_log" ? { id: "log" } : op === "select" ? antigas : null });
+  const rede = () => jsonDe({ success: true, result: { total: 2, records: [internacao("01"), internacao("02")] } });
+  const { status, passos } = await chamar("sync-saude-srag", { banco, rede });
+  assert.equal(status, 200);
+  const [gravar, apagar, ...resto] = gravacoes(passos, "saude_indicadores");
+  assert.deepEqual([gravar.op, apagar.op, resto.length], ["upsert", "delete", 0]);
+  const linhas = gravar.dados as { id: string; indicador: string; mes?: number }[];
+  assert.equal(linhas.length, 9);
+  assert.equal(linhas.find((l) => l.indicador === "internacoes_covid_mes" && l.mes === 1)?.id, "jan");
+  assert.equal(linhas.find((l) => l.indicador === "internacoes_covid_anual")?.id, "anual");
+  assert.equal(new Set(linhas.map((l) => l.id)).size, 9);
+  assert.deepEqual(apagar.filtros, ["in id sumiu"]);
+});
+
+test("sync-despesas usa o último dia real do mês e não grava sem saber o que já existe", async () => {
+  const url = "https://fixture.invalid/?ano=2026&mes=2";
+  const rede = () => new Response("<tbody><tr><td>1</td><td>10/02/2026</td><td>Fornecedor</td><td>1.000,00</td></tr></tbody>");
+  const existente = { favorecido: "Fornecedor", data: "2026-02-10", valor: 1000 };
+  const certo = await chamar("sync-despesas", { url, rede, banco: () => ({ data: [existente], count: 1 }) });
+  const leitura = certo.passos.find(({ tabela, op }) => tabela === "despesas" && op === "select");
+  assert.ok(leitura?.filtros.includes("lte data 2026-02-28"));
+  assert.deepEqual(gravacoes(certo.passos, "despesas"), []);
+  for (const resposta of [{ error: { message: "data inválida" } }, { data: [existente], count: 1001 }]) {
+    const { passos } = await chamar("sync-despesas", { url, rede, banco: ({ tabela }) => tabela === "despesas" ? resposta : {} });
+    assert.deepEqual(gravacoes(passos, "despesas"), []);
+  }
+});
+
+test("backup-zap-pba guarda a cópia mesmo com outra recente", async () => {
+  const { status, passos } = await chamar("backup-zap-pba", { banco: () => ({ data: [{ id: 1 }] }) });
+  assert.deepEqual([status, gravacoes(passos, "zap_backups").map(({ op }) => op).join()], [200, "insert,delete"]);
+});
+
+test("falha passageira do portal não tira o contrato da fila", async () => {
+  const banco = ({ op }: Passo) => ({ data: op === "select" ? [{ id: "c1", numero: "1", objeto: null, fonte_url: "https://portal.invalid/contratos/contrato/1" }] : null });
+  const bloqueio = () => new Response("<h1>Acesso Negado</h1>");
+  for (const nome of ["backfill-contrato-objeto", "enrich-contratos"]) {
+    for (const rede of [bloqueio, () => new Response("", { status: 503 }), () => new Response("", { status: 403 }), () => { throw new Error("tempo esgotado"); }]) {
+      const { passos } = await chamar(nome, { banco, rede });
+      assert.deepEqual(gravacoes(passos, "contratos"), [], nome);
+    }
+    const semObjeto = await chamar(nome, { banco, rede: () => new Response(PAGINA_SEM_OBJETO) });
+    assert.equal(gravacoes(semObjeto.passos, "contratos").length, 1, nome);
+  }
+  const inexistente = await chamar("backfill-contrato-objeto", { banco, rede: () => new Response("", { status: 404 }) });
+  assert.equal(gravacoes(inexistente.passos, "contratos").length, 1);
+});
+
+test("sync-infraestrutura-mensal só renova a data dos indicadores e registra a execução", async () => {
+  const banco = (existentes: unknown) => ({ tabela, op }: Passo) => ({ data: tabela === "sync_log" ? { id: "log" } : op === "select" ? existentes : null });
+  const certo = await chamar("sync-infraestrutura-mensal", { banco: banco([{ id: 1 }, { id: 2 }]) });
+  assert.equal(certo.status, 200);
+  const [renovar] = gravacoes(certo.passos, "infraestrutura_indicadores");
+  assert.deepEqual([renovar.op, Object.keys(renovar.dados as object), renovar.filtros], ["update", ["updated_at"], ["gte id 00000000-0000-0000-0000-000000000000"]]);
+  const [inicio, fim] = gravacoes(certo.passos, "sync_log").map(({ dados }) => dados as { tipo?: string; status: string; detalhes: Record<string, unknown>; finished_at?: string });
+  assert.deepEqual([inicio.tipo, inicio.status, inicio.detalhes.fonte], ["infraestrutura_mensal", "running", "snapshots-manuais"]);
+  assert.deepEqual([fim.status, fim.detalhes.registros_existentes, fim.detalhes.acao], ["success", 2, "timestamp_refresh"]);
+  assert.ok(fim.finished_at && fim.detalhes.mensagem);
+  const vazio = await chamar("sync-infraestrutura-mensal", { banco: banco([]) });
+  assert.deepEqual(gravacoes(vazio.passos, "infraestrutura_indicadores"), []);
 });

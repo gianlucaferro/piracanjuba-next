@@ -439,7 +439,7 @@ function RegistrationForm({
         setErrorMessage("Esse contato já existe na base do Zap PBA.");
         return;
       }
-      setErrorMessage("Não foi possível enviar o cadastro agora. Tente novamente.");
+      setErrorMessage("Não foi possível enviar o cadastro agora. Tente novamente mais tarde.");
       return;
     }
 
@@ -557,7 +557,7 @@ function SuggestionModal({
     setSubmitting(false);
 
     if (error) {
-      setErrorMessage("Não foi possível enviar a sugestão agora.");
+      setErrorMessage("Não foi possível enviar a sugestão agora. Tente novamente mais tarde.");
       return;
     }
 

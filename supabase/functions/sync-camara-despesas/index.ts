@@ -6,6 +6,7 @@ import {
   planejarDespesasCamara,
   ultimoDiaDoMes,
 } from "../_shared/camara-despesas.ts";
+import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,7 +43,20 @@ async function carregarExistentes(sb: SupabaseClient, ano: number): Promise<Desp
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const negado = exigirRotina(req, corsHeaders);
+  if (negado) return negado;
   const json = { ...corsHeaders, "Content-Type": "application/json" };
+
+  const body = await req.json().catch(() => ({}));
+  const now = new Date();
+  const anos = [...new Set<number>(
+    Array.isArray(body?.years) && body.years.length
+      ? body.years.map((y: unknown) => Number(y))
+      : [body?.ano ? Number(body.ano) : now.getFullYear()],
+  )];
+  if (anos.length > 15 || !anos.every((ano) => Number.isInteger(ano) && ano >= 2013 && ano <= now.getFullYear())) {
+    return new Response(JSON.stringify({ success: false, error: "anos inválidos" }), { status: 400, headers: json });
+  }
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: log } = await sb
@@ -51,12 +65,6 @@ Deno.serve(async (req) => {
     .select("id")
     .single();
   const logId = log?.id;
-
-  const body = await req.json().catch(() => ({}));
-  const now = new Date();
-  const anos: number[] = Array.isArray(body?.years) && body.years.length
-    ? body.years.map((y: unknown) => Number(y))
-    : [body?.ano ? Number(body.ano) : now.getFullYear()];
 
   const errors: string[] = [];
   let newCount = 0;

@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { ShieldAlert, Loader2, Scale, Lock, ArrowRight } from "lucide-react";
+import { getFunctionErrorMessage } from "./request-error";
 
 const supabase = createBrowserSupabaseClient();
 
@@ -76,7 +77,7 @@ export default function NepotismoAdmin() {
         headers: { "x-nepo-senha": senha.trim() },
       });
       if (error || !res?.resultado) {
-        toast.error("Senha incorreta ou erro ao analisar.");
+        toast.error(await getFunctionErrorMessage(error, "Senha incorreta ou erro ao analisar."));
         return;
       }
       setData(res);
