@@ -8,10 +8,10 @@ CREATE FUNCTION public.fixture_carga(quantas int, nome text) RETURNS jsonb LANGU
  FROM generate_series(1,quantas) n;
 $$;
 -- Cada linha com o próprio milissegundo, como gravava a versão anterior da coleta.
-CREATE FUNCTION public.fixture_gravadas(quantas int, nome text, quando timestamptz, fonte text DEFAULT 'https://dadosabertos.go.gov.br/dataset/emendas-parlamentares', esfera text DEFAULT 'estadual')
+CREATE FUNCTION public.fixture_gravadas(quantas int, nome text, quando timestamptz, fonte text DEFAULT 'https://dadosabertos.go.gov.br/dataset/emendas-parlamentares', esfera text DEFAULT 'estadual', pago numeric DEFAULT NULL)
 RETURNS void LANGUAGE sql AS $$
- INSERT INTO public.emendas_parlamentares(parlamentar_nome,parlamentar_esfera,ano,objeto,fonte_url,atualizado_em)
- SELECT 'Fulano de Tal',esfera,2023,nome||' '||n,fonte,quando+n*interval '1 millisecond' FROM generate_series(1,quantas) n;
+ INSERT INTO public.emendas_parlamentares(parlamentar_nome,parlamentar_esfera,ano,objeto,fonte_url,atualizado_em,valor_pago)
+ SELECT 'Fulano de Tal',esfera,2023,nome||' '||n,fonte,quando+n*interval '1 millisecond',pago FROM generate_series(1,quantas) n;
 $$;
 -- Quantas linhas há de cada carga, pelo primeiro nome do objeto.
 CREATE FUNCTION public.fixture_emendas() RETURNS jsonb LANGUAGE sql AS $$
@@ -57,6 +57,14 @@ BEGIN
  PERFORM public.fixture_recusa(public.fixture_carga(4,'Nova'),'%10 gravadas%');
  PERFORM public.trocar_emendas_estaduais(public.fixture_carga(9,'Nova'));
  PERFORM public.fixture_assert(public.fixture_emendas()='{"Nova":9}','carga dobrada volta a ser uma');
+
+ -- Três versões das mesmas dez emendas no mesmo dia, com o pagamento atualizado, contam dez: nove recuperam a tabela, e quatro não.
+ DELETE FROM public.emendas_parlamentares;
+ PERFORM public.fixture_gravadas(10,'Versao','2026-10-01 05:00Z',pago=>0), public.fixture_gravadas(10,'Versao','2026-10-01 06:00Z',pago=>500), public.fixture_gravadas(10,'Versao','2026-10-01 07:00Z',pago=>900);
+ PERFORM public.fixture_recusa(public.fixture_carga(4,'Nova'),'%10 gravadas%');
+ -- A carga nova se mede do mesmo jeito: a mesma emenda em dez linhas é uma.
+ PERFORM public.fixture_recusa((SELECT jsonb_agg(public.fixture_carga(1,'Nova')->0||jsonb_build_object('valor_pago',n)) FROM generate_series(1,10) n),'%1 emendas%10 gravadas%');
+ PERFORM public.fixture_assert(public.trocar_emendas_estaduais(public.fixture_carga(9,'Nova'))=9 AND public.fixture_emendas()='{"Nova":9}','versões do mesmo dia não travam a recuperação');
 
  -- Linha avulsa mais nova que a carga não abre a conferência.
  DELETE FROM public.emendas_parlamentares;

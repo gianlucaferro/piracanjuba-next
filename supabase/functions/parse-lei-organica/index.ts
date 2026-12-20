@@ -197,29 +197,18 @@ Deno.serve(async (req) => {
 
     console.log(`Parsed ${articles.length} articles`);
 
-    if (substituir !== true) {
-      const { data: existentes } = await supabase.from("lei_organica_artigos").select("id").limit(1).throwOnError();
-      if (existentes.length) {
-        return new Response(
-          JSON.stringify({ error: "A substituição apaga as emendas incorporadas e a numeração dos artigos com letra. Envie substituir: true para confirmar." }),
-          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-    } else {
-      await supabase.from("lei_organica_artigos").delete().neq("id", "00000000-0000-0000-0000-000000000000").throwOnError();
-    }
-
-    // Insert in batches
-    const BATCH_SIZE = 50;
-    let inserted = 0;
-    for (let i = 0; i < articles.length; i += BATCH_SIZE) {
-      const batch = articles.slice(i, i + BATCH_SIZE);
-      const { error } = await supabase.from("lei_organica_artigos").insert(batch);
-      if (error) {
-        console.error("Insert error:", error);
-      } else {
-        inserted += batch.length;
-      }
+    // A troca é toda do banco, sob trava. Sem a confirmação, só grava se a tabela estiver vazia.
+    const { data: inserted, error: gravarErr } = await supabase.rpc("gravar_carga", {
+      p_tabela: "lei_organica_artigos",
+      p_linhas: articles,
+      ...(substituir === true ? { p_escopo: {} } : { p_chave: [] }),
+    });
+    if (gravarErr) throw gravarErr;
+    if (!inserted) {
+      return new Response(
+        JSON.stringify({ error: "A substituição apaga as emendas incorporadas e a numeração dos artigos com letra. Envie substituir: true para confirmar." }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     console.log(`Inserted ${inserted} articles`);

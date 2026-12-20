@@ -17,9 +17,15 @@ const PNG = foto([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 /** O bucket antes (sem restrição) e depois da migration que fecha a gravação pública. */
 const BUCKETS = { atual: null, restrito: ["image/webp", "image/jpeg", "image/png"] };
 
-/** `fichaGravou`: a ficha entra no banco, e só a resposta dela se perde. */
-async function envio({ tipos = null, falhaNaFicha = null, fichaGravou = false, falhaAoConferir = null, falhaAoRemover = null } = {}) {
+/** Como o supabase-js devolve a falha do INSERT: recusa do banco, queda de rede, prazo do banco e erro do caminho até ele. */
+const RECUSA = { error: { code: "23514", message: "detalhe interno" }, status: 400 };
+const QUEDA = { error: { code: "", message: "TypeError: fetch failed" }, status: 0 };
+const AMBIGUAS = [QUEDA, { error: { code: "57014", message: "canceling statement" }, status: 500 }, { error: { message: "<html>" }, status: 502 }, { error: { message: "<html>" }, status: 408 }];
+
+/** `gravou`: a ficha entra no banco apesar da falha, `"antes"` ou `"depois"` de a função conferir. */
+async function envio({ tipos = null, falhaNaFicha = null, gravou = null, falhaAoConferir = null, falhaAoRemover = null } = {}) {
   const estado = { arquivos: new Map(), fichas: [], vagas: new Set(), log: [] };
+  let atrasada = null;
   const escrever = (...partes) => estado.log.push(partes.join(" "));
   const client = {
     async rpc(fn, args) {
@@ -32,14 +38,16 @@ async function envio({ tipos = null, falhaNaFicha = null, fichaGravou = false, f
     },
     from: () => ({
       async insert(ficha) {
-        if (!falhaNaFicha || fichaGravou) estado.fichas.push(JSON.parse(JSON.stringify(ficha)));
-        return { error: falhaNaFicha };
+        if (!falhaNaFicha || gravou === "antes") estado.fichas.push(JSON.parse(JSON.stringify(ficha)));
+        if (gravou === "depois") atrasada = JSON.parse(JSON.stringify(ficha));
+        return falhaNaFicha ?? { error: null, status: 201 };
       },
       select: () => ({
         eq: (coluna, valor) => ({
           async maybeSingle() {
-            if (falhaAoConferir) return { data: null, error: falhaAoConferir };
-            return { data: estado.fichas.find((ficha) => ficha[coluna] === valor) ?? null, error: null };
+            const achada = estado.fichas.find((ficha) => ficha[coluna] === valor) ?? null;
+            if (atrasada) estado.fichas.push(atrasada);
+            return falhaAoConferir ? { data: null, error: falhaAoConferir } : { data: achada, error: null };
           },
         }),
       }),
@@ -100,8 +108,8 @@ test("assinatura de PNG incompleta é recusada", async () => {
   assert.deepEqual([estado.arquivos.size, estado.vagas.size], [0, 0]);
 });
 
-test("ficha que não grava tira a foto do bucket, devolve a vaga e avisa", async () => {
-  const { estado, enviar } = await envio({ falhaNaFicha: { message: "detalhe interno" } });
+test("ficha que o banco recusou tira a foto do bucket, devolve a vaga e avisa", async () => {
+  const { estado, enviar } = await envio({ falhaNaFicha: RECUSA });
   const { status, corpo } = await enviar({ webpBase64: WEBP });
   assert.equal(status, 500);
   assert.match(corpo.error, /[Tt]ente novamente/);
@@ -111,26 +119,40 @@ test("ficha que não grava tira a foto do bucket, devolve a vaga e avisa", async
 });
 
 test("ficha que gravou mas perdeu a resposta vale: a foto fica e a pessoa é avisada do envio", async () => {
-  const { estado, enviar } = await envio({ falhaNaFicha: { message: "tempo esgotado" }, fichaGravou: true });
-  assert.deepEqual(await enviar({ webpBase64: WEBP }), { status: 200, corpo: { success: true } });
-  assert.deepEqual([estado.arquivos.size, estado.fichas.length, estado.vagas.size], [1, 1, 1]);
-  assert.ok(estado.arquivos.has(estado.fichas[0].storage_path));
-});
-
-test("sem confirmar que a ficha não existe, a foto fica no bucket e o caminho vai para o log", async () => {
-  for (const fichaGravou of [true, false]) {
-    const { estado, enviar } = await envio({ falhaNaFicha: { message: "x" }, fichaGravou, falhaAoConferir: { message: "banco fora" } });
-    const { status, corpo } = await enviar({ webpBase64: WEBP });
-    assert.equal(status, 500);
-    assert.match(corpo.error, /[Tt]ente novamente/);
-    assert.deepEqual([estado.arquivos.size, estado.vagas.size], [1, 0]);
-    const log = estado.log.join("\n");
-    assert.ok(log.includes([...estado.arquivos.keys()][0]) && log.includes("banco fora"), log);
+  for (const falhaNaFicha of [QUEDA, RECUSA]) {
+    const { estado, enviar } = await envio({ falhaNaFicha, gravou: "antes" });
+    assert.deepEqual(await enviar({ webpBase64: WEBP }), { status: 200, corpo: { success: true } });
+    assert.deepEqual([estado.arquivos.size, estado.fichas.length, estado.vagas.size], [1, 1, 1]);
+    assert.ok(estado.arquivos.has(estado.fichas[0].storage_path));
   }
 });
 
+test("sem a recusa do banco a foto fica, porque a ficha ainda pode entrar, e o caminho vai para o log", async () => {
+  for (const falhaNaFicha of AMBIGUAS) {
+    for (const gravou of ["depois", null]) {
+      const { estado, enviar } = await envio({ falhaNaFicha, gravou });
+      const { status, corpo } = await enviar({ webpBase64: WEBP });
+      const caso = `${falhaNaFicha.status} ${gravou}`;
+      assert.equal(status, 500, caso);
+      assert.match(corpo.error, /[Tt]ente novamente/);
+      assert.deepEqual([estado.arquivos.size, estado.vagas.size], [1, 0], caso);
+      const [path] = estado.arquivos.keys();
+      for (const ficha of estado.fichas) assert.equal(ficha.storage_path, path, caso);
+      assert.ok(estado.log.join("\n").includes(path), caso);
+    }
+  }
+});
+
+test("recusa que não deu para conferir também deixa a foto no bucket e no log", async () => {
+  const { estado, enviar } = await envio({ falhaNaFicha: RECUSA, falhaAoConferir: { message: "banco fora" } });
+  assert.equal((await enviar({ webpBase64: WEBP })).status, 500);
+  assert.deepEqual([estado.arquivos.size, estado.vagas.size], [1, 0]);
+  const log = estado.log.join("\n");
+  assert.ok(log.includes([...estado.arquivos.keys()][0]) && log.includes("banco fora"), log);
+});
+
 test("foto que não sai do bucket fica no log com o caminho, e a pessoa recebe o mesmo aviso", async () => {
-  const { estado, enviar } = await envio({ falhaNaFicha: { message: "x" }, falhaAoRemover: { message: "y" } });
+  const { estado, enviar } = await envio({ falhaNaFicha: RECUSA, falhaAoRemover: { message: "y" } });
   const { status, corpo } = await enviar({ webpBase64: WEBP });
   assert.equal(status, 500);
   assert.match(corpo.error, /[Tt]ente novamente/);

@@ -25,7 +25,12 @@ RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
 $$;
 
 -- 4. Compra e Venda.
-drop function if exists public.increment_classificado_whatsapp(uuid);
+-- O contador volta a ser o da 20261219230400, sem teto: o site que o chama ainda está no ar. Quem o retira é a volta dela.
+create or replace function public.increment_classificado_whatsapp(classificado_id uuid) returns void
+language plpgsql security definer set search_path to '' as $$
+begin
+  update public.classificados set whatsapp_clicks = coalesce(whatsapp_clicks, 0) + 1 where id = classificado_id and status = 'ativo';
+end $$;
 drop trigger if exists classificados_tamanhos on public.classificados;
 drop function if exists interno.classificados_tamanhos();
 drop policy if exists "Auth insert classificados" on public.classificados;

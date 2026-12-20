@@ -171,6 +171,20 @@ test("editar só o título não muda o preço antigo acima do limite", async ({ 
   expect([enviado?.titulo, enviado?.preco]).toEqual(["Fazenda corrigida", antigo.preco]);
 });
 
+test("anúncio em análise não oferece Editar nem Excluir, que o banco recusa", async ({ page, context }) => {
+  const anuncios = ["denunciado", "removido", "ativo"].map((status, i) => ({ ...ANUNCIO, id: `00000000-0000-4000-8000-00000000010${i}`, titulo: `Item ${status}`, status }));
+  await entrar(context);
+  await page.route("**/rest/v1/classificados*", (rota) => rota.request().method() === "GET" ? responder(rota, 200, anuncios) : rota.continue());
+  await page.goto("/compra-e-venda");
+  await expect(page.getByText("teste@example.test")).toBeVisible();
+  await page.getByRole("button", { name: /^Meus/ }).click();
+  const acoes = (status: string) => page.locator("div.rounded-xl.border-2").filter({ hasText: `Item ${status}` }).getByRole("button").allInnerTexts();
+  await expect(page.getByText("Em análise", { exact: true })).toBeVisible();
+  expect((await acoes("ativo")).map((texto) => texto.trim())).toEqual(["Editar", "Vendido", "Excluir"]);
+  expect((await acoes("removido")).map((texto) => texto.trim())).toEqual(["Excluir"]);
+  expect(await acoes("denunciado")).toEqual([]);
+});
+
 test("formulários do anúncio param no limite do banco, e a recusa explica o motivo", async ({ page, context }) => {
   const limites = limitesDoBanco();
   const recusa = { code: "23514", message: 'new row for relation "classificados" violates check constraint "classificados_tamanhos"' };

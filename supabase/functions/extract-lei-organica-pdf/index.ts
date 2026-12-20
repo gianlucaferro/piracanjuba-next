@@ -147,23 +147,20 @@ Deno.serve(async (req) => {
     }));
 
     if (articles.length === 0) throw new Error("Nenhum artigo foi extraído do PDF neste lote.");
-    if (cleanFirst && body.substituir === true) {
-      await supabase.from("lei_organica_artigos").delete().neq("id", "00000000-0000-0000-0000-000000000000").throwOnError();
-    } else if (!cleanFirst) {
-      // Os códigos com letra não são contíguos aos demais números do lote.
-      await supabase.from("lei_organica_artigos").delete().in("artigo_numero", [...seen]).throwOnError();
-    }
     const minNum = Math.min(...articles.map(a => a.artigo_numero));
     const maxNum = Math.max(...articles.map(a => a.artigo_numero));
 
-    const CHUNK = 50;
-    let inserted = 0;
-    for (let i = 0; i < articles.length; i += CHUNK) {
-      const chunk = articles.slice(i, i + CHUNK);
-      const { error } = await supabase.from("lei_organica_artigos").insert(chunk);
-      if (error) console.error(`Insert error: ${error.message}`);
-      else inserted += chunk.length;
-    }
+    // A troca é toda do banco, sob trava. Sem a confirmação, a tabela começou vazia e os seis lotes podem correr juntos:
+    // entra só o artigo que falta.
+    const modo = body.substituir !== true ? { p_chave: ["artigo_numero"] }
+      : cleanFirst ? { p_escopo: {} }
+      // Os códigos com letra não são contíguos aos demais números do lote.
+      : { p_escopo: { artigo_numero: [...seen] } };
+    const { data: inserted, error: gravarErr } = await supabase.rpc("gravar_carga", {
+      p_tabela: "lei_organica_artigos", p_linhas: articles, ...modo,
+    });
+    if (gravarErr) throw gravarErr;
+    if (!inserted) throw new Error("Outra importação gravou estes artigos durante a extração: nada foi gravado.");
 
     console.log(`Batch ${batch}: inserted ${inserted} unique articles (nums ${minNum}-${maxNum})`);
     return new Response(

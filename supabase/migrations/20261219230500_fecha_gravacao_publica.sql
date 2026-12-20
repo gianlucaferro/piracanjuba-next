@@ -1,6 +1,6 @@
 -- Fecha a gravação pública: anon e authenticated só gravam pelos formulários do site, nas colunas
--- que eles enviam e com teto. Daqui em diante, tabela nova que receber gravação do navegador precisa
--- de GRANT próprio além da política.
+-- que eles enviam e com teto. Dos contadores de acesso, só o de cliques no WhatsApp do anúncio muda aqui.
+-- Daqui em diante, tabela nova que receber gravação do navegador precisa de GRANT próprio além da política.
 -- Aplicar por último, separada, depois das funções e do site; não usar push único.
 -- Volta: supabase/rollbacks/20261219230500_fecha_gravacao_publica.sql
 begin;

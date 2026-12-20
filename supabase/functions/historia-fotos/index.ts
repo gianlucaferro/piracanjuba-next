@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
         return erro("Falha ao salvar a imagem.", 500);
       }
 
-      const { error: fichaErr } = await sb.from("historia_fotos").insert({
+      const { error: fichaErr, status } = await sb.from("historia_fotos").insert({
         id,
         storage_path: path,
         original_name: textoDaFicha(body.originalName, 200),
@@ -120,10 +120,13 @@ Deno.serve(async (req) => {
         const { data: ficha, error: conferirErr } = await sb.from("historia_fotos").select("id").eq("id", id).maybeSingle();
         if (ficha) return ok({ success: true });
         await vaga.devolver();
-        // A foto só sai com a certeza de que não há ficha: a ficha sem foto quebra a moderação, e a foto sem ficha
-        // não aparece para ninguém.
-        const { error: removerErr } = conferirErr ? { error: conferirErr } : await sb.storage.from(BUCKET).remove([path]);
-        if (removerErr) console.error(`historia-fotos: ${path} ficou no bucket:`, removerErr.message);
+        // A foto só sai com a recusa do banco (4xx com código). Depois de queda de rede ou erro do servidor, a ficha
+        // ainda pode entrar: ficha sem foto quebra a moderação, e foto sem ficha não aparece para ninguém.
+        const recusada = Boolean(fichaErr.code) && status >= 400 && status < 500;
+        const ficou = conferirErr ?? (recusada
+          ? (await sb.storage.from(BUCKET).remove([path])).error
+          : { message: `sem recusa do banco (HTTP ${status})` });
+        if (ficou) console.error(`historia-fotos: ${path} ficou no bucket:`, ficou.message);
         return erro("Não foi possível registrar a foto. Tente novamente em alguns minutos.", 500);
       }
       return ok({ success: true });

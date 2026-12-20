@@ -357,6 +357,7 @@ async function chamar(nome: string, { corpo, url = "https://fixture.invalid/", c
   const registrar = (handler: typeof atender) => { atender = handler; };
   const ambiente: Record<string, string> = {
     SUPABASE_URL: "https://fixture.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture-service", CRON_SECRET: "fixture-cron",
+    INGEST_TSE_SECRET: "fixture-tse",
   };
   const contexto = vm.createContext({
     console: { log() {}, warn() {}, error() {} }, Request, Response, Headers, URL, URLSearchParams, AbortSignal, TextDecoder, crypto, Uint8Array,
@@ -476,54 +477,142 @@ test("sync-emendas responde erro com o motivo quando o banco recusa a carga", as
   assert.deepEqual(pedidosDeEmendas(passos), ["rpc trocar_emendas_estaduais"]);
 });
 
+/** O que a coleta pediu para gravar: a carga entregue a gravar_carga e o que mexeu na tabela por conta própria, que é nada. */
+function cargas(passos: Passo[], tabela: string) {
+  assert.deepEqual(passos.filter((passo) => passo.tabela === tabela), [], `${tabela}: lida ou gravada fora da transação`);
+  return passos.filter(({ op }) => op === "rpc").map(({ tabela: rpc, dados }) => {
+    const { p_tabela, p_linhas, ...modo } = JSON.parse(JSON.stringify(dados)) as { p_tabela: string; p_linhas: Record<string, unknown>[] };
+    assert.deepEqual([rpc, p_tabela], ["gravar_carga", tabela]);
+    return { linhas: p_linhas, modo };
+  });
+}
+const MOTIVO = "A carga trouxe 1 linhas e há 20 gravadas: nada foi trocado";
+const bancoRecusa = ({ op, tabela }: Passo) => op === "rpc" ? { error: { message: MOTIVO } } : { data: tabela === "projetos" ? PROJETOS : { id: "log" } };
 const internacao = (mes: string) => ({ data_notificacao: `2024${mes}10`, classificao_final: "COVID", evolucao_final: "CURA" });
+const redeSrag = (result: unknown) => () => jsonDe({ success: true, result });
 
-test("sync-saude-srag só troca os indicadores com a resposta inteira da fonte", async () => {
-  const banco = ({ tabela, op }: Passo) => ({ data: tabela === "sync_log" ? { id: "log" } : op === "select" ? Array.from({ length: 20 }, (_, i) => ({ id: `a${i}`, indicador: "x", ano: 2023, mes: i })) : null });
-  for (const [caso, resultado] of [
-    ["vazia", { total: 0, records: [] }],
-    ["cortada", { total: 50, records: [internacao("01")] }],
-    ["bem menor", { total: 1, records: [internacao("01")] }],
-  ] as const) {
-    const { status, passos } = await chamar("sync-saude-srag", { banco, rede: () => jsonDe({ success: true, result: resultado }) });
-    assert.equal(status, 500, caso);
-    assert.deepEqual(gravacoes(passos, "saude_indicadores"), [], caso);
-    assert.equal((gravacoes(passos, "sync_log").at(-1)?.dados as { status: string }).status, "error", caso);
-  }
-});
-
-test("sync-saude-srag aproveita a linha existente e só depois apaga a que saiu da fonte", async () => {
-  const antigas = [
-    { id: "jan", indicador: "internacoes_covid_mes", ano: 2024, mes: 1 },
-    { id: "anual", indicador: "internacoes_covid_anual", ano: 2024, mes: null },
-    { id: "sumiu", indicador: "internacoes_covid_mes", ano: 2019, mes: 5 },
-  ];
-  const banco = ({ tabela, op }: Passo) => ({ data: tabela === "sync_log" ? { id: "log" } : op === "select" ? antigas : null });
-  const rede = () => jsonDe({ success: true, result: { total: 2, records: [internacao("01"), internacao("02")] } });
-  const { status, passos } = await chamar("sync-saude-srag", { banco, rede });
+// A espera de uma coleta pela outra, a recusa da carga menor e o que sai da tabela são provados no PostgreSQL por
+// tests/tentativas-painel-postgres.sh.
+test("sync-saude-srag troca os seis indicadores dela num pedido só", async () => {
+  const { status, passos } = await chamar("sync-saude-srag", { rede: redeSrag({ total: 2, records: [internacao("01"), internacao("02")] }) });
   assert.equal(status, 200);
-  const [gravar, apagar, ...resto] = gravacoes(passos, "saude_indicadores");
-  assert.deepEqual([gravar.op, apagar.op, resto.length], ["upsert", "delete", 0]);
-  const linhas = gravar.dados as { id: string; indicador: string; mes?: number }[];
-  assert.equal(linhas.length, 9);
-  assert.equal(linhas.find((l) => l.indicador === "internacoes_covid_mes" && l.mes === 1)?.id, "jan");
-  assert.equal(linhas.find((l) => l.indicador === "internacoes_covid_anual")?.id, "anual");
-  assert.equal(new Set(linhas.map((l) => l.id)).size, 9);
-  assert.deepEqual(apagar.filtros, ["in id sumiu"]);
+  const [{ linhas, modo }, ...resto] = cargas(passos, "saude_indicadores");
+  assert.deepEqual([linhas.length, resto.length], [9, 0]);
+  const indicadores = [...new Set(linhas.map(({ indicador }) => indicador))].sort();
+  assert.equal(indicadores.length, 6);
+  assert.ok(linhas.every(({ categoria, fonte_url }) => categoria === "covid" && fonte_url));
+  const { p_escopo, ...recusa } = modo as { p_escopo: { categoria: string[]; indicador: string[] } };
+  assert.deepEqual([p_escopo.categoria, [...p_escopo.indicador].sort(), recusa], [["covid"], indicadores, { p_minimo: 0.5 }]);
 });
 
-test("sync-despesas usa o último dia real do mês e não grava sem saber o que já existe", async () => {
-  const url = "https://fixture.invalid/?ano=2026&mes=2";
-  const rede = () => new Response("<tbody><tr><td>1</td><td>10/02/2026</td><td>Fornecedor</td><td>1.000,00</td></tr></tbody>");
-  const existente = { favorecido: "Fornecedor", data: "2026-02-10", valor: 1000 };
-  const certo = await chamar("sync-despesas", { url, rede, banco: () => ({ data: [existente], count: 1 }) });
-  const leitura = certo.passos.find(({ tabela, op }) => tabela === "despesas" && op === "select");
-  assert.ok(leitura?.filtros.includes("lte data 2026-02-28"));
-  assert.deepEqual(gravacoes(certo.passos, "despesas"), []);
-  for (const resposta of [{ error: { message: "data inválida" } }, { data: [existente], count: 1001 }]) {
-    const { passos } = await chamar("sync-despesas", { url, rede, banco: ({ tabela }) => tabela === "despesas" ? resposta : {} });
-    assert.deepEqual(gravacoes(passos, "despesas"), []);
+test("sync-saude-srag para com erro na resposta cortada da fonte e na recusa do banco", async () => {
+  const cortada = await chamar("sync-saude-srag", { banco: () => ({ data: { id: "log" } }), rede: redeSrag({ total: 50, records: [internacao("01")] }) });
+  assert.deepEqual([cortada.status, cargas(cortada.passos, "saude_indicadores"), statusNoLog(cortada.passos).at(-1)], [500, [], "error"]);
+  const menor = await chamar("sync-saude-srag", { banco: bancoRecusa, rede: redeSrag({ total: 1, records: [internacao("01")] }) });
+  assert.deepEqual([menor.status, statusNoLog(menor.passos).at(-1)], [500, "error"]);
+  assert.match(JSON.stringify(menor.json), /nada foi trocado/);
+});
+
+test("sync-saude-sesgo troca o número do ano, e nas séries conferidas por outra coleta só põe o ano que falta", async () => {
+  const obito = (cid: string, quantos: number) => ({ ano: "2024", "Cod. CID 10": cid, "total obitos": quantos });
+  const fonte = (geral: () => Response) => ({ url }: Pedido) => url.includes("0d520c63") ? geral() : jsonDe({ result: { records: [] } });
+  const { status, json, passos } = await chamar("sync-saude-sesgo", { banco: () => ({ data: { id: "log" } }), rede: fonte(() => jsonDe({ result: { records: [obito("U071", 14), obito("A162", 3), obito("B24", 2)] } })) });
+  const gravadas = cargas(passos, "saude_indicadores").map(({ linhas: [{ categoria, indicador, ano, valor }, ...resto], modo }) => {
+    assert.deepEqual([indicador, ano, resto], ["obitos_anual", 2024, []]);
+    return [categoria, valor, modo];
+  });
+  const completa = { p_chave: ["categoria", "indicador", "ano"] };
+  const troca = (categoria: string) => ({ p_escopo: { categoria: [categoria], indicador: ["obitos_anual"], ano: [2024] } });
+  assert.deepEqual(gravadas, [["mortalidade_geral", 19, completa], ["hiv", 2, completa], ["tuberculose", 3, troca("tuberculose")], ["covid", 14, troca("covid")]]);
+  assert.deepEqual([status, json.errors, statusNoLog(passos).at(-1)], [200, [], "success"]);
+
+  // Com a segunda página fora do ar, o total sairia menor do que é: nada é gravado.
+  let paginas = 0;
+  const cortada = await chamar("sync-saude-sesgo", { rede: fonte(() => paginas++ ? jsonDe({}, 503) : jsonDe({ result: { records: Array(1000).fill(obito("U071", 1)) } })) });
+  assert.deepEqual([paginas, cargas(cortada.passos, "saude_indicadores")], [2, []]);
+  assert.match(JSON.stringify(cortada.json.errors), /503/);
+});
+
+const PROJETOS = [{ id: "p1", tipo: "Projeto de Lei", numero: "12", ano: 2026 }];
+const tabelaHtml = (...celulas: string[]) => `<tbody><tr>${celulas.map((celula) => `<td>${celula}</td>`).join("")}</tr></tbody>`;
+/** Cada coleta que só acrescenta o que falta: o que a fonte mostra, a linha que entrega e a chave que diz o que falta. */
+const ACRESCENTAM = [
+  ["sync-despesas", "despesas", "?ano=2026&mes=2", tabelaHtml("1", "10/02/2026", "Fornecedor", "1.000,00"),
+    { data: "2026-02-10", favorecido: "Fornecedor", valor: 1000 }, ["favorecido", "data", "valor"], 4],
+  ["sync-diarias", "diarias", "?ano=2026", tabelaHtml("10/02/2026", "11/02/2026", "Servidor Um", "Curso", "Goiânia", "1", "100,00"),
+    { data: "2026-02-10", servidor_nome: "Servidor Um", valor: 100 }, ["servidor_nome", "data", "valor"], 4],
+  ["sync-votacoes", "votacoes", "", "<article>Projeto de Lei nº 12/2026 10/02/2026 aprovado</article>".repeat(2),
+    { projeto_id: "p1", data: "2026-02-10", resultado: "aprovado" }, ["projeto_id", "data"], 2],
+] as const;
+
+test("coleta que só acrescenta deixa o banco decidir o que falta, e conta o que entrou", async () => {
+  for (const [nome, tabela, busca, html, linha, chave, pedidos] of ACRESCENTAM) {
+    const url = `https://fixture.invalid/${busca}`;
+    const rede = () => new Response(html);
+    const certa = await chamar(nome, { url, rede, banco: (passo) => ({ data: passo.op === "rpc" ? 1 : passo.tabela === "projetos" ? PROJETOS : { id: "log" } }) });
+    const feitas = cargas(certa.passos, tabela);
+    assert.deepEqual([feitas.length, certa.json.new], [pedidos, pedidos], nome);
+    for (const { linhas, modo } of feitas) {
+      assert.equal(linhas.length, 1, nome);
+      assert.deepEqual({ ...linhas[0], ...linha }, linhas[0], nome);
+      assert.deepEqual(modo, { p_chave: chave }, nome);
+    }
+    const recusada = await chamar(nome, { url, rede, banco: bancoRecusa });
+    assert.deepEqual([recusada.json.new, statusNoLog(recusada.passos).at(-1)], [0, "partial"], nome);
+    const vazia = await chamar(nome, { url, rede: () => new Response("<html></html>"), banco: () => ({ data: [] }) });
+    assert.deepEqual(cargas(vazia.passos, tabela), [], `${nome}: fonte vazia`);
   }
+});
+
+test("votação com data impossível na fonte não derruba as outras da página", async () => {
+  const html = ["10/02/2026", "31/02/2026", "11/02/2026"].map((dia) => `<article>Projeto de Lei nº 12/2026 ${dia} aprovado</article>`).join("");
+  const banco = ({ op, tabela, dados }: Passo): Resposta => op !== "rpc" ? { data: tabela === "projetos" ? PROJETOS : { id: "log" } }
+    : JSON.stringify(dados).includes("2026-02-31") ? { error: { message: "date/time field value out of range" } } : { data: 1 };
+  const { json, passos } = await chamar("sync-votacoes", { rede: () => new Response(html), banco });
+  assert.deepEqual([json.new, (json.errors as string[]).length, statusNoLog(passos).at(-1)], [2, 1, "partial"]);
+});
+
+test("sync-despesas pede ao portal até o último dia real do mês", async () => {
+  const { pedidos } = await chamar("sync-despesas", { url: "https://fixture.invalid/?ano=2026&mes=2", rede: () => new Response("") });
+  assert.deepEqual([...new Set(pedidos.map(({ corpo }) => new URLSearchParams(corpo).get("datafim")))], ["28/02/2026"]);
+});
+
+test("ingest-tse-receitas troca as receitas das pessoas enviadas, e sem pessoas só acrescenta", async () => {
+  const cabecalhos = { "x-ingest-secret": "fixture-tse" };
+  const rows = Array.from({ length: 450 }, (_, i) => ({ ano_eleicao: 2024, pessoa_publica_id: "a", vr_receita: i }));
+  const banco = () => ({ data: 450 });
+  const troca = await chamar("ingest-tse-receitas", { cabecalhos, banco, corpo: { ano_eleicao: 2024, pessoa_publica_ids: ["a", "b"], rows } });
+  assert.deepEqual([troca.status, troca.json.inserted], [200, 450]);
+  assert.deepEqual(cargas(troca.passos, "tse_doador_campanha"), [{ linhas: rows, modo: { p_escopo: { ano_eleicao: [2024], pessoa_publica_id: ["a", "b"] } } }]);
+  const soma = await chamar("ingest-tse-receitas", { cabecalhos, banco, corpo: { rows } });
+  assert.deepEqual(cargas(soma.passos, "tse_doador_campanha").map(({ modo }) => modo), [{ p_escopo: null }]);
+  assert.equal((await chamar("ingest-tse-receitas", { cabecalhos, banco: bancoRecusa, corpo: { rows } })).status, 500);
+});
+
+test("parse-lei-organica só substitui com confirmação, e sem ela só grava em tabela vazia", async () => {
+  const raw_text = `TÍTULO I - DOS PRINCÍPIOS\n${[1, 2, 3].map((n) => `Art. ${n}. O Município de Piracanjuba rege-se por esta lei, artigo ${n}.`).join("\n")}`;
+  const importar = (substituir: unknown, gravadas: number) =>
+    chamar("parse-lei-organica", { cabecalhos: { authorization: "Bearer fixture-service" }, corpo: { raw_text, substituir }, banco: () => ({ data: gravadas }) });
+  const confirmada = await importar(true, 3);
+  const [{ linhas, modo }] = cargas(confirmada.passos, "lei_organica_artigos");
+  assert.deepEqual([confirmada.status, confirmada.json.total_articles, linhas.length, modo], [200, 3, 3, { p_escopo: {} }]);
+  for (const substituir of [undefined, "true", false]) {
+    const { status, passos } = await importar(substituir, 0);
+    assert.deepEqual([status, cargas(passos, "lei_organica_artigos")[0].modo], [409, { p_chave: [] }]);
+  }
+});
+
+// Quem apaga e regrava em pedidos separados deixa duas coletas ao mesmo tempo misturarem as cargas. Estas podem, porque:
+const APAGAM_FORA_DA_TROCA: Record<string, string> = {
+  "backup-zap-pba": "só tira cópia com mais de 90 dias",
+  "sync-atividades-legislativas": "grava por centi_linha_id, que é único, e só tira a faixa do portal antigo",
+  "sync-fornecedores-cnpj": "só tira da fila de falhas o CNPJ que acabou de gravar",
+  "sync-postos-combustivel": "grava por codigo_simp, que é único, e cada posto vale sozinho: a coleta seguinte acerta",
+  "sync-presenca-sessoes": "sessão, data e vereador são únicos: a segunda leitura não entra junto com a primeira",
+};
+test("coleta que apaga linhas usa a troca do banco", () => {
+  const apagam = funcoes.filter((nome) => /^(?:sync|ingest|import|parse|extract|backup|backfill|enrich)-/.test(nome) && /\.delete\(\)/.test(ler(nome)));
+  assert.deepEqual(apagam.sort(), Object.keys(APAGAM_FORA_DA_TROCA).sort());
 });
 
 test("backup-zap-pba guarda a cópia mesmo com outra recente", async () => {

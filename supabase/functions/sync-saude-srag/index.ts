@@ -184,29 +184,14 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: atuais, error: atuaisErr } = await supabase.from("saude_indicadores")
-      .select("id, indicador, ano, mes")
-      .eq("categoria", "covid")
-      .in("indicador", INDICADORES);
-    if (atuaisErr) throw atuaisErr;
-    if (rows.length === 0 || rows.length < (atuais?.length ?? 0) / 2) {
-      throw new Error(`A fonte rendeu ${rows.length} indicadores e há ${atuais?.length ?? 0} gravados: nada foi trocado`);
-    }
-
-    // Um pedido só, que entra inteiro ou não entra. O índice único da tabela usa expressões, que o upsert
-    // não aceita como chave: por isso a linha existente é reaproveitada pelo id.
-    const chave = (r: any) => `${r.indicador}|${r.ano}|${r.mes ?? ""}`;
-    const antigas = new Map<string, string>((atuais ?? []).map((r: any) => [chave(r), r.id]));
-    const novas = rows.map((r) => ({ ...r, id: antigas.get(chave(r)) ?? crypto.randomUUID(), updated_at: new Date().toISOString() }));
-    const { error: gravarErr } = await supabase.from("saude_indicadores").upsert(novas, { onConflict: "id" });
-    if (gravarErr) throw gravarErr;
-
-    const mantidas = new Set(novas.map((r) => r.id));
-    const sobras = [...antigas.values()].filter((id) => !mantidas.has(id));
-    if (sobras.length) {
-      const { error: apagarErr } = await supabase.from("saude_indicadores").delete().in("id", sobras);
-      if (apagarErr) throw apagarErr;
-    }
+    // A troca é toda do banco, sob trava: daqui, duas coletas ao mesmo tempo misturariam as cargas.
+    const { error: trocaErr } = await supabase.rpc("gravar_carga", {
+      p_tabela: "saude_indicadores",
+      p_linhas: rows,
+      p_escopo: { categoria: ["covid"], indicador: INDICADORES },
+      p_minimo: 0.5,
+    });
+    if (trocaErr) throw trocaErr;
 
     // Update sync log
     if (logEntry?.id) {

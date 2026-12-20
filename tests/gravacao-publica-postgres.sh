@@ -2,6 +2,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 nome="20261219230500_fecha_gravacao_publica.sql"
+contador="$root/supabase/migrations/20261219230400_tentativas_painel.sql"
 container="gravacao-publica-fixture-$$"
 results="$root/artifacts/gravacao-publica"
 mkdir -p "$results"
@@ -33,6 +34,9 @@ disputa() {
 sem_mudanca="not exists ((select * from teste.estado() except all table teste.antes) union all (table teste.antes except all select * from teste.estado()))"
 
 run_sql < "$root/tests/sql/gravacao-publica-fixture.sql"
+# O contador do WhatsApp vem de uma migration anterior, e a volta desta precisa deixá-lo como estava.
+run_sql < "$contador"
+run_sql -c "truncate teste.antes; insert into teste.antes select * from teste.estado()"
 if provas > "$results/sem-migration.log" 2>&1; then echo 'As provas passaram sem a migration.'; exit 1; fi
 # Sem a função que identifica a operação do Storage, a migration para com aviso e não aplica nada.
 run_sql -c "alter function storage.operation() rename to ausente"
@@ -73,6 +77,8 @@ run_sql < "$root/supabase/rollbacks/$nome"
 confere "select count(*) = 38 from (table public.classificados intersect all table teste.anuncios_antes) iguais" "a volta não muda anúncio que já existia"
 run_sql -c "truncate public.classificados"
 for _ in 1 2; do migration; provas; done
+# Reaplicar a anterior não tira o teto do contador, conferido na disputa de cliques abaixo.
+run_sql < "$contador"
 
 conta="'00000000-0000-4000-8000-000000000001'"
 inscreve="insert into public.subscriptions (email) values"
@@ -113,6 +119,9 @@ for _ in 1 2; do
   confere "select count(*) = 30 from public.classificados" "a volta não apaga anúncio"
   confere "select count(*) = $inscritos from public.subscriptions" "a volta não apaga inscrito"
 done
+# O site novo ainda está no ar depois da volta: o clique segue contando, agora sem o teto.
+disputa 8 anon null 192.0.2.40 "select public.increment_classificado_whatsapp('00000000-0000-4000-8000-000000000010')"
+confere "select whatsapp_clicks = 9 from public.classificados where id = '00000000-0000-4000-8000-000000000010'" "a volta mantém o contador do WhatsApp"
 run_sql -c "truncate public.classificados; delete from public.subscriptions where lower(email) <> 'repetido@exemplo.test'"
 # Na ordem de produção, a inscrição já está restrita à coluna email antes desta migration, e a volta a mantém assim.
 run_sql < "$root/supabase/migrations/20261219230110_inscricao_so_email.sql"

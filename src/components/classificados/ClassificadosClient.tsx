@@ -1440,8 +1440,8 @@ function MeusAnuncioItem({
         </div>
       </div>
 
-      {/* Action buttons — ALWAYS visible, prominent */}
-      {!editing && (
+      {/* Em análise, o banco não deixa o dono mudar nem excluir o anúncio. */}
+      {!editing && item.status !== "denunciado" && (
         <div className="flex items-center gap-0 border-t bg-muted/30">
           {STATUS_EDITAVEIS.includes(item.status) && (
             <>

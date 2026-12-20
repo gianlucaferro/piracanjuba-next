@@ -22,26 +22,19 @@ const RESOURCES = {
   arbovirose_internacoes: "cd6da1c8-fbe7-42df-ad58-0f583c8f88d9",
 };
 
-async function upsertIndicador(sb: any, row: any, errors: string[]) {
-  const mesVal = row.mes ?? 0;
-  const { data: existing } = await sb
-    .from("saude_indicadores")
-    .select("id")
-    .eq("categoria", row.categoria)
-    .eq("indicador", row.indicador)
-    .eq("ano", row.ano)
-    .eq("mes", mesVal)
-    .limit(1);
+// Séries de sync-mortalidade e sync-saude-hiv-casos, que conferem a leitura inteira: daqui só entra o ano que falta.
+const DE_OUTRA_COLETA = ["mortalidade_geral", "mortalidade_infantil", "hiv"];
 
-  if (existing && existing.length > 0) {
-    await sb
-      .from("saude_indicadores")
-      .update({ valor: row.valor, valor_texto: row.valor_texto || null })
-      .eq("id", existing[0].id);
-  } else {
-    const { error: insErr } = await sb.from("saude_indicadores").insert(row);
-    if (insErr) errors.push(`${row.categoria}/${row.indicador} ${row.ano}: ${insErr.message}`);
-  }
+/** Grava o número do ano no lugar do anterior. Todas as séries daqui são anuais. */
+async function upsertIndicador(sb: any, row: any, errors: string[]) {
+  const { error } = await sb.rpc("gravar_carga", {
+    p_tabela: "saude_indicadores",
+    p_linhas: [row],
+    ...(DE_OUTRA_COLETA.includes(row.categoria)
+      ? { p_chave: ["categoria", "indicador", "ano"] }
+      : { p_escopo: { categoria: [row.categoria], indicador: [row.indicador], ano: [row.ano] } }),
+  });
+  if (error) errors.push(`${row.categoria}/${row.indicador} ${row.ano}: ${error.message}`);
 }
 
 // Fetch all pages from CKAN datastore for a given filter
@@ -54,11 +47,8 @@ async function fetchCKAN(resourceId: string, filters: Record<string, string>, li
     const url = `${CKAN}?resource_id=${resourceId}&filters=${encodeURIComponent(filterStr)}&limit=${limit}&offset=${offset}`;
     console.log(`CKAN fetch: offset=${offset}`);
     const resp = await fetch(url, { headers: { "User-Agent": UA } });
-    if (!resp.ok) {
-      const text = await resp.text();
-      console.log(`CKAN error ${resp.status}: ${text.substring(0, 200)}`);
-      break;
-    }
+    // Leitura pela metade daria um total menor do que o real.
+    if (!resp.ok) throw new Error(`CKAN respondeu HTTP ${resp.status}: ${(await resp.text()).substring(0, 200)}`);
     const data = await resp.json();
     const records = data?.result?.records || [];
     all.push(...records);
