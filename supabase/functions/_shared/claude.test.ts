@@ -78,7 +78,7 @@ Deno.test("texto: manda o PDF e o formato, sem parâmetros que o modelo recusa",
     assertEquals(await claudeText({ fn: "teste", prompt: "Resuma", pdfBase64: "JVBERg==", schema, fetchImpl: impl }), "Resumo pronto.");
     const { url, body } = calls[0];
     assertEquals(url, "https://api.anthropic.com/v1/messages");
-    assertEquals(body.model, "claude-sonnet-5-5");
+    assertEquals(body.model, "claude-sonnet-5-6");
     assertEquals(body.output_config, { effort: "low", format: { type: "json_schema", schema } });
     const [{ content }] = body.messages as Array<{ content: Array<{ type: string }> }>;
     assertEquals(content.map((block) => block.type), ["document", "text"]);

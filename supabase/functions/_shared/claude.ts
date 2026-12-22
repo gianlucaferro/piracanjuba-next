@@ -1,17 +1,17 @@
 // Cliente da Claude (Anthropic), provedor principal da IA do portal desde 2026-12-12 por
-// decisão do operador (Claude Sonnet 5.5). Qualquer falha devolve null, e quem chamou segue
+// decisão do operador (Claude Sonnet 5.6 desde 2026-12-22, antes o 5.5). Qualquer falha devolve null, e quem chamou segue
 // pela reserva que já existia (OpenRouter, depois Gemini). Apagar o segredo
 // ANTHROPIC_API_KEY_VIAGGI devolve tudo à reserva, sem novo deploy.
 import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
 import { bytesUtf8, reservarGasto } from "./orcamento-ia.ts";
 
-export const CLAUDE_MODEL = "claude-sonnet-5-5";
+export const CLAUDE_MODEL = "claude-sonnet-5-6";
 const KEY_NAME = "ANTHROPIC_API_KEY_VIAGGI";
 // O raciocínio do modelo conta no teto de tokens: folga para ele não cortar a resposta.
 const MAX_TOKENS = 8_000;
 const STYLE = "Escreva em português do Brasil. Não use travessão (— ou –): use vírgula, dois-pontos ou parênteses.";
 
-// Preço do Sonnet 5.5 conferido no Console em 2026-12-19: US$ 2 e US$ 10 por milhão de tokens.
+// Preço do Sonnet 5.6, igual ao do 5.5 (tabela da Anthropic, 2026-12-22): US$ 2 e US$ 10 por milhão de tokens.
 const USD_ENTRADA = 2 / 1e6;
 const USD_SAIDA = 10 / 1e6;
 /** O que a API acrescenta ao pedido: marcas de cada mensagem e a instrução do formato JSON. */
