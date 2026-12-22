@@ -15,7 +15,7 @@ async function sandbox({ slug, client = {}, fetcher, env = {}, extra = {} } = {}
     setTimeout: callback => { callback(); return 0; },
     corsHeaders: { "Access-Control-Allow-Origin": "*" },
     buildBenefitContextRows: () => [],
-    CLAUDE_MODEL: "claude-sonnet-5-5", hasClaude: () => true, claudeText: claudeInesperada, claudeChatStream: claudeInesperada,
+    CLAUDE_MODEL: "claude-sonnet-5-6", hasClaude: () => true, claudeText: claudeInesperada, claudeChatStream: claudeInesperada,
     Deno: {
       env: { get: key => ({ SUPABASE_URL: "https://fixture.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture-service", CRON_SECRET: "fixture-cron", GEMINI_API_KEY: "fixture-ai", ...env })[key] },
       serve: handler => { context.handler = handler; },
@@ -222,7 +222,7 @@ test("análise administrativa não gasta a quota de visitantes nem para com ela 
 
 const dentroDoTeto = { permitido: true, dia: "2026-12-19" };
 for (const [nome, claude, saldo, modelo, rotas] of [
-  ["Claude respondeu", JSON.stringify({ risco_alto: true, score: 95, fatores: ["Aditivos acima de 100%"] }), dentroDoTeto, "claude-sonnet-5-5", []],
+  ["Claude respondeu", JSON.stringify({ risco_alto: true, score: 95, fatores: ["Aditivos acima de 100%"] }), dentroDoTeto, "claude-sonnet-5-6", []],
   ["Claude falhou e a reserva respondeu", null, dentroDoTeto, "google/gemini-2.5-flash-lite", ["ai_gasto_reservar", "completions"]],
   ["com o teto atingido, a reserva não é chamada", null, { permitido: false }, null, ["ai_gasto_reservar"]],
 ]) {
