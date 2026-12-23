@@ -1,6 +1,7 @@
 // CNJ DataJud: processos com Prefeitura/Camara de Piracanjuba como parte
 // Docs: https://datajud-wiki.cnj.jus.br/api-publica/
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { comChavePublica } from "../_shared/datajud-chave-publica.ts";
 import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
@@ -10,9 +11,8 @@ const corsHeaders = {
 
 // API publica DataJud — TJ-GO endpoint
 const DATAJUD_URL = "https://api-publica.datajud.cnj.jus.br/api_publica_tjgo/_search";
-// Token publico documentado pelo CNJ — pode ser sobrescrito via secret DATAJUD_TOKEN
-const DATAJUD_TOKEN_DEFAULT = "ApiKey cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw==";
-const DATAJUD_TOKEN = Deno.env.get("DATAJUD_TOKEN") ?? DATAJUD_TOKEN_DEFAULT;
+// Secret opcional, com ou sem o prefixo "ApiKey". Sem ele, ou recusado pelo CNJ, vale a chave da página oficial.
+const DATAJUD_TOKEN = Deno.env.get("DATAJUD_TOKEN")?.replace(/^ApiKey\s+/i, "");
 
 const PARTES_BUSCA = [
   "MUNICIPIO DE PIRACANJUBA",
@@ -50,14 +50,14 @@ Deno.serve(async (req) => {
           },
         },
       };
-      const r = await fetch(DATAJUD_URL, {
+      const r = await comChavePublica(DATAJUD_TOKEN, (chave) => fetch(DATAJUD_URL, {
         method: "POST",
         headers: {
-          "Authorization": DATAJUD_TOKEN,
+          "Authorization": `ApiKey ${chave}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
-      });
+      }));
       if (!r.ok) continue;
       const json = await r.json();
       const hits = json?.hits?.hits ?? [];
