@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { indicadoresMaisRecentes } from "../src/lib/agro-indicadores.ts";
+import { indicadoresMaisRecentes, periodoDosAnos } from "../src/lib/agro-indicadores.ts";
 
 const linha = (categoria: string, chave: string, ano_referencia: number, valor: number) => ({
   categoria,
@@ -14,21 +14,12 @@ const bovino2025 = linha("pecuaria", "bovino", 2025, 168000);
 const soja2024 = linha("lavoura", "soja", 2024, 283500);
 const soja2025 = linha("lavoura", "soja", 2025, 381800);
 
-const anoPorChave = (linhas: ReturnType<typeof linha>[]) =>
-  Object.fromEntries(indicadoresMaisRecentes(linhas).map((l) => [`${l.categoria}:${l.chave}`, l.ano_referencia]));
-
 test("vale o ano mais novo quando o banco devolve do mais novo para o mais antigo", () => {
-  assert.deepEqual(anoPorChave([bovino2025, soja2025, bovino2024, soja2024]), {
-    "pecuaria:bovino": 2025,
-    "lavoura:soja": 2025,
-  });
+  assert.deepEqual(indicadoresMaisRecentes([bovino2025, soja2025, bovino2024, soja2024]), [bovino2025, soja2025]);
 });
 
 test("vale o ano mais novo quando o banco devolve do mais antigo para o mais novo", () => {
-  assert.deepEqual(anoPorChave([bovino2024, soja2024, bovino2025, soja2025]), {
-    "pecuaria:bovino": 2025,
-    "lavoura:soja": 2025,
-  });
+  assert.deepEqual(indicadoresMaisRecentes([bovino2024, soja2024, bovino2025, soja2025]), [bovino2025, soja2025]);
 });
 
 test("cada município do comparativo aparece uma vez só, com o valor do ano mais novo", () => {
@@ -52,4 +43,9 @@ test("a série histórica, que tem uma chave por ano, continua completa", () => 
 test("a mesma chave em categorias diferentes não se mistura", () => {
   const linhas = [linha("pecuaria", "leite", 2025, 1), linha("producao_animal", "leite", 2024, 2)];
   assert.deepEqual(indicadoresMaisRecentes(linhas), linhas);
+});
+
+test("o período cita os dois anos quando rebanho e lavoura são de anos diferentes", () => {
+  assert.equal(periodoDosAnos(2025, 2024), "2024 e 2025");
+  assert.equal(periodoDosAnos(2025, 2025), "2025");
 });

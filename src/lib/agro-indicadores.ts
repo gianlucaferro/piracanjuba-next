@@ -14,3 +14,8 @@ export function indicadoresMaisRecentes<T extends { categoria: string; chave: st
   }
   return [...porChave.values()];
 }
+
+/** Rebanho (PPM) e lavoura (PAM) são pesquisas distintas e podem estar em anos diferentes. */
+export function periodoDosAnos(...anos: number[]): string {
+  return [...new Set(anos)].sort((a, b) => a - b).join(" e ");
+}
