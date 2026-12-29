@@ -16,6 +16,7 @@ import {
   fetchAgroIndicadores, type AgroIndicador,
   extractHistoricoBovino, extractHistoricoLeite, extractComparativo, extractTrimestral,
 } from "@/data/agroApi";
+import { indicadoresMaisRecentes } from "@/lib/agro-indicadores";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Cell, LineChart, Line, Area, AreaChart,
@@ -94,11 +95,12 @@ export default function Agro({
   ano: anoProp,
   mesAtual,
 }: AgroProps) {
-  const { data: indicadores = [], isLoading } = useQuery({
+  const { data: linhas, isLoading } = useQuery({
     queryKey: ["agro-indicadores-page"],
     queryFn: fetchAgroIndicadores,
     staleTime: 10 * 60 * 1000,
   });
+  const indicadores = useMemo(() => indicadoresMaisRecentes(linhas ?? []), [linhas]);
 
   const agro = useMemo(() => {
     const m = new Map<string, AgroIndicador>();
