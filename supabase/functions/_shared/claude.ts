@@ -2,7 +2,7 @@
 // decisão do operador (Claude Sonnet 5.6 desde 2026-12-22, antes o 5.5). Qualquer falha devolve null, e quem chamou segue
 // pela reserva que já existia (OpenRouter, depois Gemini). Apagar o segredo
 // ANTHROPIC_API_KEY_VIAGGI devolve tudo à reserva, sem novo deploy.
-import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
+import Anthropic from "npm:@anthropic-ai/sdk@1.25.0";
 import { bytesUtf8, reservarGasto } from "./orcamento-ia.ts";
 
 export const CLAUDE_MODEL = "claude-sonnet-5-6";

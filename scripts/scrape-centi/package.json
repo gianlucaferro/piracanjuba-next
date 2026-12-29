@@ -9,11 +9,11 @@
     "poc:map": "tsx poc-map-endpoints.ts"
   },
   "dependencies": {
-    "playwright": "^1.65.1"
+    "playwright": "^1.66.1"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
   }
 }
