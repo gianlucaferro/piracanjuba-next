@@ -121,6 +121,8 @@
  {"categoria":"lavoura","chave":"tomate_area","valor":825,"valor_texto":"825 ha","unidade":"Hectares","ano_referencia":2025},
  {"categoria":"lavoura","chave":"tomate_valor","valor":28735,"valor_texto":"R$ 29 mi","unidade":"Mil Reais","ano_referencia":2024},
  {"categoria":"lavoura","chave":"tomate_valor","valor":33000,"valor_texto":"R$ 33 mi","unidade":"Mil Reais","ano_referencia":2025},
+ {"categoria":"lavoura","chave":"total_area","valor":117177,"valor_texto":"117.177 ha","unidade":"Hectares","ano_referencia":2025},
+ {"categoria":"lavoura","chave":"total_valor","valor":924968,"valor_texto":"R$ 925 mi","unidade":"Mil Reais","ano_referencia":2025},
  {"categoria":"leite_trimestral_go","chave":"leite_go_202304","valor":603401,"valor_texto":"603 mil litros","unidade":"Mil litros","ano_referencia":2023},
  {"categoria":"leite_trimestral_go","chave":"leite_go_202401","valor":558408,"valor_texto":"558 mil litros","unidade":"Mil litros","ano_referencia":2024},
  {"categoria":"leite_trimestral_go","chave":"leite_go_202402","valor":510655,"valor_texto":"511 mil litros","unidade":"Mil litros","ano_referencia":2024},

@@ -21,6 +21,7 @@ const REBANHO_IDS: Record<string, string> = {
 };
 
 const LAVOURA_IDS: Record<string, string> = {
+  total: "0", // todas as lavouras do município, não só as listadas abaixo
   soja: "40124",
   tomate: "40126",
   milho: "40122",

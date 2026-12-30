@@ -557,7 +557,7 @@ const DOMAINS: DomainBlock[] = [
   },
   {
     source: {"title": "Agropecuária", "url": "https://piracanjuba.ai/agro", "period": null, "coverage": "Até 60 indicadores, no ano mais recente de cada um."},
-    keys: ["agro", "agricultura", "pecuaria", "rebanho", "bovin", "vacas", "ordenha", "plantac", "soja", "milho", "leite", "gado", "producao rural", "lavoura", "safra"],
+    keys: ["agro", "agricultura", "pecuaria", "rebanho", "bovin", "vacas", "ordenha", "producao de ovos", "quantos ovos", "producao de mel", "apicultura", "plantac", "soja", "milho", "leite", "gado", "producao rural", "lavoura", "safra"],
     run: async (sb) => {
       const { data } = await sb.from("agro_indicadores").select("categoria, chave, valor_texto, ano_referencia").not("categoria", "like", "historico%").order("ano_referencia", { ascending: false }).limit(300);
       return fmtList("Agropecuária (IBGE)", buildAgroContextRows(data || [], 60));

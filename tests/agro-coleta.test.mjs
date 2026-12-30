@@ -7,7 +7,7 @@ import vm from "node:vm";
 import { MUNICIPIOS_COMPARATIVO_AGRO, PIRACANJUBA_IBGE } from "../supabase/functions/_shared/municipio.ts";
 
 const caminho = nome => fileURLToPath(new URL(`../${nome}`, import.meta.url));
-// Respostas da API do SIDRA (tabelas 74, 94 e 1086) lidas em 2026-12-29, só com os campos usados.
+// Respostas da API do SIDRA (tabelas 74, 94, 1086 e 5457) lidas em 2026-12-29, só com os campos usados.
 const SIDRA = JSON.parse(readFileSync(caminho("tests/fixtures/sidra-agro.json"), "utf8"));
 
 /** Imita o SIDRA: responde só o que a URL pede, com a linha de cabeçalho na frente. */
@@ -15,10 +15,11 @@ function sidra(url) {
   const partes = decodeURIComponent(new URL(url).pathname).split("/").slice(2);
   const pedido = Object.fromEntries(Array.from({ length: partes.length / 2 }, (_, i) => [partes[2 * i], partes[2 * i + 1]]));
   const lista = nome => pedido[nome]?.split(",");
+  const classe = Object.keys(pedido).find(nome => /^c\d/.test(nome));
   const linhas = (SIDRA[pedido.t] ?? []).filter(l =>
     (lista("n6") ?? lista("n3")).includes(l.D1C) && lista("v").includes(l.D2C) &&
     // Sem classificação no pedido, a tabela 74 devolve só o total (0).
-    (pedido.t !== "74" || (lista("c80") ?? ["0"]).includes(l.D4C)));
+    (classe ? lista(classe).includes(l.D4C) : pedido.t !== "74" || l.D4C === "0"));
   const periodos = [...new Set(linhas.map(l => l.D3C))].sort().slice(-Number(pedido.p.replace("last ", "")));
   return [{ V: "Valor" }, ...linhas.filter(l => periodos.includes(l.D3C))];
 }
@@ -50,6 +51,14 @@ test("leite, ovos e mel vêm da tabela oficial do IBGE, com a unidade certa", ()
   assert.deepEqual(achar("producao_animal", "ovos"), [212, "212 mil dz", "Mil dúzias", 2025]);
   assert.deepEqual(achar("producao_animal", "ovos_valor"), [1799, "R$ 2 mi", "Mil Reais", 2025]);
   assert.deepEqual(achar("producao_animal", "mel"), [3500, "3,5 ton", "Quilogramas", 2025]);
+  assert.deepEqual(achar("producao_animal", "mel_valor"), [98, "R$ 98 mil", "Mil Reais", 2025]);
+});
+
+test("os totais em reais são os do IBGE: produção animal, que já traz o leite, e todas as lavouras", () => {
+  assert.deepEqual(achar("pecuaria", "valor_producao_animal"), [210301, "R$ 210 mi", "Mil Reais", 2025]);
+  assert.deepEqual(achar("lavoura", "total_valor"), [924968, "R$ 925 mi", "Mil Reais", 2025]);
+  assert.deepEqual(achar("lavoura", "total_area"), [117177, "117.177 ha", "Hectares", 2025]);
+  assert.equal(achar("lavoura", "total"), undefined);
 });
 
 test("a coleta não grava mais estimativa de leite", () => {

@@ -85,10 +85,12 @@ async function load(slug, client) {
 test("pergunta sobre vacas ou bovinos aciona os dados do agro no chatbot", async () => {
   const { domains } = await load("chatbot", clientFor([]));
   const dominio = domains.find(domain => domain.source.url === "https://piracanjuba.ai/agro");
-  for (const pergunta of ["quantas vacas ordenhadas ha em piracanjuba?", "quantos bovinos ha em piracanjuba?"]) {
+  for (const pergunta of ["quantas vacas ordenhadas ha em piracanjuba?", "quantos bovinos ha em piracanjuba?", "qual a producao de ovos?", "qual a producao de mel?"]) {
     assert.ok(dominio.keys.some(chave => pergunta.includes(chave)), pergunta);
   }
-  assert.ok(!dominio.keys.some(chave => "vacancia de cargos na prefeitura".includes(chave)));
+  for (const outra of ["vacancia de cargos na prefeitura", "novos vereadores", "projeto de melhoria de ruas"]) {
+    assert.ok(!dominio.keys.some(chave => outra.includes(chave)), outra);
+  }
   // Piracanjuba e as nove cidades da divisa, no rebanho e nas vacas: nenhuma cortada pelo limite.
   const contexto = await dominio.run(clientFor([]));
   assert.equal(contexto.match(/\[comparativo_/g).length, 20);

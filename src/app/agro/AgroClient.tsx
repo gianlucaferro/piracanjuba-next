@@ -166,16 +166,16 @@ export default function Agro({
   })).filter(r => r.valor > 0).sort((a, b) => b.valor - a.valor);
 
   // Produção animal
-  const leite = get("producao_animal", "leite") || get("producao_animal", "leite_estimado");
+  const leite = get("producao_animal", "leite");
   const leiteValor = get("producao_animal", "leite_valor");
   const ovos = get("producao_animal", "ovos");
   const ovosValor = get("producao_animal", "ovos_valor");
   const mel = get("producao_animal", "mel");
   const vacasOrdenhadas = get("producao_animal", "vacas_ordenhadas");
-  const isLeiteEstimado = !get("producao_animal", "leite") && !!get("producao_animal", "leite_estimado");
   const valorProdAnimal = get("pecuaria", "valor_producao_animal");
 
-  const valorTotalLavouras = lavourasProducao.reduce((sum, l) => sum + l.valor, 0);
+  const valorTotalLavouras = get("lavoura", "total_valor")?.valor || lavourasProducao.reduce((sum, l) => sum + l.valor, 0);
+  const areaTotalLavouras = get("lavoura", "total_area")?.valor || lavourasProducao.reduce((sum, l) => sum + l.area, 0);
 
   return (
     <Layout>
@@ -258,14 +258,14 @@ export default function Agro({
               // O valor da produção animal do IBGE já inclui o leite.
               const pibAgro = valorPecuaria + valorLavouras;
               const bovinos = get("pecuaria", "bovino")?.valor || 0;
-              const sojaVal = get("lavoura", "soja")?.valor || 0;
+              const sojaVal = get("lavoura", "soja_valor")?.valor || 0;
 
               // Posição no ranking regional de bovinos
               const posicaoBovino = compBovino.length > 0
                 ? compBovino.findIndex(c => c.nome === "Piracanjuba") + 1
                 : 0;
 
-              const shareText = `Panorama Agro de Piracanjuba (${periodo}):\n\n🐄 ${formatNum(bovinos)} cabeças de gado${posicaoBovino > 0 ? ` (${posicaoBovino}º entre vizinhos)` : ""}\n🥛 ${leite?.valor_texto || "—"} de leite\n🌱 Soja: R$ ${sojaVal > 0 ? (sojaVal / 1000).toFixed(0) + " mi" : "—"}\n💰 Valor total agro: R$ ${pibAgro > 0 ? (pibAgro / 1000).toFixed(0) + " milhões" : "—"}\n\nDados IBGE ${periodo}.`;
+              const shareText = `Panorama Agro de Piracanjuba (${periodo}):\n\n🐄 ${formatNum(bovinos)} cabeças de gado${posicaoBovino > 0 ? ` (${posicaoBovino}º entre vizinhos)` : ""}${leite?.valor_texto ? `\n🥛 ${leite.valor_texto} de leite` : ""}\n🌱 Soja: R$ ${sojaVal > 0 ? (sojaVal / 1000).toFixed(0) + " mi" : "—"}\n💰 Valor total agro: R$ ${pibAgro > 0 ? (pibAgro / 1000).toFixed(0) + " milhões" : "—"}\n\nDados IBGE ${periodo}.`;
 
               return pibAgro > 0 ? (
                 <section>
@@ -323,7 +323,7 @@ export default function Agro({
                         <div className="rounded-lg bg-background p-2.5 text-center">
                           <Leaf className="w-4 h-4 mx-auto mb-1 text-green-500" />
                           <p className="text-lg font-bold text-foreground">
-                            {lavourasProducao.reduce((s, l) => s + l.area, 0).toLocaleString("pt-BR")}
+                            {areaTotalLavouras.toLocaleString("pt-BR")}
                           </p>
                           <p className="text-xs text-muted-foreground">hectares plantados</p>
                         </div>
@@ -562,9 +562,9 @@ export default function Agro({
 
             {leiteTrimestral.length > 0 && (
               <section>
-                <SectionHeader title="Leite Industrializado — Goiás (Trimestral)" icon={Milk} description="Pesquisa Trimestral do Leite — dados estaduais mais recentes" />
+                <SectionHeader title="Leite adquirido pela indústria: Goiás, por trimestre" icon={Milk} description="Pesquisa Trimestral do Leite — dados estaduais mais recentes" />
                 <div className="stat-card">
-                  <h3 className="text-sm font-semibold text-foreground mb-3">Leite industrializado por trimestre — Goiás (milhões de litros)</h3>
+                  <h3 className="text-sm font-semibold text-foreground mb-3">Leite cru adquirido pela indústria por trimestre: Goiás (milhões de litros)</h3>
                   <ResponsiveContainer width="100%" height={260}>
                     <BarChart data={leiteTrimestral} margin={{ left: 0, right: 10, top: 5, bottom: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
@@ -589,10 +589,9 @@ export default function Agro({
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 {leite && (
                   <div className="stat-card border-l-4 border-l-sky-500">
-                    <span className="text-sm text-muted-foreground">Produção de leite {isLeiteEstimado ? "(estimativa)" : ""}</span>
+                    <span className="text-sm text-muted-foreground">Produção de leite</span>
                     <p className="text-2xl font-bold text-foreground mt-1">{leite.valor_texto}</p>
                     <p className="text-xs text-muted-foreground">{leite.ano_referencia}</p>
-                    {isLeiteEstimado && <p className="text-xs text-amber-600 mt-1">Estimativa baseada em vacas ordenhadas × produtividade média GO</p>}
                   </div>
                 )}
                 {leiteValor && (
@@ -729,7 +728,7 @@ export default function Agro({
                   <p className="text-lg font-bold text-green-700 dark:text-green-400 mt-1">
                     R$ {(valorTotalLavouras / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} milhões
                   </p>
-                  <p className="text-xs text-muted-foreground">Soma do valor bruto de todas as culturas listadas</p>
+                  <p className="text-xs text-muted-foreground">Valor bruto da produção das lavouras do município, segundo a PAM/IBGE</p>
                 </div>
               )}
             </section>
