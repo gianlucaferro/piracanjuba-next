@@ -78,6 +78,15 @@ async function load(slug, client) {
   return { domains: sandbox.__domains, handler: sandbox.handler, prompts };
 }
 
+test("pergunta sobre vacas ou bovinos aciona os dados do agro no chatbot", async () => {
+  const { domains } = await load("chatbot", clientFor([]));
+  const agro = domains.find(domain => domain.source.url === "https://piracanjuba.ai/agro");
+  for (const pergunta of ["quantas vacas ordenhadas ha em piracanjuba?", "quantos bovinos ha em piracanjuba?"]) {
+    assert.ok(agro.keys.some(chave => pergunta.includes(chave)), pergunta);
+  }
+  assert.ok(!agro.keys.some(chave => "vacancia de cargos na prefeitura".includes(chave)));
+});
+
 test("chatbot conta e lista apenas obras oficiais, distinguindo total e amostra", async () => {
   const client = clientFor([...legacy, ...official]);
   const loaded = await load("chatbot", client);

@@ -69,9 +69,9 @@ const MUNICIPIOS_GO: Record<string, string> = JSON.parse(ler("tests/fixtures/mun
 
 function paresCodigoNome(fonte: string): [string, string][] {
   const pares: [string, string][] = [];
-  for (const [, codigo, nome] of fonte.matchAll(/["'](52\d{5})["']\s*:\s*["']([^"']+)["']/g)) pares.push([codigo, nome]);
+  for (const [, codigo, nome] of fonte.matchAll(/(?<!\d)["']?(52\d{5})["']?\s*:\s*["']([^"']+)["']/g)) pares.push([codigo, nome]);
   for (const [objeto] of fonte.matchAll(/\{[^{}]*\}/g)) {
-    const codigo = objeto.match(/\bibge:\s*["']?(52\d{5})/)?.[1];
+    const codigo = objeto.match(/\b(?:ibge|codigoIbge):\s*["']?(52\d{5})/)?.[1];
     const nome = objeto.match(/\bnome:\s*["']([^"']+)["']/)?.[1];
     if (codigo && nome) pares.push([codigo, nome]);
   }
@@ -94,6 +94,7 @@ test("todo código IBGE de Goiás ao lado de um nome é daquele município", () 
   // Se um destes sumir, o formato da lista mudou e a varredura deixou de enxergá-la.
   for (const esperado of [
     "src/app/comparador/page.tsx",
+    "src/data/llms.ts",
     "src/lib/agro-comparativo.ts",
     "src/lib/data/economia.ts",
     "supabase/functions/_shared/municipio.ts",

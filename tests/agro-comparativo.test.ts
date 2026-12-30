@@ -36,13 +36,25 @@ test("linha de município fora da lista não entra no gráfico", () => {
   assert.ok(!nomes.includes("5208004"));
 });
 
-test("Piracanjuba sozinha não é comparativo", () => {
-  assert.deepEqual(extractComparativo(VACAS_2025.slice(0, 1), "comparativo_leite"), []);
+test("sem todos os municípios não há comparativo: a posição de Piracanjuba sairia errada", () => {
+  const semOrizona = VACAS_2025.slice(0, -1);
+  assert.deepEqual(extractComparativo(semOrizona, "comparativo_leite"), []);
+  assert.deepEqual(extractComparativo([...semOrizona, linha("comparativo_leite", "viz_leite_5215306", null)], "comparativo_leite"), []);
+  assert.deepEqual(extractComparativo([...semOrizona, semOrizona[0]], "comparativo_leite"), []);
+});
+
+test("o rebanho bovino usa o prefixo viz_ e não se mistura com o leite", () => {
+  const bovinos = VACAS_2025.map(v => linha("comparativo_bovino", v.chave.replace("viz_leite_", "viz_"), v.valor! * 5));
+  const comparativo = extractComparativo([...VACAS_2025, ...bovinos], "comparativo_bovino");
+  assert.equal(comparativo.length, 7);
+  assert.deepEqual(comparativo[0], { nome: "Orizona", valor: 200000 });
 });
 
 test("portal e coleta usam a mesma lista de municípios", () => {
   const daColeta = (municipio as Record<string, unknown>).MUNICIPIOS_COMPARATIVO_AGRO;
   assert.deepEqual(daColeta, MUNICIPIOS_COMPARATIVO);
   const sync = readFileSync(new URL("../supabase/functions/sync-agro/index.ts", import.meta.url), "utf8");
-  assert.match(sync, /import \{[^}]*\bMUNICIPIOS_COMPARATIVO_AGRO\b[^}]*\} from "\.\.\/_shared\/municipio\.ts";/);
+  assert.match(sync, /const vizinhosIds = Object\.keys\(MUNICIPIOS_COMPARATIVO_AGRO\)\.join\(","\);/);
+  assert.match(sync, /const MUNICIPIO = PIRACANJUBA_IBGE;/);
+  assert.doesNotMatch(sync, /\b52\d{5}\b/, "sync-agro não deve ter código IBGE literal");
 });

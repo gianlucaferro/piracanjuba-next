@@ -47,8 +47,10 @@ Deno.test("o limite corta primeiro o que não é de Piracanjuba", () => {
 
 Deno.test("comparativo com município fora da lista não chega à IA; categoria nova vai para o fim", () => {
   const formosa = linha("comparativo_bovino", "viz_5208004", "Goiatuba: 265 mil", 2025);
+  const itaucu = linha("comparativo_leite", "viz_leite_5211404", "Joviânia: 4 mil vacas", 2025);
   const nova = linha("piscicultura", "tilapia", "10 ton", 2025);
-  const linhas = buildAgroContextRows([nova, formosa, ...LINHAS], 50);
+  const linhas = buildAgroContextRows([nova, formosa, itaucu, ...LINHAS], 50);
   assertEquals(linhas.some((l) => l.includes("Goiatuba")), false, "linha de Formosa");
+  assertEquals(linhas.some((l) => l.includes("Joviânia")), false, "linha de Itauçu");
   assertEquals(linhas.at(-1), "- [piscicultura] tilapia: 10 ton (2025)");
 });

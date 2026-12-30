@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { MUNICIPIOS_COMPARATIVO_AGRO } from "../_shared/municipio.ts";
+import { MUNICIPIOS_COMPARATIVO_AGRO, PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
 import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
@@ -8,7 +8,7 @@ const corsHeaders = {
 };
 
 const SIDRA_BASE = "https://apisidra.ibge.gov.br/values";
-const MUNICIPIO = "5217104"; // Piracanjuba
+const MUNICIPIO = PIRACANJUBA_IBGE;
 
 const REBANHO_IDS: Record<string, string> = {
   bovino: "2670",
