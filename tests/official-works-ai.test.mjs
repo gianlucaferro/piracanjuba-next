@@ -7,6 +7,7 @@ import vm from "node:vm";
 import { test } from "node:test";
 import { safeSourceUrl } from "../supabase/functions/_shared/chatbot-sources.ts";
 import { readAdminActionBody, AdminBodyTooLargeError } from "../supabase/functions/_shared/admin-session-auth.ts";
+import { buildAgroContextRows } from "../supabase/functions/_shared/agro-context.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const official = Array.from({ length: 20 }, (_, id) => ({
@@ -63,6 +64,7 @@ async function load(slug, client) {
     aiGuard: async () => ({ allowed: true }),
     Deno: { env: { get: () => "fixture-sem-segredo" }, serve: callback => { sandbox.handler = callback; } },
     createClient: () => client,
+    buildAgroContextRows,
     buildBenefitContextRows: () => [],
     safeSourceUrl,
     exigirRotina: () => null,
