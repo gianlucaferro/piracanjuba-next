@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { MUNICIPIOS_COMPARATIVO_AGRO } from "../_shared/municipio.ts";
 import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
@@ -8,17 +9,6 @@ const corsHeaders = {
 
 const SIDRA_BASE = "https://apisidra.ibge.gov.br/values";
 const MUNICIPIO = "5217104"; // Piracanjuba
-
-// Municípios vizinhos para comparativo
-const VIZINHOS: Record<string, string> = {
-  "5217104": "Piracanjuba",
-  "5208004": "Goiatuba",
-  "5211404": "Joviânia",
-  "5204003": "Bom Jesus de Goiás",
-  "5213707": "Morrinhos",
-  "5206206": "Cromínia",
-  "5214507": "Orizona",
-};
 
 const REBANHO_IDS: Record<string, string> = {
   bovino: "2670",
@@ -181,7 +171,7 @@ Deno.serve(async (req) => {
     }
 
     // 3. COMPARATIVO com vizinhos - rebanho bovino último ano
-    const vizinhosIds = Object.keys(VIZINHOS).join(",");
+    const vizinhosIds = Object.keys(MUNICIPIOS_COMPARATIVO_AGRO).join(",");
     try {
       const compUrl = `${SIDRA_BASE}/t/3939/n6/${vizinhosIds}/v/105/p/last%201/c79/2670`;
       const resp = await fetch(compUrl);
@@ -194,7 +184,7 @@ Deno.serve(async (req) => {
           const ano = extractAno(row);
           const codMun = extractMunicipio(row);
           if (valor === null || !codMun) continue;
-          const nomeMun = VIZINHOS[codMun] || codMun;
+          const nomeMun = MUNICIPIOS_COMPARATIVO_AGRO[codMun] || codMun;
           results.push({
             categoria: "comparativo_bovino",
             chave: `viz_${codMun}`,
@@ -223,7 +213,7 @@ Deno.serve(async (req) => {
           const ano = extractAno(row);
           const codMun = extractMunicipio(row);
           if (valor === null || !codMun) continue;
-          const nomeMun = VIZINHOS[codMun] || codMun;
+          const nomeMun = MUNICIPIOS_COMPARATIVO_AGRO[codMun] || codMun;
           results.push({
             categoria: "comparativo_leite",
             chave: `viz_leite_${codMun}`,

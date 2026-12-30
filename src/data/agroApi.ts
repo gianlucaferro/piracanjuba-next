@@ -38,7 +38,7 @@ export function extractHistoricoLeite(indicadores: AgroIndicador[]): HistoricoSe
     .sort((a, b) => a.ano - b.ano);
 }
 
-export type ComparativoMunicipio = { nome: string; valor: number };
+export { extractComparativo, type ComparativoMunicipio } from "@/lib/agro-comparativo";
 
 export type DadoTrimestral = { trimestre: string; valor: number; ano: number };
 
@@ -52,24 +52,4 @@ export function extractTrimestral(indicadores: AgroIndicador[], categoria: strin
       return { trimestre: `${tri}ºT/${ano}`, valor: i.valor!, ano };
     })
     .sort((a, b) => a.trimestre.localeCompare(b.trimestre));
-}
-
-const VIZINHOS_NOMES: Record<string, string> = {
-  "5217104": "Piracanjuba",
-  "5208004": "Goiatuba",
-  "5211404": "Joviânia",
-  "5204003": "Bom Jesus de Goiás",
-  "5213707": "Morrinhos",
-  "5206206": "Cromínia",
-  "5214507": "Orizona",
-};
-
-export function extractComparativo(indicadores: AgroIndicador[], categoriaPrefix: string): ComparativoMunicipio[] {
-  return indicadores
-    .filter(i => i.categoria === categoriaPrefix && i.valor !== null)
-    .map(i => {
-      const codMun = i.chave.replace("viz_", "").replace("leite_", "");
-      return { nome: VIZINHOS_NOMES[codMun] || codMun, valor: i.valor! };
-    })
-    .sort((a, b) => b.valor - a.valor);
 }

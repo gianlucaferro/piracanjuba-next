@@ -1,0 +1,25 @@
+export type ComparativoMunicipio = { nome: string; valor: number };
+
+/** Mesma lista da coleta (MUNICIPIOS_COMPARATIVO_AGRO em supabase/functions/_shared/municipio.ts). */
+export const MUNICIPIOS_COMPARATIVO: Record<string, string> = {
+  "5217104": "Piracanjuba",
+  "5209101": "Goiatuba",
+  "5212105": "Joviânia",
+  "5203500": "Bom Jesus de Goiás",
+  "5213806": "Morrinhos",
+  "5206503": "Cromínia",
+  "5215306": "Orizona",
+};
+
+/** Só entram municípios da lista; sem outro além de Piracanjuba, não há o que comparar. */
+export function extractComparativo(
+  indicadores: { categoria: string; chave: string; valor: number | null }[],
+  categoria: string,
+): ComparativoMunicipio[] {
+  const municipios = indicadores.flatMap(i => {
+    const nome = MUNICIPIOS_COMPARATIVO[i.chave.replace(/^viz_(leite_)?/, "")];
+    return i.categoria === categoria && i.valor !== null && nome ? [{ nome, valor: i.valor }] : [];
+  });
+  if (!municipios.some(m => m.nome !== "Piracanjuba")) return [];
+  return municipios.sort((a, b) => b.valor - a.valor);
+}
