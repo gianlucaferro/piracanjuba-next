@@ -85,15 +85,16 @@ async function load(slug, client) {
 test("pergunta sobre vacas ou bovinos aciona os dados do agro no chatbot", async () => {
   const { domains } = await load("chatbot", clientFor([]));
   const dominio = domains.find(domain => domain.source.url === "https://piracanjuba.ai/agro");
-  for (const pergunta of ["quantas vacas ordenhadas ha em piracanjuba?", "quantos bovinos ha em piracanjuba?", "qual a producao de ovos?", "qual a producao de mel?"]) {
+  for (const pergunta of ["quantas vacas ordenhadas ha em piracanjuba?", "quantos bovinos ha em piracanjuba?", "qual a producao de ovos?", "qual a producao de mel?", "quanto mel piracanjuba produziu?", "quantas duzias de ovos foram produzidas?"]) {
     assert.ok(dominio.keys.some(chave => pergunta.includes(chave)), pergunta);
   }
   for (const outra of ["vacancia de cargos na prefeitura", "novos vereadores", "projeto de melhoria de ruas"]) {
     assert.ok(!dominio.keys.some(chave => outra.includes(chave)), outra);
   }
-  // Piracanjuba e as nove cidades da divisa, no rebanho e nas vacas: nenhuma cortada pelo limite.
+  // Nenhum indicador cortado pelo limite: Piracanjuba, as nove cidades da divisa e os trimestres de Goiás.
   const contexto = await dominio.run(clientFor([]));
   assert.equal(contexto.match(/\[comparativo_/g).length, 20);
+  assert.equal(contexto.match(/\[(abate|leite)_trimestral_go\]/g)?.length, 24);
   assert.match(contexto, /\[producao_animal\] leite: 82,3 mi litros \(2025\)/);
 });
 
@@ -149,6 +150,7 @@ test("ai-search recebe somente obras oficiais e total exato no contexto", async 
   assert.match(prompt, /20 registros; amostra de 10/);
   assert.match(prompt, /situação declarada: Concluída/);
   assert.doesNotMatch(prompt, /LEGADA/);
+  assert.equal(prompt.match(/\[(abate|leite)_trimestral_go\]/g)?.length, 24);
   assert.deepEqual(client.traces.find(trace => trace.table === "obras").operations, ["like", "limit"]);
 });
 

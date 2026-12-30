@@ -77,3 +77,9 @@ test("o histórico do leite é o oficial e cobre desde 2015, para não sobrar an
 test("leite trimestral de Goiás está em milhões de litros", () => {
   assert.deepEqual(achar("leite_trimestral_go", "leite_go_202601"), [547359, "547,4 mi litros", "Mil litros", 2026]);
 });
+
+test("o comparativo leva o número exato: arredondado, Hidrolândia e Santa Cruz empatariam em 9 mil vacas", () => {
+  assert.equal(achar("comparativo_leite", "viz_leite_5209705")[1], "Hidrolândia: 8.600 vacas");
+  assert.equal(achar("comparativo_leite", "viz_leite_5219209")[1], "Santa Cruz de Goiás: 9.350 vacas");
+  assert.equal(achar("comparativo_bovino", "viz_5219209")[1], "Santa Cruz de Goiás: 73.000 cabeças");
+});

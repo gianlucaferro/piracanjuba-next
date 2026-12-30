@@ -210,7 +210,7 @@ ${remuneracaoVereadores?.length ? remuneracaoVereadores.map(r => `- Vereador ID 
 ${secretarias?.map(s => `- ${s.nome}: Secretário(a) ${s.secretario_nome || "N/D"}${s.subsidio ? ` — Subsídio: R$ ${s.subsidio.toLocaleString("pt-BR")}` : ""}${s.telefone ? ` — Tel: ${s.telefone}` : ""}${s.email ? ` — Email: ${s.email}` : ""}`).join("\n") || "Sem dados"}
 
 ### Agropecuária (IBGE):
-${buildAgroContextRows(agro || [], 50).join("\n") || "Sem dados"}
+${buildAgroContextRows(agro || [], 100).join("\n") || "Sem dados"}
 
 ### Educação:
 ${educIndicadores?.map(e => `- [${e.categoria}] ${e.chave}: ${e.valor_texto} (${e.ano_referencia})`).join("\n") || "Sem dados"}
