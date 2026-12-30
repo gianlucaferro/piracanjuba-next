@@ -23,7 +23,7 @@ jobs:
           cache: npm
       - uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.9.6
+          deno-version: v2.9.10
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
