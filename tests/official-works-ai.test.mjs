@@ -7,6 +7,7 @@ import vm from "node:vm";
 import { test } from "node:test";
 import { safeSourceUrl } from "../supabase/functions/_shared/chatbot-sources.ts";
 import { readAdminActionBody, AdminBodyTooLargeError } from "../supabase/functions/_shared/admin-session-auth.ts";
+import { buildAgroContextRows } from "../supabase/functions/_shared/agro-context.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const official = Array.from({ length: 20 }, (_, id) => ({
@@ -18,6 +19,10 @@ const legacy = Array.from({ length: 48 }, (_, id) => ({
   nome: `Obra inferida LEGADA ${id}`, origem_chave: null, status: "Em andamento",
 }));
 
+// A tabela real tem linhas "historico%", que a consulta exclui antes de chegar aqui.
+const agro = JSON.parse(await readFile(new URL("fixtures/agro-indicadores.json", import.meta.url), "utf8"))
+  .filter(linha => !linha.categoria.startsWith("historico"));
+
 function clientFor(works, unavailable = false) {
   const traces = [];
   return {
@@ -25,7 +30,7 @@ function clientFor(works, unavailable = false) {
     from(table) {
       const trace = { table, operations: [] };
       traces.push(trace);
-      let rows = table === "obras" ? works : [];
+      let rows = table === "obras" ? works : table === "agro_indicadores" ? agro : [];
       let countRequested = false, head = false, max = Infinity;
       const builder = {
         select(_columns, options = {}) { countRequested = options.count === "exact"; head = !!options.head; return this; },
@@ -63,6 +68,7 @@ async function load(slug, client) {
     aiGuard: async () => ({ allowed: true }),
     Deno: { env: { get: () => "fixture-sem-segredo" }, serve: callback => { sandbox.handler = callback; } },
     createClient: () => client,
+    buildAgroContextRows,
     buildBenefitContextRows: () => [],
     safeSourceUrl,
     exigirRotina: () => null,
@@ -75,6 +81,22 @@ async function load(slug, client) {
   vm.runInNewContext(compiled, sandbox, { filename: file });
   return { domains: sandbox.__domains, handler: sandbox.handler, prompts };
 }
+
+test("pergunta sobre vacas ou bovinos aciona os dados do agro no chatbot", async () => {
+  const { domains } = await load("chatbot", clientFor([]));
+  const dominio = domains.find(domain => domain.source.url === "https://piracanjuba.ai/agro");
+  for (const pergunta of ["quantas vacas ordenhadas ha em piracanjuba?", "quantos bovinos ha em piracanjuba?", "qual a producao de ovos?", "qual a producao de mel?", "quanto mel piracanjuba produziu?", "quantas duzias de ovos foram produzidas?"]) {
+    assert.ok(dominio.keys.some(chave => pergunta.includes(chave)), pergunta);
+  }
+  for (const outra of ["vacancia de cargos na prefeitura", "novos vereadores", "projeto de melhoria de ruas"]) {
+    assert.ok(!dominio.keys.some(chave => outra.includes(chave)), outra);
+  }
+  // Nenhum indicador cortado pelo limite: Piracanjuba, as nove cidades da divisa e os trimestres de Goiás.
+  const contexto = await dominio.run(clientFor([]));
+  assert.equal(contexto.match(/\[comparativo_/g).length, 20);
+  assert.equal(contexto.match(/\[(abate|leite)_trimestral_go\]/g)?.length, 24);
+  assert.match(contexto, /\[producao_animal\] leite: 82,3 mi litros \(2025\)/);
+});
 
 test("chatbot conta e lista apenas obras oficiais, distinguindo total e amostra", async () => {
   const client = clientFor([...legacy, ...official]);
@@ -128,6 +150,7 @@ test("ai-search recebe somente obras oficiais e total exato no contexto", async 
   assert.match(prompt, /20 registros; amostra de 10/);
   assert.match(prompt, /situação declarada: Concluída/);
   assert.doesNotMatch(prompt, /LEGADA/);
+  assert.equal(prompt.match(/\[(abate|leite)_trimestral_go\]/g)?.length, 24);
   assert.deepEqual(client.traces.find(trace => trace.table === "obras").operations, ["like", "limit"]);
 });
 

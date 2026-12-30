@@ -57,7 +57,7 @@ const areas = [
 const cidades = [
   {
     cidade: "Piracanjuba",
-    texto: "Em 2025 o município somou 168 mil cabeças de gado, 80 milhões de litros de leite e 381,8 mil toneladas de soja, segundo o IBGE. Por isso as dúvidas mais comuns vêm do campo: Funrural, ITR, ICMS na venda da produção e a escolha entre produzir como pessoa física ou por empresa. No comércio, Simples Nacional e cobranças municipais.",
+    texto: "Em 2025 o município somou 168 mil cabeças de gado, 82,3 milhões de litros de leite e 381,8 mil toneladas de soja, segundo o IBGE. Por isso as dúvidas mais comuns vêm do campo: Funrural, ITR, ICMS na venda da produção e a escolha entre produzir como pessoa física ou por empresa. No comércio, Simples Nacional e cobranças municipais.",
     link: { href: site + "/advogado-em-piracanjuba/", rotulo: "Direito Tributário em Piracanjuba no site do escritório" },
     interno: { href: "/agro", rotulo: "Painel da agropecuária de Piracanjuba" },
   },

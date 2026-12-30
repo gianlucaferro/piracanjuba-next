@@ -4,6 +4,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { webcrypto } from "node:crypto";
 import vm from "node:vm";
 import { test } from "node:test";
+import { buildAgroContextRows } from "../supabase/functions/_shared/agro-context.ts";
 
 const base = new URL("../supabase/functions/", import.meta.url);
 async function sandbox({ slug, client = {}, fetcher, env = {}, extra = {} } = {}) {
@@ -14,6 +15,7 @@ async function sandbox({ slug, client = {}, fetcher, env = {}, extra = {} } = {}
     TextEncoder, TextDecoder, Uint8Array, AbortSignal, ReadableStream, crypto: webcrypto,
     setTimeout: callback => { callback(); return 0; },
     corsHeaders: { "Access-Control-Allow-Origin": "*" },
+    buildAgroContextRows,
     buildBenefitContextRows: () => [],
     CLAUDE_MODEL: "claude-sonnet-5-6", hasClaude: () => true, claudeText: claudeInesperada, claudeChatStream: claudeInesperada,
     Deno: {

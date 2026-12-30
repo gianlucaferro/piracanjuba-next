@@ -89,7 +89,7 @@ export default function ContextoEstadualPanel() {
       {/* 2. Leite Piracanjuba vs Goiás */}
       <div className="stat-card">
         <SubHeader
-          title="Leite: Piracanjuba recua enquanto Goiás cresce (1990–2023)"
+          title="Leite: desde 2014, Piracanjuba caiu mais que Goiás"
           icon={Milk}
           description="Produção de leite de Piracanjuba (azul, eixo esquerdo) vs Goiás (verde, eixo direito), em milhões de litros."
         />
@@ -115,8 +115,8 @@ export default function ContextoEstadualPanel() {
         </ResponsiveContainer>
         <p className="text-sm text-foreground/80 mt-3 leading-relaxed">
           Piracanjuba subiu até o pico de <strong>154,8 milhões de litros em 2014</strong> e depois recuou para{" "}
-          <strong>83,5 milhões em 2023</strong>, enquanto Goiás mais que dobrou a produção desde 1990. O recuo local coincide
-          com o avanço da soja sobre as terras de pastagem.
+          <strong>83,5 milhões em 2023</strong>, queda de 46%. Goiás também recuou no período, 19%, mas ainda produz mais que
+          o dobro de 1990. O recuo local coincide com o avanço da soja sobre as terras de pastagem.
         </p>
         <p className="text-xs text-muted-foreground mt-1">Fonte: IBGE — Pesquisa da Pecuária Municipal (tabela 74).</p>
       </div>
