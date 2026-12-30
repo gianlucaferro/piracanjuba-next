@@ -35,11 +35,12 @@ test("gráficos trimestrais do agro seguem o tempo e destacam o ano mais novo", 
   await expect(page.getByText(/Dados de 2026 disponíveis!/)).toBeVisible();
 });
 
-test("comparativo do agro traz as sete cidades certas, uma vez cada", async ({ page }) => {
+test("comparativo do agro traz as nove cidades da divisa, uma vez cada", async ({ page }) => {
   await page.goto("/agro");
   const cidades = await rotulos(page, /^Vacas ordenhadas/, /^\s*[A-Z]/);
-  expect(cidades.slice(0, 3)).toEqual(["Orizona", "Piracanjuba", "Morrinhos"]);
-  expect(cidades).toHaveLength(7);
-  await expect(cartao(page, /^Vacas ordenhadas/).locator(".recharts-bar-rectangle")).toHaveCount(7);
-  await expect(cartao(page, /^Efetivo bovino — municípios/).locator(".recharts-bar-rectangle")).toHaveCount(7);
+  expect(cidades.slice(0, 3)).toEqual(["Piracanjuba", "Pontalina", "Morrinhos"]);
+  expect(cidades).toHaveLength(10);
+  await expect(cartao(page, /^Vacas ordenhadas/).locator(".recharts-bar-rectangle")).toHaveCount(10);
+  await expect(cartao(page, /^Efetivo bovino — municípios/).locator(".recharts-bar-rectangle")).toHaveCount(10);
+  await expect(page.getByText("Bela Vista de Goiás, Caldas Novas, Cristianópolis, Hidrolândia, Mairipotaba, Morrinhos, Pontalina, Professor Jamil e Santa Cruz de Goiás")).toBeVisible();
 });

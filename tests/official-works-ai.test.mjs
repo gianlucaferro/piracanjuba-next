@@ -19,6 +19,10 @@ const legacy = Array.from({ length: 48 }, (_, id) => ({
   nome: `Obra inferida LEGADA ${id}`, origem_chave: null, status: "Em andamento",
 }));
 
+// A tabela real tem linhas "historico%", que a consulta exclui antes de chegar aqui.
+const agro = JSON.parse(await readFile(new URL("fixtures/agro-indicadores.json", import.meta.url), "utf8"))
+  .filter(linha => !linha.categoria.startsWith("historico"));
+
 function clientFor(works, unavailable = false) {
   const traces = [];
   return {
@@ -26,7 +30,7 @@ function clientFor(works, unavailable = false) {
     from(table) {
       const trace = { table, operations: [] };
       traces.push(trace);
-      let rows = table === "obras" ? works : [];
+      let rows = table === "obras" ? works : table === "agro_indicadores" ? agro : [];
       let countRequested = false, head = false, max = Infinity;
       const builder = {
         select(_columns, options = {}) { countRequested = options.count === "exact"; head = !!options.head; return this; },
@@ -80,11 +84,15 @@ async function load(slug, client) {
 
 test("pergunta sobre vacas ou bovinos aciona os dados do agro no chatbot", async () => {
   const { domains } = await load("chatbot", clientFor([]));
-  const agro = domains.find(domain => domain.source.url === "https://piracanjuba.ai/agro");
+  const dominio = domains.find(domain => domain.source.url === "https://piracanjuba.ai/agro");
   for (const pergunta of ["quantas vacas ordenhadas ha em piracanjuba?", "quantos bovinos ha em piracanjuba?"]) {
-    assert.ok(agro.keys.some(chave => pergunta.includes(chave)), pergunta);
+    assert.ok(dominio.keys.some(chave => pergunta.includes(chave)), pergunta);
   }
-  assert.ok(!agro.keys.some(chave => "vacancia de cargos na prefeitura".includes(chave)));
+  assert.ok(!dominio.keys.some(chave => "vacancia de cargos na prefeitura".includes(chave)));
+  // Piracanjuba e as nove cidades da divisa, no rebanho e nas vacas: nenhuma cortada pelo limite.
+  const contexto = await dominio.run(clientFor([]));
+  assert.equal(contexto.match(/\[comparativo_/g).length, 20);
+  assert.match(contexto, /\[producao_animal\] leite: 82,3 mi litros \(2025\)/);
 });
 
 test("chatbot conta e lista apenas obras oficiais, distinguindo total e amostra", async () => {

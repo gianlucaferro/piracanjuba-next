@@ -7,16 +7,19 @@
 // prestação de contas, PNCP e INEP). tests/codigo-ibge.test.ts barra a volta do erro.
 export const PIRACANJUBA_IBGE = "5217104";
 
-// Municípios do comparativo do /agro (coleta sync-agro), conferidos na API de localidades do IBGE
-// em 2026-12-29. Até essa data seis dos sete códigos eram de outras cidades (o de "Goiatuba" era o
-// de Formosa) e o portal mostrava o rebanho delas. O portal tem a mesma lista em
+// Comparativo do /agro (coleta sync-agro): Piracanjuba e as nove cidades que fazem divisa, pela malha
+// municipal do IBGE (decisão do operador em 2026-12-29). Antes eram seis cidades da região, e os seis
+// códigos eram de outros municípios (o de "Goiatuba" era o de Formosa). O portal tem a mesma lista em
 // src/lib/agro-comparativo.ts; tests/agro-comparativo.test.ts exige que as duas sejam iguais.
 export const MUNICIPIOS_COMPARATIVO_AGRO: Record<string, string> = {
   "5217104": "Piracanjuba",
-  "5209101": "Goiatuba",
-  "5212105": "Joviânia",
-  "5203500": "Bom Jesus de Goiás",
+  "5203302": "Bela Vista de Goiás",
+  "5204508": "Caldas Novas",
+  "5206305": "Cristianópolis",
+  "5209705": "Hidrolândia",
+  "5212600": "Mairipotaba",
   "5213806": "Morrinhos",
-  "5206503": "Cromínia",
-  "5215306": "Orizona",
+  "5217708": "Pontalina",
+  "5218391": "Professor Jamil",
+  "5219209": "Santa Cruz de Goiás",
 };

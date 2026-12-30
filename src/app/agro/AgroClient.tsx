@@ -16,6 +16,7 @@ import {
   fetchAgroIndicadores, type AgroIndicador,
   extractHistoricoBovino, extractHistoricoLeite, extractComparativo, extractTrimestral,
 } from "@/data/agroApi";
+import { VIZINHOS_DE_PIRACANJUBA } from "@/lib/agro-comparativo";
 import { indicadoresMaisRecentes, periodoDosAnos } from "@/lib/agro-indicadores";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -740,7 +741,7 @@ export default function Agro({
                 <p>
                   Os dados desta página são obtidos automaticamente via API SIDRA do IBGE (Pesquisa Pecuária Municipal — PPM
                   e Produção Agrícola Municipal — PAM), referentes ao ano de <strong>{periodo}</strong>.
-                  Os comparativos regionais incluem municípios vizinhos: Goiatuba, Joviânia, Bom Jesus de Goiás, Morrinhos, Cromínia e Orizona.
+                  Os comparativos regionais são com os municípios que fazem divisa com Piracanjuba: {new Intl.ListFormat("pt-BR").format(VIZINHOS_DE_PIRACANJUBA)}.
                 </p>
                 <div className="flex flex-wrap gap-3 mt-2">
                   <a href="https://cidades.ibge.gov.br/brasil/go/piracanjuba/pesquisa/18/16459" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">

@@ -20,7 +20,7 @@ const MAPAS: MapaItem[] = [
     alt: "Mapa de localização de Piracanjuba e municípios limítrofes no Sul Goiano, com a sede municipal destacada.",
     titulo: "Onde fica Piracanjuba",
     legenda:
-      "No Sul Goiano, microrregião do Meia Ponte. Limita com Morrinhos, Goiatuba, Pontalina, Mairipotaba, Professor Jamil, Cristianópolis, Santa Cruz de Goiás, Bela Vista de Goiás, Hidrolândia e Caldas Novas.",
+      "No Sul Goiano, microrregião do Meia Ponte. Limita com Morrinhos, Pontalina, Mairipotaba, Professor Jamil, Cristianópolis, Santa Cruz de Goiás, Bela Vista de Goiás, Hidrolândia e Caldas Novas.",
     fonte: "Malha municipal digital do IBGE (2022).",
   },
   {
