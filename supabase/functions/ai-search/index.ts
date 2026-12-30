@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { buildAgroContextRows } from "../_shared/agro-context.ts";
 import { buildBenefitContextRows } from "../_shared/beneficios-context.ts";
 import { aiGuard, guardBlockedResponse } from "../_shared/ratelimit.ts";
 import { AdminBodyTooLargeError, readAdminActionBody } from "../_shared/admin-session-auth.ts";
@@ -64,7 +65,7 @@ Deno.serve(async (req) => {
       { data: remuneracaoVereadores },
     ] = await Promise.all([
       supabase.from("indicadores_municipais").select("chave, valor, valor_texto, ano_referencia").limit(50),
-      supabase.from("agro_indicadores").select("categoria, chave, valor_texto, ano_referencia").not("categoria", "like", "historico%").not("categoria", "like", "comparativo%").limit(50),
+      supabase.from("agro_indicadores").select("categoria, chave, valor_texto, ano_referencia").not("categoria", "like", "historico%").not("categoria", "like", "comparativo%").order("ano_referencia", { ascending: false }).limit(300),
       supabase.from("vereadores").select("nome, partido, telefone, email").limit(20),
       supabase.from("executivo").select("nome, tipo, partido, mandato_inicio, mandato_fim").limit(5),
       supabase.from("educacao_indicadores").select("categoria, chave, valor_texto, ano_referencia").limit(30),
@@ -209,7 +210,7 @@ ${remuneracaoVereadores?.length ? remuneracaoVereadores.map(r => `- Vereador ID 
 ${secretarias?.map(s => `- ${s.nome}: Secretário(a) ${s.secretario_nome || "N/D"}${s.subsidio ? ` — Subsídio: R$ ${s.subsidio.toLocaleString("pt-BR")}` : ""}${s.telefone ? ` — Tel: ${s.telefone}` : ""}${s.email ? ` — Email: ${s.email}` : ""}`).join("\n") || "Sem dados"}
 
 ### Agropecuária (IBGE):
-${agro?.map(a => `- [${a.categoria}] ${a.chave}: ${a.valor_texto} (${a.ano_referencia})`).join("\n") || "Sem dados"}
+${buildAgroContextRows(agro || [], 50).join("\n") || "Sem dados"}
 
 ### Educação:
 ${educIndicadores?.map(e => `- [${e.categoria}] ${e.chave}: ${e.valor_texto} (${e.ano_referencia})`).join("\n") || "Sem dados"}
