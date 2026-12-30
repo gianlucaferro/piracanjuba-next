@@ -56,7 +56,7 @@ export async function efetivoBovino(): Promise<{ ano: string; cabecas: number } 
   const data = await fetchSidra(`/t/3939/n6/${ID_PIRACANJUBA}/v/105/p/last%201/c79/2670`);
   const valor = primeiroValorNumerico(data);
   if (!valor) return null;
-  return { ano: valor.D1C, cabecas: Number(valor.V) };
+  return { ano: valor.D3C, cabecas: Number(valor.V) };
 }
 
 /** Produção de leite (Pesquisa da Pecuária Municipal — tab 74, classificação 80/categoria 2682 = leite). */
@@ -64,5 +64,5 @@ export async function producaoLeite(): Promise<{ ano: string; milLitros: number 
   const data = await fetchSidra(`/t/74/n6/${ID_PIRACANJUBA}/v/106/p/last%201/c80/2682`);
   const valor = primeiroValorNumerico(data);
   if (!valor) return null;
-  return { ano: valor.D1C, milLitros: Number(valor.V) };
+  return { ano: valor.D3C, milLitros: Number(valor.V) };
 }

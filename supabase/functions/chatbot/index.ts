@@ -9,6 +9,7 @@ import {
   geminiErrorToResponse,
   jsonError,
 } from "../_shared/ai.ts";
+import { buildAgroContextRows } from "../_shared/agro-context.ts";
 import { buildBenefitContextRows } from "../_shared/beneficios-context.ts";
 import { artigosCitadosNaPergunta, linhasDosArtigosCitados, rotuloArtigoLeiOrganica } from "../_shared/lei-organica.ts";
 import { claudeChatStream } from "../_shared/claude.ts";
@@ -555,11 +556,11 @@ const DOMAINS: DomainBlock[] = [
     },
   },
   {
-    source: {"title": "Agropecuária", "url": "https://piracanjuba.ai/agro", "period": null, "coverage": "Até 30 indicadores, com ano de referência por registro."},
-    keys: ["agro", "agricultura", "pecuaria", "rebanho", "plantac", "soja", "milho", "leite", "gado", "producao rural", "lavoura", "safra"],
+    source: {"title": "Agropecuária", "url": "https://piracanjuba.ai/agro", "period": null, "coverage": "Até 100 indicadores, no ano mais recente de cada um."},
+    keys: ["agro", "agricultura", "pecuaria", "rebanho", "bovin", "vacas", "ordenha", " ovos", " mel ", "producao de mel", "apicultura", "plantac", "soja", "milho", "leite", "gado", "producao rural", "lavoura", "safra"],
     run: async (sb) => {
-      const { data } = await sb.from("agro_indicadores").select("categoria, chave, valor_texto, ano_referencia").not("categoria", "like", "historico%").limit(30);
-      return fmtList("Agropecuária (IBGE)", (data || []).map((a) => `- [${a.categoria}] ${a.chave}: ${a.valor_texto} (${a.ano_referencia})`));
+      const { data } = await sb.from("agro_indicadores").select("categoria, chave, valor_texto, ano_referencia").not("categoria", "like", "historico%").order("ano_referencia", { ascending: false }).limit(300);
+      return fmtList("Agropecuária (IBGE)", buildAgroContextRows(data || [], 100));
     },
   },
   {

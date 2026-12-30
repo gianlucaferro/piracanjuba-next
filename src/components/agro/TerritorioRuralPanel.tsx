@@ -82,7 +82,7 @@ export default function TerritorioRuralPanel() {
         <SubHeader
           title="Piracanjuba no Sul Goiano"
           icon={Sprout}
-          description="Posição do município entre os vizinhos em soja e em leite."
+          description="Posição do município entre os do Sul Goiano comparados aqui, em soja e em leite."
         />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
@@ -98,7 +98,7 @@ export default function TerritorioRuralPanel() {
           <Info className="w-3.5 h-3.5 text-primary mt-0.5 shrink-0" />
           <span>
             Perfil produtivo duplo: Piracanjuba é <strong>{rankSoja}º em área de soja</strong> e{" "}
-            <strong>{rankLeite}º em produção de leite</strong> entre os municípios vizinhos. É um dos poucos que combina
+            <strong>{rankLeite}º em produção de leite</strong> entre os municípios do Sul Goiano comparados aqui. É um dos poucos que combina
             a fronteira de grãos com a maior bacia leiteira da região.
           </span>
         </p>

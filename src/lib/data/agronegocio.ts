@@ -18,6 +18,6 @@ async function fetchDadosAgroUncached(): Promise<DadosAgro> {
 /** Cache 7 dias — IBGE/SIDRA atualiza séries agrícolas anualmente. */
 export const fetchDadosAgro = unstable_cache(
   fetchDadosAgroUncached,
-  ["agronegocio-piracanjuba"],
+  ["agronegocio-piracanjuba", "ano-do-dado"],
   { revalidate: 60 * 60 * 24 * 7, tags: ["agronegocio"] },
 );

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -5,6 +6,9 @@ import { resolve } from "node:path";
 import { respostaFixtureBiodiversidade } from "../../tests/fixtures/biodiversidade-fixtures.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
+// Tabela do /agro logo depois da coleta: 2024 junto de 2025 e as linhas antigas, com cidade trocada
+// e leite estimado, ainda sem limpar.
+const agroIndicadores = JSON.parse(readFileSync(new URL("../../tests/fixtures/agro-indicadores.json", import.meta.url), "utf8"));
 const server = createServer((request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:4319");
   response.setHeader("Access-Control-Allow-Origin", "*");
@@ -17,6 +21,7 @@ const server = createServer((request, response) => {
   const biodiversidade = respostaFixtureBiodiversidade(url);
   if (biodiversidade) { response.writeHead(biodiversidade.status); response.end(request.method === "HEAD" ? undefined : JSON.stringify(biodiversidade.body)); return; }
   let data = [];
+  if (url.pathname === "/rest/v1/agro_indicadores") data = [...agroIndicadores];
   if (url.pathname === "/rest/v1/servidores") {
     // A fixture inclui mais de mil registros e órgãos distintos para detectar truncamento e mistura.
     const orgao = url.searchParams.get("orgao_tipo")?.replace("eq.", "");

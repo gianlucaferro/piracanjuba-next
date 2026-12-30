@@ -16,6 +16,8 @@ import {
   fetchAgroIndicadores, type AgroIndicador,
   extractHistoricoBovino, extractHistoricoLeite, extractComparativo, extractTrimestral,
 } from "@/data/agroApi";
+import { VIZINHOS_DE_PIRACANJUBA } from "@/lib/agro-comparativo";
+import { indicadoresMaisRecentes, periodoDosAnos } from "@/lib/agro-indicadores";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Cell, LineChart, Line, Area, AreaChart,
@@ -94,11 +96,12 @@ export default function Agro({
   ano: anoProp,
   mesAtual,
 }: AgroProps) {
-  const { data: indicadores = [], isLoading } = useQuery({
+  const { data: linhas, isLoading } = useQuery({
     queryKey: ["agro-indicadores-page"],
     queryFn: fetchAgroIndicadores,
     staleTime: 10 * 60 * 1000,
   });
+  const indicadores = useMemo(() => indicadoresMaisRecentes(linhas ?? []), [linhas]);
 
   const agro = useMemo(() => {
     const m = new Map<string, AgroIndicador>();
@@ -109,6 +112,8 @@ export default function Agro({
   const get = (cat: string, chave: string) => agro.get(`${cat}:${chave}`);
 
   const ano = get("pecuaria", "bovino")?.ano_referencia || get("lavoura", "soja")?.ano_referencia || 2024;
+  const anoLavoura = get("lavoura", "soja")?.ano_referencia || ano;
+  const periodo = periodoDosAnos(ano, anoLavoura);
 
   // Histórico bovino
   const historicoBovino = useMemo(() => extractHistoricoBovino(indicadores), [indicadores]);
@@ -118,10 +123,11 @@ export default function Agro({
   const compBovino = useMemo(() => extractComparativo(indicadores, "comparativo_bovino"), [indicadores]);
   const compLeite = useMemo(() => extractComparativo(indicadores, "comparativo_leite"), [indicadores]);
 
-  // Dados trimestrais 2025
+  // Dados trimestrais de Goiás, publicados antes da pesquisa anual
   const abateTrimestral = useMemo(() => extractTrimestral(indicadores, "abate_trimestral_go"), [indicadores]);
   const leiteTrimestral = useMemo(() => extractTrimestral(indicadores, "leite_trimestral_go"), [indicadores]);
-  const tem2025 = abateTrimestral.some(d => d.ano >= 2025) || leiteTrimestral.some(d => d.ano >= 2025);
+  const anoAbate = abateTrimestral.at(-1)?.ano ?? ano;
+  const anoLeiteTrimestral = leiteTrimestral.at(-1)?.ano ?? ano;
 
   // Lavouras
   const lavourasProducao = [
@@ -160,22 +166,22 @@ export default function Agro({
   })).filter(r => r.valor > 0).sort((a, b) => b.valor - a.valor);
 
   // Produção animal
-  const leite = get("producao_animal", "leite") || get("producao_animal", "leite_estimado");
+  const leite = get("producao_animal", "leite");
   const leiteValor = get("producao_animal", "leite_valor");
   const ovos = get("producao_animal", "ovos");
   const ovosValor = get("producao_animal", "ovos_valor");
   const mel = get("producao_animal", "mel");
   const vacasOrdenhadas = get("producao_animal", "vacas_ordenhadas");
-  const isLeiteEstimado = !get("producao_animal", "leite") && !!get("producao_animal", "leite_estimado");
   const valorProdAnimal = get("pecuaria", "valor_producao_animal");
 
-  const valorTotalLavouras = lavourasProducao.reduce((sum, l) => sum + l.valor, 0);
+  const valorTotalLavouras = get("lavoura", "total_valor")?.valor || lavourasProducao.reduce((sum, l) => sum + l.valor, 0);
+  const areaTotalLavouras = get("lavoura", "total_area")?.valor || lavourasProducao.reduce((sum, l) => sum + l.area, 0);
 
   return (
     <Layout>
       <SEO
         title="Agropecuária de Piracanjuba GO — Rebanhos, Leite, Lavouras"
-        description={`Piracanjuba GO — Agropecuária: rebanho bovino, produção de leite, lavouras, área plantada e comparativo regional. Dados IBGE ${ano}.`}
+        description={`Piracanjuba GO — Agropecuária: rebanho bovino, produção de leite, lavouras, área plantada e comparativo regional. Dados IBGE ${periodo}.`}
         path="/agro"
       />
       <div className="container py-6 space-y-8">
@@ -186,14 +192,14 @@ export default function Agro({
             Agropecuária
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Panorama produtivo de Piracanjuba-GO — Dados IBGE ({ano})
+            Panorama produtivo de Piracanjuba-GO — Dados IBGE ({periodo})
           </p>
           <div className="flex flex-wrap gap-2 mt-3">
             <Badge variant="outline" className="text-sm">
               <MapPin className="w-3 h-3 mr-1" /> Piracanjuba, GO
             </Badge>
             <Badge variant="outline" className="text-sm">
-              <BarChart3 className="w-3 h-3 mr-1" /> IBGE PPM/PAM {ano}
+              <BarChart3 className="w-3 h-3 mr-1" /> IBGE PPM/PAM {periodo}
             </Badge>
           </div>
         </div>
@@ -240,8 +246,8 @@ export default function Agro({
             {/* Resumo rápido */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <StatCard label="Rebanho bovino" value={get("pecuaria", "bovino")?.valor_texto || "—"} sub={`cabeças • ${ano}`} icon={Beef} accent="text-amber-700" />
-              <StatCard label="Produção de leite" value={leite?.valor_texto || "—"} sub={leiteValor ? `${leiteValor.valor_texto} • ${ano}` : `${ano}`} icon={Milk} accent="text-sky-600" />
-              <StatCard label="Produção de soja" value={get("lavoura", "soja")?.valor_texto || "—"} sub={`PAM • ${ano}`} icon={Leaf} accent="text-green-600" />
+              <StatCard label="Produção de leite" value={leite?.valor_texto || "—"} sub={leiteValor ? `${leiteValor.valor_texto} • ${leiteValor.ano_referencia}` : `${leite?.ano_referencia ?? ano}`} icon={Milk} accent="text-sky-600" />
+              <StatCard label="Produção de soja" value={get("lavoura", "soja")?.valor_texto || "—"} sub={`PAM • ${anoLavoura}`} icon={Leaf} accent="text-green-600" />
               <StatCard label="Valor prod. animal" value={valorProdAnimal?.valor_texto || "—"} sub={`PPM • ${ano}`} icon={DollarSign} accent="text-emerald-600" />
             </div>
 
@@ -249,17 +255,17 @@ export default function Agro({
             {(() => {
               const valorPecuaria = valorProdAnimal?.valor || 0;
               const valorLavouras = valorTotalLavouras;
-              const leiteVal = leiteValor?.valor || 0;
-              const pibAgro = valorPecuaria + valorLavouras + leiteVal;
+              // O valor da produção animal do IBGE já inclui o leite.
+              const pibAgro = valorPecuaria + valorLavouras;
               const bovinos = get("pecuaria", "bovino")?.valor || 0;
-              const sojaVal = get("lavoura", "soja")?.valor || 0;
+              const sojaVal = get("lavoura", "soja_valor")?.valor || 0;
 
               // Posição no ranking regional de bovinos
               const posicaoBovino = compBovino.length > 0
                 ? compBovino.findIndex(c => c.nome === "Piracanjuba") + 1
                 : 0;
 
-              const shareText = `Panorama Agro de Piracanjuba (${ano}):\n\n🐄 ${formatNum(bovinos)} cabeças de gado${posicaoBovino > 0 ? ` (${posicaoBovino}º entre vizinhos)` : ""}\n🥛 ${leite?.valor_texto || "—"} de leite\n🌱 Soja: R$ ${sojaVal > 0 ? (sojaVal / 1000).toFixed(0) + " mi" : "—"}\n💰 Valor total agro: R$ ${pibAgro > 0 ? (pibAgro / 1000).toFixed(0) + " milhões" : "—"}\n\nDados IBGE ${ano}.`;
+              const shareText = `Panorama Agro de Piracanjuba (${periodo}):\n\n🐄 ${formatNum(bovinos)} cabeças de gado${posicaoBovino > 0 ? ` (${posicaoBovino}º entre vizinhos)` : ""}${leite?.valor_texto ? `\n🥛 ${leite.valor_texto} de leite` : ""}\n🌱 Soja: R$ ${sojaVal > 0 ? (sojaVal / 1000).toFixed(0) + " mi" : "—"}\n💰 Valor total agro: R$ ${pibAgro > 0 ? (pibAgro / 1000).toFixed(0) + " milhões" : "—"}\n\nDados IBGE ${periodo}.`;
 
               return pibAgro > 0 ? (
                 <section>
@@ -275,7 +281,7 @@ export default function Agro({
                             R$ {(pibAgro / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} milhões
                           </p>
                           <p className="text-sm text-muted-foreground mt-1">
-                            Pecuária: R$ {(valorPecuaria / 1000).toFixed(0)} mi · Lavouras: R$ {(valorLavouras / 1000).toFixed(0)} mi · Leite: R$ {(leiteVal / 1000).toFixed(0)} mi · IBGE {ano}
+                            Produção animal: R$ {(valorPecuaria / 1000).toFixed(0)} mi{leiteValor?.valor ? ` (leite: R$ ${(leiteValor.valor / 1000).toFixed(0)} mi)` : ""} · Lavouras: R$ {(valorLavouras / 1000).toFixed(0)} mi · IBGE {periodo}
                           </p>
                         </div>
                       </div>
@@ -317,7 +323,7 @@ export default function Agro({
                         <div className="rounded-lg bg-background p-2.5 text-center">
                           <Leaf className="w-4 h-4 mx-auto mb-1 text-green-500" />
                           <p className="text-lg font-bold text-foreground">
-                            {lavourasProducao.reduce((s, l) => s + l.area, 0).toLocaleString("pt-BR")}
+                            {areaTotalLavouras.toLocaleString("pt-BR")}
                           </p>
                           <p className="text-xs text-muted-foreground">hectares plantados</p>
                         </div>
@@ -331,7 +337,7 @@ export default function Agro({
             {/* Produtividade das lavouras */}
             {lavourasProducao.some(l => l.area > 0) && (
               <section>
-                <SectionHeader title="Produtividade das Lavouras" icon={Ruler} description={`Rendimento por hectare — PAM/IBGE ${ano}`} />
+                <SectionHeader title="Produtividade das Lavouras" icon={Ruler} description={`Rendimento por hectare — PAM/IBGE ${anoLavoura}`} />
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                   {lavourasProducao.filter(l => l.area > 0).map(l => {
                     const produtividade = l.producao / l.area;
@@ -424,10 +430,10 @@ export default function Agro({
             {/* ===== EVOLUÇÃO HISTÓRICA LEITE ===== */}
             {historicoLeite.length > 1 && (
               <section>
-                <SectionHeader title="Evolução da Produção de Leite" icon={Milk} description="Estimativa baseada em vacas ordenhadas × produtividade média — PPM/IBGE" />
+                <SectionHeader title="Evolução da Produção de Leite" icon={Milk} description="Produção anual do município, segundo a Pesquisa da Pecuária Municipal do IBGE" />
                 <div className="stat-card">
                   <h3 className="text-sm font-semibold text-foreground mb-3">
-                    Produção estimada de leite ({historicoLeite[0].ano}–{historicoLeite[historicoLeite.length - 1].ano})
+                    Produção de leite ({historicoLeite[0].ano}–{historicoLeite[historicoLeite.length - 1].ano})
                   </h3>
                   <ResponsiveContainer width="100%" height={280}>
                     <AreaChart data={historicoLeite} margin={{ left: 0, right: 10, top: 5, bottom: 5 }}>
@@ -440,7 +446,7 @@ export default function Agro({
                       <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                       <XAxis dataKey="ano" tick={{ fontSize: 12 }} />
                       <YAxis tickFormatter={v => `${(v/1000).toFixed(0)}mi`} tick={{ fontSize: 12 }} />
-                      <Tooltip formatter={numericTooltip((v) => [`${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mi litros`, "Produção estimada"])} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+                      <Tooltip formatter={numericTooltip((v) => [`${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mi litros`, "Produção"])} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
                       <Area type="monotone" dataKey="valor" stroke="#0ea5e9" strokeWidth={2} fill="url(#gradLeite)" />
                     </AreaChart>
                   </ResponsiveContainer>
@@ -455,7 +461,7 @@ export default function Agro({
                       </p>
                     );
                   })()}
-                  <p className="text-xs text-muted-foreground mt-1">Fonte: IBGE — PPM (vacas ordenhadas × produtividade média 2.500 L/vaca/ano)</p>
+                  <p className="text-xs text-muted-foreground mt-1">Fonte: IBGE, Pesquisa da Pecuária Municipal (tabela 74)</p>
                 </div>
               </section>
             )}
@@ -525,13 +531,13 @@ export default function Agro({
               </section>
             )}
 
-            {/* ===== DADOS TRIMESTRAIS 2025 (GO) ===== */}
+            {/* ===== DADOS TRIMESTRAIS (GO) ===== */}
             {abateTrimestral.length > 0 && (
               <section>
-                <SectionHeader title="Abate Bovino — Goiás (Trimestral)" icon={Beef} description="Pesquisa Trimestral do Abate — dados estaduais mais recentes, incluindo 2025" />
-                {tem2025 && (
+                <SectionHeader title="Abate Bovino — Goiás (Trimestral)" icon={Beef} description={`Pesquisa Trimestral do Abate: dados estaduais mais recentes, até ${abateTrimestral.at(-1)?.trimestre}`} />
+                {anoAbate > ano && (
                   <div className="mb-3 p-3 rounded-lg bg-primary/5 border border-primary/20">
-                    <p className="text-sm text-primary font-medium">🆕 Dados de 2025 disponíveis! Os dados trimestrais estaduais (Goiás) são publicados antes da PPM municipal anual.</p>
+                    <p className="text-sm text-primary font-medium">🆕 Dados de {anoAbate} disponíveis! Os dados trimestrais estaduais (Goiás) são publicados antes da PPM municipal anual.</p>
                   </div>
                 )}
                 <div className="stat-card">
@@ -544,35 +550,35 @@ export default function Agro({
                       <Tooltip formatter={numericTooltip((v) => [`${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil cabeças`, "Abate"])} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
                       <Bar dataKey="valor" radius={[6, 6, 0, 0]}>
                         {abateTrimestral.map((d, i) => (
-                          <Cell key={i} fill={d.ano >= 2025 ? "hsl(var(--primary))" : "#a3a3a3"} />
+                          <Cell key={i} fill={d.ano === anoAbate ? "hsl(var(--primary))" : "#a3a3a3"} />
                         ))}
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                  <p className="text-xs text-muted-foreground mt-2">Fonte: IBGE — Pesquisa Trimestral do Abate de Animais (tabela 1092). Barras coloridas = 2025.</p>
+                  <p className="text-xs text-muted-foreground mt-2">Fonte: IBGE — Pesquisa Trimestral do Abate de Animais (tabela 1092). Barras coloridas = {anoAbate}.</p>
                 </div>
               </section>
             )}
 
             {leiteTrimestral.length > 0 && (
               <section>
-                <SectionHeader title="Leite Industrializado — Goiás (Trimestral)" icon={Milk} description="Pesquisa Trimestral do Leite — dados estaduais mais recentes" />
+                <SectionHeader title="Leite adquirido pela indústria: Goiás, por trimestre" icon={Milk} description="Pesquisa Trimestral do Leite — dados estaduais mais recentes" />
                 <div className="stat-card">
-                  <h3 className="text-sm font-semibold text-foreground mb-3">Leite industrializado por trimestre — Goiás (mil litros)</h3>
+                  <h3 className="text-sm font-semibold text-foreground mb-3">Leite cru adquirido pela indústria por trimestre: Goiás (milhões de litros)</h3>
                   <ResponsiveContainer width="100%" height={260}>
                     <BarChart data={leiteTrimestral} margin={{ left: 0, right: 10, top: 5, bottom: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                       <XAxis dataKey="trimestre" tick={{ fontSize: 11 }} angle={-30} textAnchor="end" height={50} />
                       <YAxis tickFormatter={v => `${(v / 1000).toFixed(0)}mi`} tick={{ fontSize: 12 }} />
-                      <Tooltip formatter={numericTooltip((v) => [`${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil litros`, "Leite"])} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+                      <Tooltip formatter={numericTooltip((v) => [`${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} milhões de litros`, "Leite"])} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
                       <Bar dataKey="valor" radius={[6, 6, 0, 0]}>
                         {leiteTrimestral.map((d, i) => (
-                          <Cell key={i} fill={d.ano >= 2025 ? "#0ea5e9" : "#a3a3a3"} />
+                          <Cell key={i} fill={d.ano === anoLeiteTrimestral ? "#0ea5e9" : "#a3a3a3"} />
                         ))}
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                  <p className="text-xs text-muted-foreground mt-2">Fonte: IBGE — Pesquisa Trimestral do Leite (tabela 1086). Barras coloridas = 2025.</p>
+                  <p className="text-xs text-muted-foreground mt-2">Fonte: IBGE — Pesquisa Trimestral do Leite (tabela 1086). Barras coloridas = {anoLeiteTrimestral}.</p>
                 </div>
               </section>
             )}
@@ -583,17 +589,16 @@ export default function Agro({
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 {leite && (
                   <div className="stat-card border-l-4 border-l-sky-500">
-                    <span className="text-sm text-muted-foreground">Produção de leite {isLeiteEstimado ? "(estimativa)" : ""}</span>
+                    <span className="text-sm text-muted-foreground">Produção de leite</span>
                     <p className="text-2xl font-bold text-foreground mt-1">{leite.valor_texto}</p>
-                    <p className="text-xs text-muted-foreground">{leite.unidade} • {leite.ano_referencia}</p>
-                    {isLeiteEstimado && <p className="text-xs text-amber-600 mt-1">Estimativa baseada em vacas ordenhadas × produtividade média GO</p>}
+                    <p className="text-xs text-muted-foreground">{leite.ano_referencia}</p>
                   </div>
                 )}
                 {leiteValor && (
                   <div className="stat-card border-l-4 border-l-emerald-500">
                     <span className="text-sm text-muted-foreground">Valor da produção de leite</span>
                     <p className="text-2xl font-bold text-foreground mt-1">{leiteValor.valor_texto}</p>
-                    <p className="text-xs text-muted-foreground">{leiteValor.unidade} • {leiteValor.ano_referencia}</p>
+                    <p className="text-xs text-muted-foreground">{leiteValor.ano_referencia}</p>
                   </div>
                 )}
                 {vacasOrdenhadas && (
@@ -628,7 +633,7 @@ export default function Agro({
                       <div className="stat-card">
                         <span className="text-sm text-muted-foreground">Produção de ovos</span>
                         <p className="text-base font-bold text-foreground mt-1">{ovos.valor_texto}</p>
-                        <p className="text-xs text-muted-foreground">{ovos.unidade}</p>
+                        <p className="text-xs text-muted-foreground">{ovos.ano_referencia}</p>
                       </div>
                     )}
                     {ovosValor && (
@@ -641,7 +646,7 @@ export default function Agro({
                       <div className="stat-card">
                         <span className="text-sm text-muted-foreground">Produção de mel</span>
                         <p className="text-base font-bold text-foreground mt-1">{mel.valor_texto}</p>
-                        <p className="text-xs text-muted-foreground">{mel.unidade}</p>
+                        <p className="text-xs text-muted-foreground">{mel.ano_referencia}</p>
                       </div>
                     )}
                   </div>
@@ -651,7 +656,7 @@ export default function Agro({
 
             {/* ===== LAVOURAS ===== */}
             <section>
-              <SectionHeader title="Lavouras" icon={Leaf} description={`Produção Agrícola Municipal — PAM/IBGE ${ano}`} />
+              <SectionHeader title="Lavouras" icon={Leaf} description={`Produção Agrícola Municipal — PAM/IBGE ${anoLavoura}`} />
               {lavourasProducao.length > 0 && (
                 <div className="stat-card mb-4">
                   <h3 className="text-sm font-semibold text-foreground mb-3">Produção por cultura (toneladas)</h3>
@@ -666,7 +671,7 @@ export default function Agro({
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                  <p className="text-xs text-muted-foreground mt-2">Fonte: IBGE — Produção Agrícola Municipal ({ano})</p>
+                  <p className="text-xs text-muted-foreground mt-2">Fonte: IBGE — Produção Agrícola Municipal ({anoLavoura})</p>
                 </div>
               )}
 
@@ -723,7 +728,7 @@ export default function Agro({
                   <p className="text-lg font-bold text-green-700 dark:text-green-400 mt-1">
                     R$ {(valorTotalLavouras / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} milhões
                   </p>
-                  <p className="text-xs text-muted-foreground">Soma do valor bruto de todas as culturas listadas</p>
+                  <p className="text-xs text-muted-foreground">Valor bruto da produção das lavouras do município, segundo a PAM/IBGE</p>
                 </div>
               )}
             </section>
@@ -734,8 +739,8 @@ export default function Agro({
               <div className="space-y-2 text-sm text-muted-foreground">
                 <p>
                   Os dados desta página são obtidos automaticamente via API SIDRA do IBGE (Pesquisa Pecuária Municipal — PPM
-                  e Produção Agrícola Municipal — PAM), referentes ao ano de <strong>{ano}</strong>.
-                  Os comparativos regionais incluem municípios vizinhos: Goiatuba, Joviânia, Bom Jesus de Goiás, Morrinhos, Cromínia e Orizona.
+                  e Produção Agrícola Municipal — PAM), referentes ao ano de <strong>{periodo}</strong>.
+                  Os comparativos regionais são com os municípios que fazem divisa com Piracanjuba: {new Intl.ListFormat("pt-BR").format(VIZINHOS_DE_PIRACANJUBA)}.
                 </p>
                 <div className="flex flex-wrap gap-3 mt-2">
                   <a href="https://cidades.ibge.gov.br/brasil/go/piracanjuba/pesquisa/18/16459" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">

@@ -63,6 +63,47 @@ test("os syncs de SICONFI, PNCP e INEP usam a constante, sem código IBGE litera
   }
 });
 
+// Até 2026-12-29 o comparativo do /agro ligava seis nomes a códigos de outras cidades: o código de
+// "Goiatuba" era o de Formosa. A lista vem da API de localidades do IBGE (estados/52/municipios).
+const MUNICIPIOS_GO: Record<string, string> = JSON.parse(ler("tests/fixtures/municipios-go-ibge.json"));
+
+function paresCodigoNome(fonte: string): [string, string][] {
+  const pares: [string, string][] = [];
+  for (const [, codigo, nome] of fonte.matchAll(/(?<!\d)["']?(52\d{5})["']?\s*:\s*["']([^"']+)["']/g)) pares.push([codigo, nome]);
+  for (const [objeto] of fonte.matchAll(/\{[^{}]*\}/g)) {
+    const codigo = objeto.match(/\b(?:ibge|codigoIbge):\s*["']?(52\d{5})/)?.[1];
+    const nome = objeto.match(/\bnome:\s*["']([^"']+)["']/)?.[1];
+    if (codigo && nome) pares.push([codigo, nome]);
+  }
+  return pares;
+}
+
+test("todo código IBGE de Goiás ao lado de um nome é daquele município", () => {
+  const trocados: string[] = [];
+  const conferidos = new Set<string>();
+  for (const pasta of ["src", "supabase/functions"]) {
+    for (const arquivo of listarArquivos(join(RAIZ, pasta))) {
+      const rel = relative(RAIZ, arquivo).split("\\").join("/");
+      for (const [codigo, nome] of paresCodigoNome(readFileSync(arquivo, "utf8"))) {
+        conferidos.add(rel);
+        if (MUNICIPIOS_GO[codigo] !== nome) trocados.push(`${rel}: ${codigo} é ${MUNICIPIOS_GO[codigo]}, não ${nome}`);
+      }
+    }
+  }
+  assert.deepEqual(trocados, []);
+  // Se um destes sumir, o formato da lista mudou e a varredura deixou de enxergá-la.
+  for (const esperado of [
+    "src/app/comparador/page.tsx",
+    "src/data/llms.ts",
+    "src/lib/agro-comparativo.ts",
+    "src/lib/data/economia.ts",
+    "supabase/functions/_shared/municipio.ts",
+    "supabase/functions/sync-arrecadacao-comparativo/index.ts",
+  ]) {
+    assert.ok(conferidos.has(esperado), `a varredura não achou códigos em ${esperado}`);
+  }
+});
+
 // Decisão do operador em 2026-12-02: as séries do SICONFI começam em 2022, porque as
 // declarações de 2021 de Piracanjuba estão incompletas, e o RGF da Câmara passa pela
 // conferência da RCL com a da Prefeitura (regras em _shared/siconfi-serie.ts).

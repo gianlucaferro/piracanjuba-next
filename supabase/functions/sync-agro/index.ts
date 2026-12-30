@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { MUNICIPIOS_COMPARATIVO_AGRO, PIRACANJUBA_IBGE } from "../_shared/municipio.ts";
 import { exigirRotina } from "../_shared/service-role-auth.ts";
 
 const corsHeaders = {
@@ -7,18 +8,7 @@ const corsHeaders = {
 };
 
 const SIDRA_BASE = "https://apisidra.ibge.gov.br/values";
-const MUNICIPIO = "5217104"; // Piracanjuba
-
-// Municípios vizinhos para comparativo
-const VIZINHOS: Record<string, string> = {
-  "5217104": "Piracanjuba",
-  "5208004": "Goiatuba",
-  "5211404": "Joviânia",
-  "5204003": "Bom Jesus de Goiás",
-  "5213707": "Morrinhos",
-  "5206206": "Cromínia",
-  "5214507": "Orizona",
-};
+const MUNICIPIO = PIRACANJUBA_IBGE;
 
 const REBANHO_IDS: Record<string, string> = {
   bovino: "2670",
@@ -31,6 +21,7 @@ const REBANHO_IDS: Record<string, string> = {
 };
 
 const LAVOURA_IDS: Record<string, string> = {
+  total: "0", // todas as lavouras do município, não só as listadas abaixo
   soja: "40124",
   tomate: "40126",
   milho: "40122",
@@ -40,10 +31,12 @@ const LAVOURA_IDS: Record<string, string> = {
   mandioca: "40119",
 };
 
+// Classificação 80 da tabela 74: leite, ovos de galinha e mel de abelha. Até 2026-12-29 os códigos
+// não existiam na tabela, o IBGE não devolvia nada e o portal mostrava uma estimativa do leite.
 const PRODUTO_ANIMAL_IDS: Record<string, string> = {
-  leite: "2516",
-  ovos: "2515",
-  mel: "2517",
+  leite: "2682",
+  ovos: "2685",
+  mel: "2687",
 };
 
 function parseNumber(v: string): number | null {
@@ -66,14 +59,16 @@ function formatMilReais(v: number): string {
   return `R$ ${v.toLocaleString("pt-BR")} mil`;
 }
 
-function formatLitros(v: number): string {
-  if (v >= 1000) return `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil litros`;
-  return `${v.toLocaleString("pt-BR")} litros`;
+/** O IBGE dá o leite em mil litros. */
+function formatMilLitros(v: number): string {
+  if (v >= 1000) return `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi litros`;
+  return `${v.toLocaleString("pt-BR")} mil litros`;
 }
 
-function formatDuzias(v: number): string {
-  if (v >= 1000) return `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil dz`;
-  return `${v.toLocaleString("pt-BR")} dz`;
+/** O IBGE dá os ovos em mil dúzias. */
+function formatMilDuzias(v: number): string {
+  if (v >= 1000) return `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi dz`;
+  return `${v.toLocaleString("pt-BR")} mil dz`;
 }
 
 function formatKg(v: number): string {
@@ -181,7 +176,7 @@ Deno.serve(async (req) => {
     }
 
     // 3. COMPARATIVO com vizinhos - rebanho bovino último ano
-    const vizinhosIds = Object.keys(VIZINHOS).join(",");
+    const vizinhosIds = Object.keys(MUNICIPIOS_COMPARATIVO_AGRO).join(",");
     try {
       const compUrl = `${SIDRA_BASE}/t/3939/n6/${vizinhosIds}/v/105/p/last%201/c79/2670`;
       const resp = await fetch(compUrl);
@@ -194,12 +189,12 @@ Deno.serve(async (req) => {
           const ano = extractAno(row);
           const codMun = extractMunicipio(row);
           if (valor === null || !codMun) continue;
-          const nomeMun = VIZINHOS[codMun] || codMun;
+          const nomeMun = MUNICIPIOS_COMPARATIVO_AGRO[codMun] || codMun;
           results.push({
             categoria: "comparativo_bovino",
             chave: `viz_${codMun}`,
             valor,
-            valor_texto: `${nomeMun}: ${formatCabecas(valor)}`,
+            valor_texto: `${nomeMun}: ${valor.toLocaleString("pt-BR")} cabeças`,
             unidade: "Cabeças",
             ano,
             fonte_url: `https://cidades.ibge.gov.br/brasil/go/piracanjuba/pesquisa/18/16459`,
@@ -223,12 +218,12 @@ Deno.serve(async (req) => {
           const ano = extractAno(row);
           const codMun = extractMunicipio(row);
           if (valor === null || !codMun) continue;
-          const nomeMun = VIZINHOS[codMun] || codMun;
+          const nomeMun = MUNICIPIOS_COMPARATIVO_AGRO[codMun] || codMun;
           results.push({
             categoria: "comparativo_leite",
             chave: `viz_leite_${codMun}`,
             valor,
-            valor_texto: `${nomeMun}: ${formatCabecas(valor)} vacas`,
+            valor_texto: `${nomeMun}: ${valor.toLocaleString("pt-BR")} vacas`,
             unidade: "Cabeças (vacas ordenhadas)",
             ano,
             fonte_url: `https://cidades.ibge.gov.br/brasil/go/piracanjuba/pesquisa/18/16459`,
@@ -281,18 +276,6 @@ Deno.serve(async (req) => {
             ano,
             fonte_url: `https://cidades.ibge.gov.br/brasil/go/piracanjuba/pesquisa/18/16459`,
           });
-
-          const produtividadeEstimada = 2500;
-          const leiteEstimado = Math.round((valor * produtividadeEstimada) / 1000);
-          results.push({
-            categoria: "producao_animal",
-            chave: "leite_estimado",
-            valor: leiteEstimado,
-            valor_texto: `${(leiteEstimado / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mi litros`,
-            unidade: "Mil litros (estimativa)",
-            ano,
-            fonte_url: `https://cidades.ibge.gov.br/brasil/go/piracanjuba/pesquisa/18/16459`,
-          });
         }
       }
     } catch (e) {
@@ -320,8 +303,8 @@ Deno.serve(async (req) => {
           let unidade = "Mil Reais";
           let texto = valor ? formatMilReais(valor) : null;
           if (isQuantidade) {
-            if (chave === "leite") { unidade = "Mil litros"; texto = valor ? formatLitros(valor) : null; }
-            else if (chave === "ovos") { unidade = "Mil dúzias"; texto = valor ? formatDuzias(valor) : null; }
+            if (chave === "leite") { unidade = "Mil litros"; texto = valor ? formatMilLitros(valor) : null; }
+            else if (chave === "ovos") { unidade = "Mil dúzias"; texto = valor ? formatMilDuzias(valor) : null; }
             else if (chave === "mel") { unidade = "Quilogramas"; texto = valor ? formatKg(valor) : null; }
           }
           results.push({ categoria: "producao_animal", chave: chave + suffix, valor, valor_texto: texto, unidade, ano, fonte_url: `https://cidades.ibge.gov.br/brasil/go/piracanjuba/pesquisa/18/16459` });
@@ -424,7 +407,7 @@ Deno.serve(async (req) => {
             categoria: "leite_trimestral_go",
             chave: `leite_go_${triCode}`,
             valor,
-            valor_texto: `${(valor / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mil litros`,
+            valor_texto: formatMilLitros(valor),
             unidade: "Mil litros",
             ano,
             fonte_url: `https://sidra.ibge.gov.br/tabela/1086`,
@@ -435,28 +418,25 @@ Deno.serve(async (req) => {
       console.error("Erro ao buscar leite trimestral GO:", e);
     }
 
-    // 12. HISTÓRICO vacas ordenhadas → estimativa de produção de leite — Piracanjuba
-    // Nota: tabela 74 (produção de leite) retorna "..." para Piracanjuba (dado suprimido).
-    // Usamos tabela 94, variável 107 (vacas ordenhadas) × produtividade média (2.500 L/vaca/ano) como estimativa.
+    // 12. HISTÓRICO da produção de leite de Piracanjuba (tabela 74, variável 106, leite).
+    // São 11 anos para cobrir desde 2015: o banco guardava essa série estimada a partir dali.
     try {
-      const histVacasUrl = `${SIDRA_BASE}/t/94/n6/${MUNICIPIO}/v/107/p/last%2010`;
-      const resp = await fetch(histVacasUrl);
+      const histLeiteUrl = `${SIDRA_BASE}/t/74/n6/${MUNICIPIO}/v/106/p/last%2011/c80/${PRODUTO_ANIMAL_IDS.leite}`;
+      const resp = await fetch(histLeiteUrl);
       const data = await resp.json();
-      console.log("Histórico vacas ordenhadas response:", Array.isArray(data) ? data.length : "not array");
+      console.log("Histórico leite response:", Array.isArray(data) ? data.length : "not array");
       if (Array.isArray(data) && data.length > 1) {
-        const produtividadeMedia = 2500; // litros/vaca/ano
         for (let i = 1; i < data.length; i++) {
           const row = data[i];
-          const vacas = parseNumber(row.V);
+          const valor = parseNumber(row.V);
           const ano = extractAno(row);
-          if (vacas === null) continue;
-          const leiteEstimado = Math.round((vacas * produtividadeMedia) / 1000); // em mil litros
+          if (valor === null) continue;
           results.push({
             categoria: "historico_leite",
             chave: `leite_${ano}`,
-            valor: leiteEstimado,
-            valor_texto: `${(leiteEstimado / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mi litros`,
-            unidade: "Mil litros (estimativa)",
+            valor,
+            valor_texto: formatMilLitros(valor),
+            unidade: "Mil litros",
             ano,
             fonte_url: `https://cidades.ibge.gov.br/brasil/go/piracanjuba/pesquisa/18/16459`,
           });
