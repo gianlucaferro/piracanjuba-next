@@ -23,7 +23,7 @@ export default function PrivacidadePage() {
         Política de Privacidade
       </h1>
       <p className="text-sm text-muted-foreground mb-8">
-        Última atualização: 17 de novembro de 2026 · Conforme a Lei Geral de Proteção de
+        Última atualização: 1º de janeiro de 2027 · Conforme a Lei Geral de Proteção de
         Dados (Lei 13.709/2018 — LGPD)
       </p>
 
@@ -213,8 +213,9 @@ export default function PrivacidadePage() {
               <strong>Metricool</strong> (estatísticas de navegação, sem uso de cookies)
             </li>
             <li>
-              <strong>Stripe</strong> (pagamento com cartão da página de empresa): os dados
-              do cartão são digitados na página do Stripe e não passam pelo Piracanjuba.ai
+              <strong>InfinitePay</strong> (pagamento com cartão da página de empresa): os
+              dados do cartão são digitados na página da InfinitePay e não passam pelo
+              Piracanjuba.ai
             </li>
           </ul>
         </section>

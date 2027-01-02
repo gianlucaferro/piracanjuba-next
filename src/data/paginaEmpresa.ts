@@ -18,7 +18,9 @@ export const DESCONTO_PAGINA_EMPRESA_TEXTO = `R$ ${PRECO_CHEIO_PAGINA_EMPRESA - 
 
 export const WHATSAPP_COMERCIAL = "5564992375458";
 
-export const PRAZO_PAGINA_EMPRESA_TEXTO = "em até 4 dias após o envio do material";
+// Prazo decidido pelo operador em 2027-01-01 (antes, 4 dias). O atendimento do
+// WhatsApp (SendPulse) promete o mesmo: mudar aqui pede mudar lá.
+export const PRAZO_PAGINA_EMPRESA_TEXTO = "em até 48 horas após o envio do material";
 export const PERMANENCIA_PAGINA_EMPRESA_TEXTO = "A página fica no ar para sempre";
 
 // Recebedor do PIX: Ferro Labs Tecnologia LTDA (mantém o Piracanjuba.ai), chave CNPJ.
@@ -30,8 +32,13 @@ export const PIX_RECEBEDOR = {
   razaoSocial: "Ferro Labs Tecnologia LTDA",
 } as const;
 
-// Link de pagamento fixo do Stripe (cartão, R$ 600 em uma vez), decisão de 2026-11-17.
-// Conta Stripe "Piracanjuba.Ai": produto prod_VdwK2jakAB7R0s, preço
-// price_1UceRoIe1Ao3aSJbuCSrfNo3, link plink_1UceRpIe1Ao3aSJbmPc3vj43 (só cartão,
-// volta para /anuncie/cadastro/obrigado). Vazio desliga o cartão e deixa só o PIX.
-export const LINK_STRIPE_PAGINA_EMPRESA: string = "https://buy.stripe.com/6oUaEX8tC7XnbqAaJZ2Ji00";
+// Cartão: link fixo da InfinitePay da Ferro Labs, decisão do operador em 2027-01-01.
+// É o mesmo link do atendimento no WhatsApp: R$ 600, reutilizável e sem validade. Até
+// 3 parcelas a taxa é da Ferro Labs; acima disso a InfinitePay cobra juros de quem paga.
+// O link é o mesmo para todos, sem código do pedido nem volta ao site: quem liga o
+// pagamento ao pedido é o comprovante enviado no WhatsApp com o código. Vazio desliga o
+// cartão e deixa só o PIX.
+// Substitui o link do Stripe (conta "Piracanjuba.Ai", de pessoa física), em uso desde
+// 2026-11-17: produto prod_VdwK2jakAB7R0s, link plink_1UceRpIe1Ao3aSJbmPc3vj43.
+export const LINK_CARTAO_PAGINA_EMPRESA: string = "https://checkout.infinitepay.io/ferro-labs/P0iHBV9LIq";
+export const PARCELAS_CARTAO_TEXTO = `em até 3x de R$ ${PRECO_PAGINA_EMPRESA / 3} sem juros`;

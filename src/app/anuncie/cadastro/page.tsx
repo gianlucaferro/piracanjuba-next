@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { LINK_STRIPE_PAGINA_EMPRESA, PRECO_PAGINA_EMPRESA_TEXTO } from "@/data/paginaEmpresa";
+import { LINK_CARTAO_PAGINA_EMPRESA, PRECO_PAGINA_EMPRESA_TEXTO } from "@/data/paginaEmpresa";
 import { pageMetadata } from "@/lib/seo";
 import CadastroEmpresa from "./CadastroEmpresa";
 
 // Checkout da página de empresa, no modelo de pay.goias.cc/c/goias-cc/cadastro-empresa
 // (pedido do operador em 2026-11-17): dados, pagamento por PIX (CNPJ da Ferro Labs)
-// ou cartão em uma vez pelo Stripe, e confirmação. Fora do índice de busca.
+// ou cartão em até 3x sem juros (link da InfinitePay), e confirmação. Fora do índice de busca.
 export const metadata = pageMetadata({
   title: "Cadastro da página de empresa",
-  description: `Cadastre sua empresa e pague ${PRECO_PAGINA_EMPRESA_TEXTO} por ${LINK_STRIPE_PAGINA_EMPRESA ? "PIX ou cartão" : "PIX"} para ter uma página própria no Piracanjuba.ai.`,
+  description: `Cadastre sua empresa e pague ${PRECO_PAGINA_EMPRESA_TEXTO} por ${LINK_CARTAO_PAGINA_EMPRESA ? "PIX ou cartão" : "PIX"} para ter uma página própria no Piracanjuba.ai.`,
   path: "/anuncie/cadastro",
   noIndex: true,
 });

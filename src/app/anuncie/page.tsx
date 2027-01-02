@@ -24,10 +24,11 @@ import { SLUGS_EMPRESAS } from "@/data/empresas-slugs";
 import { MATERIAS_NA_MIDIA } from "@/data/naMidia";
 import {
   DESCONTO_PAGINA_EMPRESA_TEXTO,
-  LINK_STRIPE_PAGINA_EMPRESA,
+  LINK_CARTAO_PAGINA_EMPRESA,
   PERMANENCIA_PAGINA_EMPRESA_TEXTO,
   PRECO_CHEIO_PAGINA_EMPRESA_TEXTO,
   PRECO_PAGINA_EMPRESA,
+  PARCELAS_CARTAO_TEXTO,
   PRAZO_PAGINA_EMPRESA_TEXTO,
   PRECO_PAGINA_EMPRESA_TEXTO,
   WHATSAPP_COMERCIAL,
@@ -109,7 +110,7 @@ const VANTAGENS = [
 const PASSOS = [
   {
     titulo: "Faça o cadastro",
-    texto: `Preencha os dados da empresa e pague por ${LINK_STRIPE_PAGINA_EMPRESA ? "PIX ou cartão" : "PIX"}.`,
+    texto: `Preencha os dados da empresa e pague por ${LINK_CARTAO_PAGINA_EMPRESA ? "PIX ou cartão" : "PIX"}.`,
   },
   {
     titulo: "Envie o material",
@@ -164,8 +165,8 @@ const PERGUNTAS = [
   },
   {
     pergunta: "Como é o pagamento?",
-    resposta: LINK_STRIPE_PAGINA_EMPRESA
-      ? "No cadastro da página: PIX para o CNPJ da Ferro Labs ou cartão de crédito em uma vez, pelo Stripe."
+    resposta: LINK_CARTAO_PAGINA_EMPRESA
+      ? `No cadastro da página: PIX para o CNPJ da Ferro Labs ou cartão de crédito ${PARCELAS_CARTAO_TEXTO}, pela InfinitePay.`
       : "No cadastro da página, por PIX para o CNPJ da Ferro Labs. Também dá para combinar pelo WhatsApp.",
   },
 ];

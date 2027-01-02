@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   codigoValido,
-  linkCartaoDoPedido,
   linkComprovante,
   pixDoPedido,
   sugerirEndereco,
 } from "../src/lib/pedidoPaginaEmpresa.ts";
+import { LINK_CARTAO_PAGINA_EMPRESA, PARCELAS_CARTAO_TEXTO, PRAZO_PAGINA_EMPRESA_TEXTO } from "../src/data/paginaEmpresa.ts";
 import { crc16 } from "../src/lib/pix.ts";
 
 test("PIX do pedido usa a chave CNPJ da Ferro Labs, R$ 600 e o código como txid", () => {
@@ -17,11 +17,10 @@ test("PIX do pedido usa a chave CNPJ da Ferro Labs, R$ 600 e o código como txid
   assert.equal(codigo.slice(-4), crc16(codigo.slice(0, -4)));
 });
 
-test("link de cartão leva só o código do pedido", () => {
-  const link = "https://buy.stripe.com/test_abc123";
-  assert.equal(linkCartaoDoPedido("PBA7K3Q9X", link), "https://buy.stripe.com/test_abc123?client_reference_id=PBA7K3Q9X");
-  assert.equal(linkCartaoDoPedido("PBA7K3Q9X", ""), null);
-  assert.equal(linkCartaoDoPedido("maria@exemplo.com", link), null);
+test("prazo e cartão iguais aos do atendimento no WhatsApp: 48 horas e InfinitePay da Ferro Labs", () => {
+  assert.equal(PRAZO_PAGINA_EMPRESA_TEXTO, "em até 48 horas após o envio do material");
+  assert.equal(LINK_CARTAO_PAGINA_EMPRESA, "https://checkout.infinitepay.io/ferro-labs/P0iHBV9LIq");
+  assert.equal(PARCELAS_CARTAO_TEXTO, "em até 3x de R$ 200 sem juros");
 });
 
 test("código do pedido segue o formato da função", () => {
@@ -37,6 +36,11 @@ test("mensagem do comprovante cita o código e mais nada da pessoa", () => {
   assert.equal(
     url.searchParams.get("text"),
     "Olá! Fiz o pedido PBA23456Z da página de empresa no Piracanjuba.ai e paguei pelo PIX. Segue o comprovante.",
+  );
+  // O link do cartão é fixo: é esta mensagem que liga o pagamento ao pedido.
+  assert.equal(
+    new URL(linkComprovante("PBA23456Z", "cartao")).searchParams.get("text"),
+    "Olá! Fiz o pedido PBA23456Z da página de empresa no Piracanjuba.ai e paguei com cartão. Segue o comprovante.",
   );
 });
 

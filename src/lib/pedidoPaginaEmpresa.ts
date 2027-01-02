@@ -3,7 +3,6 @@
 import { gerarPixCopiaECola } from "./pix.ts";
 import { linkWhatsapp } from "./whatsapp.ts";
 import {
-  LINK_STRIPE_PAGINA_EMPRESA,
   PIX_RECEBEDOR,
   PRECO_PAGINA_EMPRESA,
   WHATSAPP_COMERCIAL,
@@ -67,21 +66,14 @@ export function pixDoPedido(codigo: string): string {
 }
 
 /**
- * Link de cartão: o link fixo do Stripe com o código do pedido como referência.
- * Só o código vai na URL; nenhum dado pessoal (regra do operador).
+ * WhatsApp para mandar o comprovante; a mensagem leva só o código (regra do operador).
+ * No cartão é ela que diz de quem é o pagamento, porque o link da InfinitePay é o mesmo
+ * para todos.
  */
-export function linkCartaoDoPedido(codigo: string, link = LINK_STRIPE_PAGINA_EMPRESA): string | null {
-  if (!link || !codigoValido(codigo)) return null;
-  const url = new URL(link);
-  url.searchParams.set("client_reference_id", codigo);
-  return url.toString();
-}
-
-/** WhatsApp para mandar o comprovante do PIX; a mensagem leva só o código. */
-export function linkComprovante(codigo: string): string {
+export function linkComprovante(codigo: string, forma: FormaPagamento = "pix"): string {
   return linkWhatsapp(
     WHATSAPP_COMERCIAL,
-    `Olá! Fiz o pedido ${codigo} da página de empresa no Piracanjuba.ai e paguei pelo PIX. Segue o comprovante.`,
+    `Olá! Fiz o pedido ${codigo} da página de empresa no Piracanjuba.ai e paguei ${forma === "cartao" ? "com cartão" : "pelo PIX"}. Segue o comprovante.`,
   );
 }
 
