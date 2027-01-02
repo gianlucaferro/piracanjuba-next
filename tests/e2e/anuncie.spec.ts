@@ -42,10 +42,14 @@ test("anuncie vende a página de empresa com preço, exemplos e WhatsApp", async
 
   // Os antigos planos de banner e os números de audiência não conferidos saíram,
   // inclusive das respostas fechadas do FAQ (textContent) e da descrição da página.
-  // "R$ 400" só pode aparecer como o desconto, nunca como o antigo plano de banner.
+  // "R$ 400" só pode aparecer como o desconto e "R$ 200" como a parcela do cartão, nunca
+  // como os antigos planos de banner.
   const antigos = /visitas por dia|R\$ 200|R\$ 400|Destaque|centenas de moradores/;
   const textoPrincipal = (await page.locator("main").textContent()) ?? "";
-  expect(textoPrincipal.replaceAll("Desconto de R$ 400", "")).not.toMatch(antigos);
+  expect(textoPrincipal).toContain("cartão de crédito em até 3x de R$ 200 sem juros, pela InfinitePay");
+  expect(
+    textoPrincipal.replaceAll("Desconto de R$ 400", "").replaceAll("em até 3x de R$ 200 sem juros", ""),
+  ).not.toMatch(antigos);
   await expect(page.locator('meta[name="description"]')).not.toHaveAttribute("content", antigos);
   await expect(page.locator('meta[property="og:description"]')).not.toHaveAttribute("content", antigos);
 });
@@ -53,7 +57,7 @@ test("anuncie vende a página de empresa com preço, exemplos e WhatsApp", async
 test("perguntas frequentes abrem e mostram a resposta", async ({ page }) => {
   await page.goto("/anuncie");
   await page.getByText("Em quanto tempo a página fica pronta?").click();
-  await expect(page.getByText(/A página vai ao ar em até 4 dias após o envio do material/)).toBeVisible();
+  await expect(page.getByText(/A página vai ao ar em até 48 horas após o envio do material/)).toBeVisible();
   await page.getByText("Por quanto tempo a página fica no ar?").click();
   await expect(page.getByRole("region", { name: "Perguntas frequentes" }).getByText(/A página fica no ar para sempre\./)).toBeVisible();
 });

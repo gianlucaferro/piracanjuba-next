@@ -124,6 +124,8 @@ Deno.test("e-mail do pedido escapa HTML e traz os dados para o atendimento", () 
   ok(!/[\r\n]/.test(email.assunto), "quebra de linha no assunto");
   ok(!email.html.includes("<b>Loja"), "HTML injetado");
   ok(email.texto.includes("R$ 600,00"), "texto sem valor");
+  const noCartao = emailDoPedido({ ...r.pedido, forma_pagamento: "cartao", codigo: "PBA23456Z", ip_hash: "h", valor_centavos: 60000, consentimento_em: "x" });
+  ok(noCartao.texto.includes("pagamento por Cartão (InfinitePay), valor R$ 600,00"), "texto sem a forma do cartão");
   ok(email.texto.includes("WhatsApp do comprador: 64991234567"), "texto sem WhatsApp");
 });
 

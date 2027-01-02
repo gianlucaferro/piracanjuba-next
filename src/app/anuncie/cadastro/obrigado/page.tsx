@@ -4,9 +4,9 @@ import { pageMetadata } from "@/lib/seo";
 import EtapasCadastro from "../EtapasCadastro";
 import CodigoDoPedido, { BotaoContatoPedido } from "./CodigoDoPedido";
 
-// Volta do link de pagamento do Stripe (cartão). Qualquer pessoa pode abrir este
-// endereço, então o texto não afirma que houve pagamento: a confirmação vale
-// quando a equipe confere no Stripe.
+// Confirmação para quem pagou com cartão: volta do antigo link do Stripe. O da InfinitePay
+// não traz a pessoa de volta. Qualquer pessoa pode abrir este endereço, então o texto não
+// afirma que houve pagamento: quem confirma é a equipe.
 export const metadata = pageMetadata({
   title: "Pedido recebido",
   description: "Recebemos o seu pedido da página de empresa no Piracanjuba.ai.",
@@ -25,8 +25,8 @@ export default function ObrigadoPage() {
         </h1>
         <CodigoDoPedido />
         <p className="text-foreground">
-          Quando o pagamento com cartão é concluído, o Stripe mostra a confirmação na tela. A equipe do
-          Piracanjuba.ai confere o pagamento e chama você no WhatsApp para pegar o logo e as fotos e montar a página.
+          Quando o pagamento com cartão é concluído, a página de pagamento mostra a confirmação na tela. A
+          equipe do Piracanjuba.ai confere o pagamento e chama você no WhatsApp para pegar o logo e as fotos e montar a página.
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <BotaoContatoPedido />

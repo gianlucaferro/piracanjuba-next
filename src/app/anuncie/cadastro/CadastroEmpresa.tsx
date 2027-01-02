@@ -7,12 +7,17 @@ import { Check, CheckCircle2, Copy, CreditCard, Loader2, QrCode } from "lucide-r
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { LINK_STRIPE_PAGINA_EMPRESA, PIX_RECEBEDOR, PRECO_PAGINA_EMPRESA, PRECO_PAGINA_EMPRESA_TEXTO } from "@/data/paginaEmpresa";
+import {
+  LINK_CARTAO_PAGINA_EMPRESA,
+  PARCELAS_CARTAO_TEXTO,
+  PIX_RECEBEDOR,
+  PRECO_PAGINA_EMPRESA,
+  PRECO_PAGINA_EMPRESA_TEXTO,
+} from "@/data/paginaEmpresa";
 import {
   CAMPO_ISCA,
   camposVazios,
   codigoValido,
-  linkCartaoDoPedido,
   linkComprovante,
   montarCorpoPedido,
   pixDoPedido,
@@ -114,7 +119,7 @@ export default function CadastroEmpresa() {
   const tituloEtapa = useRef<HTMLHeadingElement>(null);
   const tituloDados = useRef<HTMLHeadingElement>(null);
   const voltouParaDados = useRef(false);
-  const cartaoDisponivel = Boolean(LINK_STRIPE_PAGINA_EMPRESA);
+  const cartaoDisponivel = Boolean(LINK_CARTAO_PAGINA_EMPRESA);
 
   // Restaura rascunho e pedido desta aba depois de montar (evita divergir do HTML do servidor).
   useEffect(() => {
@@ -188,10 +193,6 @@ export default function CadastroEmpresa() {
       setPedido(novo);
       setEtapa("pagamento");
       window.scrollTo({ top: 0 });
-      if (forma === "cartao") {
-        const link = linkCartaoDoPedido(novo.codigo);
-        if (link) window.location.assign(link);
-      }
     } catch (falha) {
       setErro(await mensagemDeErro(falha));
     } finally {
@@ -492,7 +493,7 @@ export default function CadastroEmpresa() {
                     </span>
                     <span className="block text-sm text-foreground/75">
                       {cartaoDisponivel
-                        ? "Em uma vez, no pagamento seguro do Stripe."
+                        ? `${PARCELAS_CARTAO_TEXTO.replace(/^e/, "E")}, na página segura da InfinitePay.`
                         : "Em breve. Por enquanto, PIX ou WhatsApp."}
                     </span>
                   </span>
@@ -630,17 +631,46 @@ export default function CadastroEmpresa() {
               Pagamento com cartão
             </h2>
             <p className="text-foreground">
-              Pedido <strong className="font-mono tracking-wide">{pedido.codigo}</strong> registrado. O pagamento é feito na
-              página segura do Stripe, em uma vez.
+              Pedido <strong className="font-mono tracking-wide">{pedido.codigo}</strong> registrado. Guarde este código.
             </p>
-            {linkCartaoDoPedido(pedido.codigo) ? (
-              <a
-                href={linkCartaoDoPedido(pedido.codigo)!}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#15803d] px-6 py-3 text-base font-semibold text-white shadow-sm hover:bg-[#166534]"
-              >
-                <CreditCard className="h-5 w-5" aria-hidden="true" />
-                Ir para o pagamento
-              </a>
+            {LINK_CARTAO_PAGINA_EMPRESA ? (
+              <ol className="space-y-5">
+                <li className="space-y-2">
+                  <h3 className="font-semibold text-foreground">1. Pague com cartão</h3>
+                  <p className="text-sm text-foreground">
+                    São {PRECO_PAGINA_EMPRESA_TEXTO} {PARCELAS_CARTAO_TEXTO}, na página segura da InfinitePay, em nome da
+                    Ferro Labs. Acima de 3 parcelas, a InfinitePay cobra juros de quem paga.
+                  </p>
+                  <a
+                    href={LINK_CARTAO_PAGINA_EMPRESA}
+                    target="_blank"
+                    rel="noopener"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#15803d] px-6 py-3 text-base font-semibold text-white shadow-sm hover:bg-[#166534]"
+                  >
+                    <CreditCard className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    Ir para o pagamento
+                    <span className="sr-only"> (abre em nova aba)</span>
+                  </a>
+                </li>
+                <li className="space-y-2">
+                  <h3 className="font-semibold text-foreground">2. Envie o comprovante</h3>
+                  <p className="text-sm text-foreground">
+                    Depois de pagar, volte a esta página e mande o comprovante pelo WhatsApp. A mensagem já leva o código
+                    do pedido, e é por ele que a equipe reconhece o seu pagamento.
+                  </p>
+                  <a
+                    href={linkComprovante(pedido.codigo, "cartao")}
+                    target="_blank"
+                    rel="noopener"
+                    onClick={() => setEtapa("confirmacao")}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#15803d] px-6 py-3 text-base font-semibold text-white shadow-sm hover:bg-[#166534]"
+                  >
+                    <WhatsAppIcon className="h-5 w-5 shrink-0" fill="currentColor" />
+                    Enviar comprovante no WhatsApp
+                    <span className="sr-only"> (abre em nova aba)</span>
+                  </a>
+                </li>
+              </ol>
             ) : (
               <p className="text-sm text-foreground/75">O cartão está indisponível agora. Fale no WhatsApp para concluir.</p>
             )}
@@ -657,19 +687,19 @@ export default function CadastroEmpresa() {
               Pedido {pedido.codigo} recebido
             </h2>
             <p className="text-foreground">
-              Assim que o PIX for conferido, a equipe do Piracanjuba.ai chama você no WhatsApp para pegar o logo e as
-              fotos e montar a página.
+              Assim que o pagamento for conferido, a equipe do Piracanjuba.ai chama você no WhatsApp para pegar o logo
+              e as fotos e montar a página.
             </p>
             <p className="text-sm text-foreground/75">
               Se o WhatsApp não abriu,{" "}
-              <a href={linkComprovante(pedido.codigo)} target="_blank" rel="noopener" className="font-medium text-primary underline-offset-4 hover:underline">
+              <a href={linkComprovante(pedido.codigo, pedido.forma)} target="_blank" rel="noopener" className="font-medium text-primary underline-offset-4 hover:underline">
                 toque aqui para enviar o comprovante
               </a>
               .
             </p>
             <div className="flex flex-wrap gap-4 text-sm">
               <button type="button" onClick={() => setEtapa("pagamento")} className="font-medium text-primary underline-offset-4 hover:underline">
-                Ver o PIX de novo
+                {pedido.forma === "cartao" ? "Ver o pagamento de novo" : "Ver o PIX de novo"}
               </button>
               <Link href="/anuncie" className="font-medium text-primary underline-offset-4 hover:underline">
                 Voltar para a página de anúncio

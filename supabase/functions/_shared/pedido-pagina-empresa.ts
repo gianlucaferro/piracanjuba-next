@@ -147,7 +147,7 @@ export function validarPedido(corpo: unknown): ResultadoValidacao {
 // Sem 0/O, 1/I/L: o código é lido e digitado à mão.
 const ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-/** "PBA" + 6 caracteres; também serve de txid do PIX e de referência no Stripe. */
+/** "PBA" + 6 caracteres; também serve de txid do PIX e vai na mensagem do comprovante. */
 export function gerarCodigoPedido(aleatorio: Uint8Array): string {
   if (aleatorio.length < 6) throw new Error("bytes insuficientes");
   let codigo = "PBA";
@@ -179,7 +179,7 @@ const ROTULOS: Array<[keyof PedidoValidado, string]> = [
 ];
 
 export function emailDoPedido(pedido: PedidoRegistro): { assunto: string; html: string; texto: string } {
-  const forma = pedido.forma_pagamento === "pix" ? "PIX" : "Cartão (Stripe)";
+  const forma = pedido.forma_pagamento === "pix" ? "PIX" : "Cartão (InfinitePay)";
   const linhas = ROTULOS.filter(([campo]) => pedido[campo]).map(([campo, rotulo]) => [rotulo, String(pedido[campo])]);
   const assunto = `Novo pedido de página de empresa: ${pedido.empresa_nome.replace(/\s+/g, " ")} (${pedido.codigo})`;
   const texto = [

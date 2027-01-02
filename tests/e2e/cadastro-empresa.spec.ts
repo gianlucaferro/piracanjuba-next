@@ -34,7 +34,7 @@ test("cadastro registra o pedido e mostra o PIX da Ferro Labs com o código", as
   // trocada (conferido na prévia da Vercel em 2026-11-17), por isso a checagem é pela tag noindex.
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1, name: "Cadastro da página de empresa" })).toBeVisible();
-  await expect(page.getByText("Escrevemos a página, você revisa e ela vai ao ar em até 4 dias após o envio do material.")).toBeVisible();
+  await expect(page.getByText("Escrevemos a página, você revisa e ela vai ao ar em até 48 horas após o envio do material.")).toBeVisible();
   await expect(page.getByText("A página fica no ar para sempre", { exact: true })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Dados" }).first()).toHaveAttribute("aria-current", "step");
   await expect(page.getByRole("radio", { name: /Cartão de crédito/ })).toBeEnabled();
@@ -69,28 +69,43 @@ test("cadastro registra o pedido e mostra o PIX da Ferro Labs com o código", as
   await expect(page.getByRole("button", { name: /Finalizar pedido/ })).toBeVisible();
 });
 
-test("cartão registra o pedido e segue para o Stripe só com o código", async ({ page }) => {
+test("cartão registra o pedido, abre a InfinitePay em outra aba e pede o comprovante com o código", async ({ page, context }) => {
   await page.route(`${FUNCAO}*`, async (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     expect(route.request().postDataJSON()).toMatchObject({ forma_pagamento: "cartao" });
     return route.fulfill({ headers: CORS, json: { codigo: "PBA23456Z", forma_pagamento: "cartao" } });
   });
-  // O Stripe real nunca é chamado no teste.
+  // A InfinitePay e o WhatsApp reais nunca são chamados no teste.
   const destinos: string[] = [];
-  await page.route("https://buy.stripe.com/**", async (route) => {
-    destinos.push(route.request().url());
-    return route.fulfill({ contentType: "text/html", body: "<title>Stripe simulado</title><h1>Stripe simulado</h1>" });
-  });
+  for (const origem of ["https://checkout.infinitepay.io/**", "https://wa.me/**"]) {
+    await context.route(origem, async (route) => {
+      destinos.push(route.request().url());
+      return route.fulfill({ contentType: "text/html", body: "<title>Página simulada</title>" });
+    });
+  }
   await page.goto("/anuncie/cadastro");
   await preencher(page);
+  await expect(page.getByText("Em até 3x de R$ 200 sem juros, na página segura da InfinitePay.")).toBeVisible();
   await page.getByRole("radio", { name: /Cartão de crédito/ }).check();
   await page.getByRole("button", { name: /Finalizar pedido/ }).click();
-  await expect(page.getByRole("heading", { name: "Stripe simulado" })).toBeVisible();
-  expect(destinos).toHaveLength(1);
-  const destino = new URL(destinos[0]);
-  expect(destino.origin + destino.pathname).toBe("https://buy.stripe.com/6oUaEX8tC7XnbqAaJZ2Ji00");
-  expect([...destino.searchParams.keys()]).toEqual(["client_reference_id"]);
-  expect(destino.searchParams.get("client_reference_id")).toBe("PBA23456Z");
+
+  await expect(page.getByRole("heading", { name: "Pagamento com cartão" })).toBeVisible();
+  await expect(page.getByText("PBA23456Z").first()).toBeVisible();
+  // O link é o mesmo para todos: nada do pedido ou da pessoa vai na URL.
+  const abaPagamento = context.waitForEvent("page");
+  await page.getByRole("link", { name: /Ir para o pagamento/ }).click();
+  await (await abaPagamento).waitForLoadState();
+  expect(destinos).toEqual(["https://checkout.infinitepay.io/ferro-labs/P0iHBV9LIq"]);
+
+  // A página do pedido continua aberta, e é o comprovante que leva o código.
+  const abaWhatsapp = context.waitForEvent("page");
+  await page.getByRole("link", { name: /Enviar comprovante no WhatsApp/ }).click();
+  await (await abaWhatsapp).waitForLoadState();
+  const mensagem = new URL(destinos[1]).searchParams.get("text");
+  expect(mensagem).toBe("Olá! Fiz o pedido PBA23456Z da página de empresa no Piracanjuba.ai e paguei com cartão. Segue o comprovante.");
+  await expect(page.getByRole("heading", { name: "Pedido PBA23456Z recebido" })).toBeVisible();
+  await page.getByRole("button", { name: "Ver o pagamento de novo" }).click();
+  await expect(page.getByRole("heading", { name: "Pagamento com cartão" })).toBeVisible();
 });
 
 test("cadastro mostra o erro devolvido pela função", async ({ page }) => {
@@ -109,7 +124,7 @@ test("cadastro mostra o erro devolvido pela função", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Finalizar pedido/ })).toBeEnabled();
 });
 
-test("volta do Stripe confirma o pedido sem afirmar pagamento", async ({ page }) => {
+test("página de obrigado confirma o pedido sem afirmar pagamento", async ({ page }) => {
   await page.goto("/anuncie/cadastro/obrigado");
   await expect(page.getByRole("heading", { level: 1, name: "Obrigado pelo pedido" })).toBeVisible();
   // Na navegação pelo site, a tag robots da página anterior pode durar um instante antes de
